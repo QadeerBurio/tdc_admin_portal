@@ -33,6 +33,8 @@ const SECTIONS = [
       "to send notifications about deals, jobs, events and your account. you can turn these off in your phone settings.",
       "to keep tdc safe and stop misuse of offers.",
       "to see what works and improve the app.",
+      // feat/app-growth: the same sentence as the app's Privacy Center
+      "we count app installs and opens anonymously to understand how many people use tdc.",
     ],
   },
   {

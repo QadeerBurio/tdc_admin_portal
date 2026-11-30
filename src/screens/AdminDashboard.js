@@ -35,6 +35,7 @@ import adminActionsApi from "../services/adminActionsApi";
 import { CompanyVerifications, FreeHireTrials } from "./AdminFirstHireFree";
 import AdminHome from "./AdminHome";
 import AdminMetrics from "./AdminMetrics";
+import AdminAppGrowth from "./AdminAppGrowth";
 import trialApi from "../services/trialApi";
 import hiringAccessApi from "../services/hiringAccessApi";
 import AdminHiringPlans from "./AdminHiringPlans";
@@ -502,6 +503,7 @@ export default function AdminDashboard() {
       // 🆕 ENGAGEMENT
       case "engagement_drops": return <DropsSchedule />;
       case "engagement_metrics": return <AdminMetrics />;
+      case "app_growth": return <AdminAppGrowth />;
       case "engagement_rewards": return <RewardsAdmin />;
       case "engagement_test_push": return <TestPush />;
 
