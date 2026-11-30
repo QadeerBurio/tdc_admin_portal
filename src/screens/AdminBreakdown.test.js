@@ -90,7 +90,11 @@ test("the breakdown: data quality first, then the table; fewer than 5 students s
   expect(within(ned).queryByText(/\d/)).toBeNull();
   expect(within(table).getAllByText("since 30 Nov")).toHaveLength(2);
   expect(within(table).getByText("can't be placed (account deleted since, or not a student)")).toBeInTheDocument();
-  expect(within(muet).getByText("1 days")).toBeInTheDocument();
+  // AI chat: the days (1 day), the student count under it; numbers in their own right-aligned cells
+  const aiCell = muet.querySelectorAll("td")[5];
+  expect(aiCell.textContent).toBe("1 day1 student");
+  expect(aiCell).toHaveClass("am-bd-num");
+  expect(within(table).getByRole("columnheader", { name: /feature use in the range/ })).toBeInTheDocument();
   fireEvent.click(within(table.querySelector('[data-row="unmatched"]')).getByRole("button", { name: "match names" }));
   expect(go).toHaveBeenCalledWith("universities");
 });
