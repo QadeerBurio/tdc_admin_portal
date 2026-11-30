@@ -2,8 +2,9 @@
 // tables. One server calculation (GET /api/analytics/admin/breakdown, services/analytics/breakdown.js): the metrics
 // page's definitions and exclusions, split by each student's current university or city.
 //   FilterBar         university + student's city pickers and the "filtered: X" chip (clear)
-//   BreakdownSection  data quality panel, then the table (by university | by student's city, with a campus-city
-//                     toggle), a CSV per table. Fewer than 5 students in a row: "–".
+//   BreakdownSection  one "group by" control (by university | by city | by campus city) and the CSV, the data quality
+//                     row, then the table (a students group and a feature-use group; numbers right-aligned, the name
+//                     column pinned while the table scrolls sideways). Fewer than 5 students in a row: "–".
 //   useBreakdown(range, filter, by)  the data (refetches when any changes)
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Button, EmptyState, PageLoading, Segmented, Select } from "../portal/kit";
@@ -69,10 +70,18 @@ export function FilterBar({ range, value, onChange }) {
 }
 
 const cell = (v, days) => (v == null ? null : { times: v.times, students: v.students, days });
+const Dash = () => <span className="am-bd-dash" aria-label="fewer than 5 students">–</span>;
+/** a feature cell: the count (times or days), and under it how many students */
 function Num({ v, days }) {
-  if (v == null) return <span aria-label="fewer than 5 students">–</span>;
-  return <>{fmtNum(v.times)}{days ? " days" : ""}<div className="k-hint">{fmtNum(v.students)} student{v.students === 1 ? "" : "s"}</div></>;
+  if (v == null) return <Dash />;
+  return (
+    <>
+      <span className="am-bd-n">{fmtNum(v.times)}{days ? <span className="am-bd-unit"> {v.times === 1 ? "day" : "days"}</span> : null}</span>
+      <span className="am-bd-sub">{fmtNum(v.students)} {v.students === 1 ? "student" : "students"}</span>
+    </>
+  );
 }
+const n = (v) => (v == null ? <Dash /> : <span className="am-bd-n">{fmtNum(v)}</span>);
 
 function exportCsv(d) {
   const feats = d.columns.slice(3);
@@ -89,6 +98,8 @@ function exportCsv(d) {
   ]);
 }
 
+const pctOf = (part, whole) => (whole ? `${Math.round((part / whole) * 1000) / 10}%` : "–");
+/** data quality: one even row of tiles, each a problem bucket's size and its share of students */
 function Quality({ q, go }) {
   const items = [
     ["universityNone", "no university", q.universityNone],
@@ -98,63 +109,80 @@ function Quality({ q, go }) {
     ["cityOldDefault", "Karachi (old default, unconfirmed)", q.cityOldDefault],
   ];
   return (
-    <section className="k-card pad am-quality" aria-labelledby="am-quality" data-section="quality">
-      <div className="k-card-head"><Ico kind="alert" tone="sand" size={32} /><h3 id="am-quality" className="am-group-title">data quality</h3></div>
-      <p className="k-hint" style={{ marginTop: 0 }}>of {fmtNum(q.students)} students, how many can't be placed exactly (not filtered).</p>
-      <ul className="am-quality-list">
-        {items.map(([k, label, n]) => (
-          <li key={k} data-quality={k}>
-            <span className="am-tile-lbl">{label} <InfoTip label={label} text={q.definitions[k]} /></span>
-            <strong>{fmtNum(n)}</strong>
-            {k === "universityUnmatched" && n > 0 && go && <Button size="sm" variant="secondary" onClick={() => go("universities")}>match names</Button>}
+    <section className="am-bd-quality" aria-labelledby="am-quality" data-section="quality">
+      <div className="am-bd-quality-head">
+        <h3 id="am-quality" className="am-bd-h3">data quality</h3>
+        <span className="k-hint">of {fmtNum(q.students)} students, how many can't be placed exactly · not filtered</span>
+      </div>
+      <ul className="am-bd-qgrid">
+        {items.map(([k, label, count]) => (
+          <li key={k} className={`am-bd-q${count ? " has" : ""}`} data-quality={k}>
+            <span className="am-bd-qlbl">{label} <InfoTip label={label} text={q.definitions[k]} /></span>
+            <strong className="am-bd-qnum">{fmtNum(count)}</strong>
+            <span className="am-bd-qpct">{pctOf(count, q.students)} of students</span>
+            {k === "universityUnmatched" && count > 0 && go && <button type="button" className="am-link am-bd-qact" onClick={() => go("universities")}>match names →</button>}
           </li>
         ))}
       </ul>
-      {q.otherCities.length > 0 && <p className="k-hint">cities not on the list, typed by 5+ students: {q.otherCities.map((c) => `${c.raw} (${c.count})`).join(", ")}.</p>}
+      {q.otherCities.length > 0 && <p className="k-hint am-bd-qnote">cities not on the list, typed by 5+ students: {q.otherCities.map((c) => `${c.raw} (${c.count})`).join(", ")}.</p>}
     </section>
   );
 }
 
 function Table({ d, go }) {
+  const people = d.columns.slice(0, 3);
   const feats = d.columns.slice(3);
   const groupHead = d.groupLabel;
+  const head = (c) => (
+    <th scope="col" key={c.key} className="am-bd-num">
+      {/* a hyphen never breaks a short header ("new sign-ups") */}
+      <span className="am-bd-hl">{c.label.replace(/-/g, "‑")} <InfoTip label={`${c.label} (by ${groupHead})`} text={`${c.definition} source: tdc.`} /></span>
+      {c.since ? <span className="am-bd-since">since {c.since}</span> : null}
+    </th>
+  );
+  const firstBucket = d.rows.findIndex((r) => r.bucket);
   return (
-    <div className="k-table-scroll">
+    <div className="k-table-scroll am-bd-scroll">
       <table className="k-table am-breakdown" aria-label={`students by ${groupHead}`}>
         <thead>
+          <tr className="am-bd-groups">
+            <td className="am-bd-sticky" />
+            <th scope="colgroup" colSpan={people.length} className="am-bd-group">students</th>
+            <th scope="colgroup" colSpan={feats.length} className="am-bd-group">feature use in the range <span className="am-bd-group-sub">count · students</span></th>
+          </tr>
           <tr>
-            <th scope="col">{groupHead}</th>
-            {d.columns.map((c) => (
-              <th scope="col" key={c.key}>{c.label}{c.since ? <span className="k-hint"> since {c.since}</span> : null} <InfoTip label={`${c.label} (by ${groupHead})`} text={`${c.definition} source: tdc.`} /></th>
-            ))}
+            <th scope="col" className="am-bd-sticky am-bd-name">{groupHead}</th>
+            {people.map(head)}
+            {feats.map(head)}
           </tr>
         </thead>
         <tbody>
           {d.rows.length === 0 && <tr><td colSpan={d.columns.length + 1} className="k-hint">no students here</td></tr>}
-          {d.rows.map((r) => (
-            <tr key={r.key} data-row={r.key} className={r.bucket ? "am-bucket" : undefined}>
-              <th scope="row" title={r.name}>
-                {r.label}
-                {r.key === "unmatched" && go && <> <button type="button" className="am-link" onClick={() => go("universities")}>match names</button></>}
+          {d.rows.map((r, i) => (
+            <tr key={r.key} data-row={r.key} className={[r.bucket ? "am-bucket" : "", i === firstBucket && i > 0 ? "am-bd-first-bucket" : ""].join(" ").trim() || undefined}>
+              <th scope="row" className="am-bd-sticky am-bd-name" title={r.name}>
+                <span className="am-bd-label">{r.label}</span>
+                {r.name && r.name !== r.label && !r.bucket && <span className="am-bd-sub">{r.name}</span>}
+                {r.key === "unmatched" && go && <button type="button" className="am-link am-bd-sub" onClick={() => go("universities")}>match names</button>}
               </th>
-              <td>{r.students == null ? <span aria-label="fewer than 5 students">–</span> : fmtNum(r.students)}</td>
-              <td>{r.signups == null ? "–" : fmtNum(r.signups)}</td>
-              <td>{r.active30 == null ? "–" : fmtNum(r.active30)}</td>
-              {feats.map((c) => <td key={c.key}><Num v={cell(r.features[c.key], c.times === "days")} days={c.times === "days"} /></td>)}
+              <td className="am-bd-num">{n(r.students)}</td>
+              <td className="am-bd-num">{n(r.signups)}</td>
+              <td className="am-bd-num">{n(r.active30)}</td>
+              {feats.map((c) => <td key={c.key} className="am-bd-num"><Num v={cell(r.features[c.key], c.times === "days")} days={c.times === "days"} /></td>)}
             </tr>
           ))}
         </tbody>
         <tfoot>
           {d.unplaced && (
             <tr className="am-unplaced">
-              <th scope="row">{d.unplaced.label}</th><td /><td /><td />
-              {feats.map((c) => <td key={c.key}>{d.unplaced.features[c.key] ? fmtNum(d.unplaced.features[c.key]) : ""}</td>)}
+              <th scope="row" className="am-bd-sticky am-bd-name"><span className="am-bd-sub">{d.unplaced.label}</span></th><td /><td /><td />
+              {feats.map((c) => <td key={c.key} className="am-bd-num">{d.unplaced.features[c.key] ? <span className="am-bd-sub">{fmtNum(d.unplaced.features[c.key])}</span> : ""}</td>)}
             </tr>
           )}
           <tr className="am-total">
-            <th scope="row">total</th>
-            <td>{fmtNum(d.totals.students)}</td><td>{fmtNum(d.totals.signups)}</td><td>{fmtNum(d.totals.active30)}</td>
-            {feats.map((c) => <td key={c.key}><Num v={d.totals.features[c.key]} days={c.times === "days"} /></td>)}
+            <th scope="row" className="am-bd-sticky am-bd-name">total</th>
+            <td className="am-bd-num">{n(d.totals.students)}</td><td className="am-bd-num">{n(d.totals.signups)}</td><td className="am-bd-num">{n(d.totals.active30)}</td>
+            {feats.map((c) => <td key={c.key} className="am-bd-num"><Num v={d.totals.features[c.key]} days={c.times === "days"} /></td>)}
           </tr>
         </tfoot>
       </table>
@@ -162,23 +190,31 @@ function Table({ d, go }) {
   );
 }
 
+const GROUPINGS = [{ value: "university", label: "by university" }, { value: "city", label: "by city" }, { value: "campus_city", label: "by campus city" }];
+const HINT = {
+  university: "each student's current university (short name where there is one).",
+  city: "the city each student gave (cleaned: \"karachi \", \"Karachi, Pakistan\" and \"KHI\" are Karachi).",
+  campus_city: "the city of each student's university.",
+};
+
 export function BreakdownSection({ range, filter, go }) {
-  const [tab, setTab] = useState("university");
-  const [cityMode, setCityMode] = useState("city");
-  const by = tab === "university" ? "university" : cityMode;
+  const [by, setBy] = useState("university");
   const { data: d, loading, error, load } = useBreakdown(range, filter, by);
   return (
-    <section className="k-card pad am-wide" aria-labelledby="am-breakdown" data-section="breakdown">
-      <div className="k-card-head">
-        <Ico kind="grad" tone="blue" size={32} />
-        <h2 id="am-breakdown" className="am-group-title">students by university and city</h2>
-        {d && <Button size="sm" variant="secondary" icon="download" onClick={() => exportCsv(d)} aria-label={`export students by ${d.groupLabel} as csv`}>csv</Button>}
+    <section className="k-card pad am-wide am-bd" aria-labelledby="am-breakdown" data-section="breakdown">
+      <div className="am-bd-head">
+        <div className="am-bd-title">
+          <Ico kind="grad" tone="blue" size={32} />
+          <div>
+            <h2 id="am-breakdown" className="am-group-title">students by university and city</h2>
+            <p className="k-hint am-bd-hint">{HINT[by]} same definitions as the metrics page; rows with fewer than 5 students show –.</p>
+          </div>
+        </div>
+        <div className="am-bd-tools">
+          <Segmented label="group by" value={by} onChange={setBy} options={GROUPINGS} />
+          {d && <Button size="sm" variant="secondary" icon="download" onClick={() => exportCsv(d)} aria-label={`export students by ${d.groupLabel} as csv`}>csv</Button>}
+        </div>
       </div>
-      <div className="am-breakdown-tabs">
-        <Segmented label="group by" value={tab} onChange={setTab} options={[{ value: "university", label: "by university" }, { value: "city", label: "by city" }]} />
-        {tab === "city" && <Segmented label="which city" value={cityMode} onChange={setCityMode} options={[{ value: "city", label: "student's city" }, { value: "campus_city", label: "by campus city" }]} />}
-      </div>
-      <p className="k-hint">split by each student's current {tab === "university" ? "university" : cityMode === "city" ? "city (student's city, cleaned)" : "university's city (campus city)"}; the same definitions as the metrics page. rows with fewer than 5 students show –.</p>
       {error ? (
         <EmptyState icon="alert" tone="red" title="couldn't load the breakdown" text={error} action={<Button icon="refresh" onClick={load}>try again</Button>} />
       ) : loading && !d ? (
