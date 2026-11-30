@@ -42,3 +42,9 @@ test("P5a: the contact is the one privacy address, privacy@gettdc.pk (same as th
   expect(mail).toEqual(["mailto:privacy@gettdc.pk"]);
   expect(document.body.textContent).toContain("privacy@gettdc.pk");
 });
+
+// feat/app-growth: the same sentence as the app's Privacy Center
+test("anonymous install and open counts are explained, in the app's words", () => {
+  render(<PrivacyPolicy />);
+  expect(document.body.textContent).toContain("we count app installs and opens anonymously to understand how many people use tdc.");
+});
