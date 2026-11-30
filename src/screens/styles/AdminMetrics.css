@@ -64,3 +64,22 @@
 .tdcp .ag-funnel { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 .tdcp .ag-step { border: 1px solid var(--k-line, #ece7db); border-radius: 14px; padding: 12px; min-width: 0; }
 .tdcp .ag-retention th[scope="row"], .tdcp .ag-features th[scope="row"] { font-weight: 600; text-align: left; white-space: nowrap; }
+
+/* the overview breakdown (feat/admin-breakdown): filter bar and chip, data quality, the tables */
+.tdcp .am-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0 4px; }
+.tdcp .am-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 12px; border-radius: 999px; background: var(--k-yellow-soft, #fff1cc); font-weight: 600; font-size: 14px; }
+.tdcp .am-chip-x { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+.tdcp .am-chip-x:hover, .tdcp .am-chip-x:focus-visible { background: rgba(0,0,0,.08); }
+.tdcp .am-nofilter { display: block; font-size: 12px; margin-top: 4px; }
+.tdcp .am-breakdown-tabs { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 8px; }
+.tdcp .am-quality { margin: 8px 0 14px; }
+.tdcp .am-quality-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+.tdcp .am-quality-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; border: 1px solid var(--k-line, #ece7db); border-radius: 12px; padding: 10px; }
+.tdcp .am-breakdown th[scope="row"] { text-align: left; font-weight: 600; white-space: nowrap; }
+.tdcp .am-breakdown td { white-space: nowrap; }
+.tdcp .am-breakdown .am-bucket th, .tdcp .am-breakdown .am-unplaced th { font-style: italic; }
+.tdcp .am-breakdown .am-total { font-weight: 700; }
+.tdcp .am-link { border: 0; background: none; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font-weight: 600; }
+/* a grid item is as wide as its content by default: let the breakdown card shrink so its table scrolls inside it */
+.tdcp .am-charts > * { min-width: 0; }
+.tdcp [data-section="breakdown"] .k-table-scroll { overflow-x: auto; max-width: 100%; }

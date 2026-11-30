@@ -1,12 +1,15 @@
 // AdminHome.js: the admin "overview" (feat/admin-approvals-metrics). KPI cards with the change vs the previous
 // period, what needs the admin's action (each with its count and a button to its page), charts and quick actions.
 // The numbers come from the same call as the metrics page (adminMetricsShared → GET /api/analytics/admin/metrics).
+// feat/admin-breakdown: a university / city filter (every student figure narrowed; brand figures and "needs your
+// action" aren't about students and say "not filtered") and the "by university" / "by city" tables (AdminBreakdown.js).
 // go(pageId) switches the admin page; pages: the ids the menu has right now (a pilot page that's off is "not set up").
-import React from "react";
+import React, { useState } from "react";
 import Ico from "../portal/Ico";
 import { PageHeader, Button, EmptyState, PageLoading } from "../portal/kit";
 import { InfoTip, Change, RangePicker, fmtNum, useAdminMetrics } from "./adminMetricsShared";
 import { TrendChart, BarList } from "./adminCharts";
+import { FilterBar, BreakdownSection } from "./AdminBreakdown";
 import "./styles/AdminMetrics.css";
 
 const KPIS = [
@@ -33,13 +36,16 @@ const QUICK = [
 ];
 
 export default function AdminHome({ go, pages }) {
-  const { range, setRange, data, loading, error, load } = useAdminMetrics({ preset: "30d" });
+  const [filter, setFilter] = useState({});
+  const { range, setRange, data, loading, error, load } = useAdminMetrics({ preset: "30d" }, filter);
+  const notFiltered = new Set(data?.notFiltered || []);
   const has = (id) => !pages || pages.includes(id) || id === "offer";
   return (
     <div className="tdcp k-page" data-screen="admin-overview">
       <PageHeader title="overview" sub="the key numbers, what's waiting for you and quick links. same figures as the metrics page."
         actions={<Button variant="secondary" icon="chart" onClick={() => go("engagement_metrics")}>all metrics</Button>} />
       <RangePicker value={range} onChange={setRange} />
+      <FilterBar range={range} value={filter} onChange={setFilter} />
 
       {error ? (
         <div className="k-card" role="alert"><EmptyState icon="alert" tone="red" title="couldn't load the overview" text={error} action={<Button icon="refresh" onClick={load}>try again</Button>} /></div>
@@ -47,7 +53,7 @@ export default function AdminHome({ go, pages }) {
         <PageLoading label="loading overview…" />
       ) : data ? (
         <div aria-busy={loading || undefined}>
-          <p className="k-hint am-scope">{data.range.fromDay} to {data.range.toDay} (Karachi) vs the {data.range.days} day{data.range.days === 1 ? "" : "s"} before. deleted{data.exclusions.test.configured ? " and test" : ""} accounts left out.</p>
+          <p className="k-hint am-scope">{data.range.fromDay} to {data.range.toDay} (Karachi) vs the {data.range.days} day{data.range.days === 1 ? "" : "s"} before. deleted{data.exclusions.test.configured ? " and test" : ""} accounts left out.{data.filter ? ` only ${data.filter.label} (${fmtNum(data.filter.students)} students).` : ""}</p>
 
           <section aria-label="key numbers" className="am-kpis">
             {KPIS.map(([g, k, label, icon, tone]) => {
@@ -58,6 +64,7 @@ export default function AdminHome({ go, pages }) {
                   <div className="k-stat-lbl">{label} <InfoTip label={label} text={m.definition} /></div>
                   <div className="k-stat-num">{fmtNum(m.value, m.unit)}</div>
                   <Change m={m} />
+                  {notFiltered.has(k) && <span className="k-hint am-nofilter">not filtered (about brands, not students)</span>}
                 </div>
               );
             })}
@@ -66,6 +73,7 @@ export default function AdminHome({ go, pages }) {
           <div className="am-two">
             <section className="k-card pad" aria-labelledby="am-needs">
               <div className="k-card-head"><Ico kind="bell" tone="orange" size={32} /><h2 id="am-needs" className="am-group-title">needs your action</h2></div>
+              {notFiltered.has("needsAction") && <p className="k-hint am-nofilter" style={{ marginTop: 0 }}>not filtered: everything waiting, for every university and city.</p>}
               <ul className="am-needs">
                 {ACTIONS.map(([k, label, page, icon]) => {
                   const count = data.needsAction[k];
@@ -101,6 +109,7 @@ export default function AdminHome({ go, pages }) {
             <section className="k-card pad am-wide"><BarList title="hiring funnel" valueLabel="applications"
               rows={[["applications", data.funnel.applications], ["shortlisted", data.funnel.shortlisted], ["interviews completed", data.funnel.interviews], ["offers accepted", data.funnel.offers], ["verified hires", data.funnel.hires]].map(([label, value]) => ({ label, value }))}
               empty="no applications in this range" note="applications that started in the range, from the hiring timeline." /></section>
+            <BreakdownSection range={range} filter={filter} go={go} />
           </div>
         </div>
       ) : null}
