@@ -12,7 +12,7 @@ import { brandApprovalApi } from "../services/brandApprovalApi";
 import analyticsApi, { downloadCsv } from "../services/analyticsApi";
 
 jest.mock("../services/brandApprovalApi", () => ({ brandApprovalApi: { list: jest.fn(), detail: jest.fn(), setStatus: jest.fn(), requestInfo: jest.fn(), bulk: jest.fn() } }));
-jest.mock("../services/analyticsApi", () => ({ __esModule: true, default: { adminMetrics: jest.fn(), adminOverview: jest.fn() }, downloadCsv: jest.fn(), defaultRange: () => ({ from: "2026-10-01", to: "2026-10-30" }) }));
+jest.mock("../services/analyticsApi", () => ({ __esModule: true, default: { adminMetrics: jest.fn(), adminOverview: jest.fn(), breakdown: jest.fn() }, downloadCsv: jest.fn(), defaultRange: () => ({ from: "2026-10-01", to: "2026-10-30" }) }));
 jest.mock("./EngagementMetrics", () => () => <div>engagement page</div>);
 jest.mock("./BusinessAnalytics", () => ({ AdminOverview: () => <div>resume studio and employers</div> }));
 jest.mock("../portal/DeleteAccountDialog", () => () => null);

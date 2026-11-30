@@ -88,7 +88,8 @@ export function RangePicker({ value, onChange }) {
 }
 
 /** the figures for a range; refetches when the range changes */
-export function useAdminMetrics(initial = { preset: "30d" }) {
+// filter (feat/admin-breakdown, the overview): { university, city } narrows every student figure on the server
+export function useAdminMetrics(initial = { preset: "30d" }, filter = null) {
   const [range, setRange] = useState(initial);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -99,14 +100,15 @@ export function useAdminMetrics(initial = { preset: "30d" }) {
     setLoading(true);
     setError(null);
     try {
-      const d = await analyticsApi.adminMetrics(range.preset === "custom" ? range : { preset: range.preset });
+      const f = { ...(filter?.university ? { university: filter.university } : {}), ...(filter?.city ? { city: filter.city } : {}) };
+      const d = await analyticsApi.adminMetrics({ ...(range.preset === "custom" ? range : { preset: range.preset }), ...f });
       if (mine === seq.current) setData(d);
     } catch (e) {
       if (mine === seq.current) { setError(e.message || "could not load the figures"); setData(null); }
     } finally {
       if (mine === seq.current) setLoading(false);
     }
-  }, [range]);
+  }, [range, filter?.university, filter?.city]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
   return { range, setRange, data, loading, error, load };
 }
