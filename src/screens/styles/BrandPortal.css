@@ -160,3 +160,28 @@
 .tdcp .bs-avatar { width: 96px; height: 96px; border-radius: 48px; background: var(--yellow); color: var(--ink); overflow: hidden; display: flex; align-items: center; justify-content: center; font-family: var(--heading); font-weight: 800; font-size: 40px; text-transform: lowercase; }
 .tdcp .bs-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .tdcp .bs-card .k-note a { color: var(--ink); font-weight: 700; }
+
+/* Store Connect (screens/StoreConnect.js, feat/store-connect) */
+.tdcp .sc-page { display: flex; flex-direction: column; gap: 16px; max-width: 980px; min-width: 0; }
+.tdcp .sc-page .k-card { min-width: 0; }
+.tdcp .sc-how { margin: 4px 0 8px; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
+.tdcp .sc-steps { margin: 0 0 14px; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; font-size: 14.5px; line-height: 1.45; }
+.tdcp .sc-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 8px 0; }
+.tdcp .sc-form .k-field { flex: 1 1 260px; margin: 0; min-width: 0; }
+.tdcp .sc-note { margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: var(--line-soft); font-size: 14px; line-height: 1.45; }
+.tdcp .sc-wait { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+.tdcp .sc-error { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--danger-bg); color: var(--danger); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.tdcp .sc-link { margin: 12px 0 0; padding: 6px 0; min-height: 36px; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.tdcp .sc-sub { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.tdcp .sc-small { margin: 4px 0 8px; font-size: 13.5px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
+.tdcp .sc-docs { margin-top: 14px; min-width: 0; }
+.tdcp .sc-docs h4 { margin: 0 0 6px; font-size: 15px; }
+.tdcp .sc-code { margin: 10px 0; padding: 12px; max-height: 340px; overflow: auto; border-radius: 12px; background: var(--ink); color: var(--card); font-size: 12.5px; line-height: 1.5; white-space: pre; max-width: 100%; }
+.tdcp .sc-once { margin-top: 12px; }
+.tdcp .sc-copyrow { display: flex; gap: 8px; min-width: 0; }
+.tdcp .sc-copyrow .k-input { flex: 1; min-width: 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+.tdcp .sc-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.tdcp .sc-page code { overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .tdcp .sc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

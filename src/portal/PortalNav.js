@@ -54,6 +54,7 @@ export const ADMIN_MENU = [
       ["loyalty_exceptions", "loyalty exceptions", "star", "yellow"],
       ["surplus_ops", "surprise boxes", "gift", "orange"],
       ["all_brands_revenue", "brand revenue", "coin", "green"],
+      ["store_connections", "store connections", "store", "sky"], // feat/store-connect: every brand's store connection
     ],
   },
   {
@@ -118,6 +119,7 @@ export const BRAND_MENU = [
       ["reward", "verify reward", "gift", "purple", "/verifyrward"],
       ["redemptions", "redemptions", "receipt", "blue", "/savinghistory"],
       ["insights", "insights", "chart", "green", "/insights"],
+      ["store", "store connect", "store", "sky", "/store-connect"], // shown only when storeConnectV1 is on for the brand (Home.js)
     ],
   },
 ];

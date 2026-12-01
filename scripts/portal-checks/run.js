@@ -24,6 +24,7 @@ const CHECKS = [
   ["modal-scroll", "modal-scroll-ui-check.js"],
   ["universities-unmatched", "universities-unmatched-ui-check.js"],
   ["admissions", "admissions-ui-check.js"], // feat/admissions: list, review queue, stale, import, editor
+  ["store-connect", "store-connect-ui-check.js"], // feat/store-connect: brand page (3 platforms), code sync, event log, admin list
   ["app-growth", "app-growth-ui-check.js"],
   ["breakdown", "breakdown-ui-check.js"],
   ["auth-me", "auth-me-ui-check.js"], // owner (after P3b): the six screens that read GET /api/auth/me
