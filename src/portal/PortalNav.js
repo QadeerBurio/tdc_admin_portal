@@ -38,6 +38,7 @@ export const ADMIN_MENU = [
     items: [
       ["manage_jobs", "jobs & internships", "briefcase", "coral"],
       ["exchange_program", "scholarships", "grad", "blue"],
+      ["admissions", "admissions", "calendar", "green"], // feat/admissions: admission calls, review queue, import
       ["events", "events", "calendar", "purple"],
       ["traveling", "travel", "plane", "sky"],
       ["booking", "AI travel plans", "compass", "blue"], // the travel plans students made, and their revenue

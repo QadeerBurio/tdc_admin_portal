@@ -1,7 +1,9 @@
 // AdminUniversities.js: the shared university list (admin, under "users"). One list for signup, student verification,
 // profiles, student lists, filters and metrics. Every change is logged in the admin action log.
-//   list:      every university (shown, hidden, unmatched) with search, city / status filters and student counts; add,
-//              edit (name, short name, city, aliases), hide / show. Only admins add universities; an addition shows in
+//   list:      every university (shown, hidden, unmatched) with search, city / status / country filters and student
+//              counts; add, edit (name, short name, city, aliases, country, official domains), hide / show.
+//              feat/admissions: a foreign university (country other than Pakistan) is for the admissions tracker: it
+//              never shows at signup or in the dropdowns; its official domains decide which admission links are allowed. Only admins add universities; an addition shows in
 //              the app and portal dropdowns within a minute.
 //   merge:     move every student of one entry into another; the old name stays as an alias
 //   unmatched: old names students typed at signup that aren't on the list yet (UnmatchedUniversities.js): each with
@@ -15,8 +17,8 @@ import UnmatchedUniversities from "./UnmatchedUniversities";
 
 export { UniversitySearch };
 
-const blankForm = { name: "", shortName: "", city: "", aliases: "" };
-const asForm = (u) => ({ name: u.name || "", shortName: u.shortName || "", city: u.city || "", aliases: (u.aliases || []).join(", ") });
+const blankForm = { name: "", shortName: "", city: "", aliases: "", country: "PK", officialDomains: "" };
+const asForm = (u) => ({ name: u.name || "", shortName: u.shortName || "", city: u.city || "", aliases: (u.aliases || []).join(", "), country: u.country || "PK", officialDomains: (u.officialDomains || []).join(", ") });
 
 export default function AdminUniversities() {
   const [available, setAvailable] = useState(null);
@@ -25,6 +27,8 @@ export default function AdminUniversities() {
   const [search, setSearch] = useState("");
   const [city, setCity] = useState("");
   const [status, setStatus] = useState("");
+  const [country, setCountry] = useState("");
+  const [countries, setCountries] = useState([]);
   const [cities, setCities] = useState([]);
   const [rows, setRows] = useState(null);
   const [unmatchedKey, setUnmatchedKey] = useState(0); // bump to reload the unmatched names
@@ -34,11 +38,12 @@ export default function AdminUniversities() {
 
   const load = useCallback(() => {
     setRows(null);
-    universitiesApi.list({ ...(search.trim() ? { search: search.trim() } : {}), ...(city ? { city } : {}), ...(status ? { status } : {}) })
+    universitiesApi.list({ ...(search.trim() ? { search: search.trim() } : {}), ...(city ? { city } : {}), ...(status ? { status } : {}), ...(country ? { country } : {}) })
       .then((d) => setRows(Array.isArray(d) ? d : []))
       .catch((e) => { toast(e.message, "bad"); setRows([]); });
-  }, [search, city, status]);
+  }, [search, city, status, country]);
   useEffect(() => { if (available) universitiesApi.cities().then((c) => setCities(c || [])).catch(() => {}); }, [available]);
+  useEffect(() => { if (available) Promise.resolve(universitiesApi.countries && universitiesApi.countries()).then((c) => setCountries(Array.isArray(c) ? c : [])).catch(() => {}); }, [available]);
   useEffect(() => { if (!available || tab !== "list") return undefined; const t = setTimeout(load, 250); return () => clearTimeout(t); }, [available, tab, load]);
 
   const run = async (task, done) => {
@@ -50,6 +55,8 @@ export default function AdminUniversities() {
   const saveEdit = async () => {
     const { u, form, mode } = edit;
     const body = { name: form.name, shortName: form.shortName, city: form.city, aliases: form.aliases };
+    // feat/admissions: only sent when the server has countries (an older server keeps today's body)
+    if (countries.length) Object.assign(body, { country: form.country, officialDomains: form.officialDomains });
     const r = await run(
       () => (mode === "add" ? universitiesApi.add(body) : mode === "add_unmatched" ? universitiesApi.addUnmatched(u.id, body) : universitiesApi.edit(u.id, body)),
       () => ({ add: "added: it shows in the app and portal within a minute", add_unmatched: "added to the list", edit: "saved" }[mode]),
@@ -88,12 +95,18 @@ export default function AdminUniversities() {
             <Select aria-label="filter by status" value={status} onChange={(e) => setStatus(e.target.value)} style={{ maxWidth: 220 }}>
               <option value="">every status</option><option value="approved">shown</option><option value="hidden">hidden</option><option value="unmatched">unmatched (old names)</option>
             </Select>
+            {countries.length > 0 && (
+              <Select aria-label="filter by country" value={country} onChange={(e) => setCountry(e.target.value)} style={{ maxWidth: 200 }}>
+                <option value="">every country</option>
+                {countries.map((c) => <option key={c.code} value={c.code}>{c.code === "PK" ? "Pakistan" : c.code} ({c.count})</option>)}
+              </Select>
+            )}
           </div>
           <Table loading={!rows} rows={rows || []} rowKey={(r) => r.id} minWidth={900} label="universities" empty={<EmptyState icon="grad" tone="sand" title="nothing here" />}
             columns={[
               { key: "name", label: "university", render: (r) => <><strong>{r.name}</strong>{r.aliases.length > 0 && <div className="k-hint">also: {r.aliases.slice(0, 4).join(", ")}{r.aliases.length > 4 ? "…" : ""}</div>}</> },
               { key: "short", label: "short name", render: (r) => r.shortName || <span className="k-hint">–</span> },
-              { key: "city", label: "city", render: (r) => r.city || <span className="k-hint">–</span> },
+              { key: "city", label: "city", render: (r) => <>{r.city || <span className="k-hint">–</span>}{r.country && r.country !== "PK" && <div className="k-hint">{r.country}{r.officialDomains?.length ? ` · ${r.officialDomains.join(", ")}` : " · no official domains"}</div>}</> },
               { key: "students", label: "students", render: (r) => r.students },
               { key: "status", label: "status", render: (r) => <><Pill tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status] || r.status}</Pill>{r.rejectReason && <div className="k-hint">{r.rejectReason}</div>}</> },
               { key: "act", label: "", render: (r) => (
@@ -117,6 +130,10 @@ export default function AdminUniversities() {
         <Field label="short name" htmlFor="uni-short" hint="e.g. IoBM, NUST"><Input id="uni-short" value={f.shortName} onChange={setF("shortName")} /></Field>
         <Field label="city" htmlFor="uni-city"><Input id="uni-city" value={f.city} onChange={setF("city")} /></Field>
         <Field label="other names (aliases)" htmlFor="uni-aliases" hint="comma-separated: what students also type"><Input id="uni-aliases" value={f.aliases} onChange={setF("aliases")} /></Field>
+        {countries.length > 0 && <>
+          <Field label="country" htmlFor="uni-country" hint="2-letter code. PK = Pakistan. another country = admissions only: never at signup or in the dropdowns"><Input id="uni-country" value={f.country} maxLength={2} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, country: e.target.value.toUpperCase() } })} /></Field>
+          <Field label="official domains" htmlFor="uni-domains" hint="comma-separated, e.g. unibo.it: admission links must be on these (or a government site)"><Input id="uni-domains" value={f.officialDomains} onChange={setF("officialDomains")} /></Field>
+        </>}
       </Modal>
 
       <Modal open={!!merge} onClose={() => setMerge(null)} icon="grad" tone="blue" title={merge ? `${merge.mode === "match" ? "match" : "merge"} "${merge.u.name}"` : ""}
