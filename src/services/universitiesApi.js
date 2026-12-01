@@ -65,6 +65,8 @@ export const universitiesApi = {
   // admin
   list: (params = {}) => unwrap(api.get(A, { params })),
   cities: () => unwrap(api.get(`${A}/cities`)),
+  // feat/admissions: [{ code, count }] (PK = Pakistan, incl. blank); an older server without it: none
+  countries: () => unwrap(api.get(`${A}/countries`)).catch(() => []),
   add: (body) => unwrap(api.post(A, body)),
   edit: (id, body) => unwrap(api.patch(`${A}/${id}`, body)),
   hide: (id, reason) => unwrap(api.post(`${A}/${id}/hide`, { reason })),

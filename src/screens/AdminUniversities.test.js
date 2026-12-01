@@ -4,7 +4,7 @@ import AdminUniversities from "./AdminUniversities";
 import universitiesApi from "../services/universitiesApi";
 
 jest.mock("../services/universitiesApi", () => {
-  const api = { available: jest.fn(), list: jest.fn(), cities: jest.fn(), search: jest.fn(), add: jest.fn(), edit: jest.fn(), hide: jest.fn(), show: jest.fn(), merge: jest.fn(), unmatched: jest.fn(), unmatchedSummary: jest.fn(), matchBulk: jest.fn(), matchTo: jest.fn(), addUnmatched: jest.fn() };
+  const api = { available: jest.fn(), list: jest.fn(), cities: jest.fn(), countries: jest.fn(), search: jest.fn(), add: jest.fn(), edit: jest.fn(), hide: jest.fn(), show: jest.fn(), merge: jest.fn(), unmatched: jest.fn(), unmatchedSummary: jest.fn(), matchBulk: jest.fn(), matchTo: jest.fn(), addUnmatched: jest.fn() };
   return {
     __esModule: true,
     default: api,
@@ -103,4 +103,26 @@ test("merge duplicates: pick the university to move students into", async () => 
   fireEvent.click(await screen.findByRole("option", { name: /Institute of Business Management/ }));
   fireEvent.click(screen.getByRole("button", { name: "move to IoBM" }));
   await waitFor(() => expect(universitiesApi.merge).toHaveBeenCalledWith("d1", "u1"));
+});
+
+test("feat/admissions: a country filter, and a foreign university's country and official domains", async () => {
+  const UNIBO = { id: "it1", name: "Universita di Esempio", shortName: "", city: "Bologna", aliases: [], status: "approved", source: "admin", students: 0, rejectReason: "", mergedInto: null, country: "IT", officialDomains: ["uni-esempio.it"] };
+  universitiesApi.countries.mockResolvedValue([{ code: "PK", count: 2 }, { code: "IT", count: 1 }]);
+  universitiesApi.list.mockResolvedValue([IOBM, UNIBO]);
+  universitiesApi.edit.mockResolvedValue(UNIBO);
+  universitiesApi.add.mockResolvedValue(UNIBO);
+  render(<AdminUniversities />);
+  expect(await screen.findByText("IT · uni-esempio.it")).toBeInTheDocument();
+  const filter = await screen.findByLabelText("filter by country");
+  expect([...filter.options].map((o) => o.textContent)).toEqual(["every country", "Pakistan (2)", "IT (1)"]);
+  fireEvent.change(filter, { target: { value: "IT" } });
+  await waitFor(() => expect(universitiesApi.list).toHaveBeenLastCalledWith({ country: "IT" }));
+  fireEvent.click(await screen.findByRole("button", { name: `edit ${UNIBO.name}` }));
+  expect(screen.getByLabelText("country")).toHaveValue("IT");
+  expect(screen.getByLabelText("official domains")).toHaveValue("uni-esempio.it");
+  fireEvent.change(screen.getByLabelText("official domains"), { target: { value: "uni-esempio.it, apply.uni-esempio.it" } });
+  fireEvent.click(screen.getByRole("button", { name: "save" }));
+  await waitFor(() => expect(universitiesApi.edit).toHaveBeenCalledWith("it1", expect.objectContaining({ country: "IT", officialDomains: "uni-esempio.it, apply.uni-esempio.it" })));
+  fireEvent.click(screen.getByRole("button", { name: "add university" }));
+  expect(screen.getByLabelText("country")).toHaveValue("PK");
 });

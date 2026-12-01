@@ -25,7 +25,7 @@ test("the menu: groups in order, names, no duplicates", () => {
   expect(ADMIN_MENU.map((g) => g.items.map((i) => i[1]))).toEqual([
     ["dashboard", "overview", "metrics", "app growth", "resume metrics", "admin actions"], // P3d: resume metrics (analytics.view)
     ["all students", "all brands", "all employers", "all travelers", "student verifications", "universities", "student cards"],
-    ["jobs & internships", "scholarships", "events", "travel", "AI travel plans", "rewards"],
+    ["jobs & internships", "scholarships", "admissions", "events", "travel", "AI travel plans", "rewards"], // feat/admissions
     ["brand approvals", "offers", "loyalty programs", "loyalty exceptions", "surprise boxes", "brand revenue"],
     ["company verifications", "hiring overview", "hiring funnel", "hire disputes", "ratings reports", "first hire free", "hiring plans"],
     ["daily drops", "push test"],

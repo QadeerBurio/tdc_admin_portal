@@ -27,6 +27,7 @@ export const PAGE_PERMISSIONS = {
   card_manager: "cards.manage",
   manage_jobs: "jobs.manage",
   exchange_program: "scholarships.manage",
+  admissions: "scholarships.manage", // feat/admissions: publishing / approving inside the page needs admissions.review
   events: "events.manage",
   traveling: "travel.manage",
   booking: "travel.manage",
