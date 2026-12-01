@@ -23,7 +23,7 @@ jest.mock("../portal/kit", () => {
   return { ...real, toast: jest.fn(), confirmDialog: jest.fn(() => Promise.resolve(true)) };
 });
 
-const BASE = { success: true, enabled: true, storeConnect: true, shopifyInstallUrl: "https://apps.shopify.com/tdc", failedCodes: 0, onlineOffers: 2, connection: null };
+const BASE = { success: true, enabled: true, storeConnect: true, wooPlugin: true, shopifyInstallUrl: "https://apps.shopify.com/tdc", failedCodes: 0, onlineOffers: 2, connection: null };
 const CUSTOM = { id: "c1", platform: "custom", status: "connected", connectMethod: "api-key", apiKey: "tdc_pk_" + "a".repeat(32), storeUrl: "https://shop.example", shopDomain: "", lastEventAt: new Date().toISOString(), lastSyncAt: null, lastError: "", connectedAt: new Date().toISOString(), health: "ok" };
 const renderPage = (search = "") => { mockSearch = search; return render(<StoreConnect />); };
 
@@ -59,6 +59,19 @@ test("a platform dropdown; each option has its own steps and action", async () =
   expect(screen.getByRole("button", { name: /use the tdc plugin instead/ })).toBeInTheDocument();
   fireEvent.change(select, { target: { value: "custom" } });
   expect(screen.getByRole("button", { name: "create keys" })).toBeInTheDocument();
+});
+
+test("WooCommerce plugin flag off (storeConnectWooPlugin): no plugin option, even after a 'can't reach' error", async () => {
+  storeConnectApi.status.mockResolvedValue({ ...BASE, wooPlugin: false });
+  storeConnectApi.startWoo.mockRejectedValue(Object.assign(new Error("WooCommerce wasn't found at this address."), { fallback: "" }));
+  renderPage();
+  fireEvent.change(await screen.findByLabelText("platform"), { target: { value: "woocommerce" } });
+  expect(screen.queryByRole("button", { name: /use the tdc plugin instead/ })).toBeNull();
+  fireEvent.change(screen.getByLabelText("store address"), { target: { value: "https://shop.example" } });
+  fireEvent.click(screen.getByRole("button", { name: "connect WooCommerce" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/wasn't found/);
+  expect(screen.queryByRole("button", { name: "get Connect Key" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /download plugin/ })).toBeNull();
 });
 
 test("Shopify: no install link yet → 'pending approval' and no install button", async () => {

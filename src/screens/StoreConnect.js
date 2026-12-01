@@ -235,13 +235,16 @@ export default function StoreConnect() {
             <Button loading={busy === "woo"} disabled={!url || !!otherConnected || (active?.platform === "woocommerce" && active.status !== "pending")} onClick={connectWoo}>connect WooCommerce</Button>
           </div>
         ) : null}
-        <button type="button" className="sc-link" aria-expanded={showPlugin} onClick={() => setShowPlugin((v) => !v)}>
-          {showPlugin ? "hide the plugin option" : "can't connect? use the tdc plugin instead"}
-        </button>
-        {showPlugin && (
+        {/* the WordPress plugin path: only with storeConnectWooPlugin (server: status.wooPlugin) */}
+        {state.wooPlugin && (
+          <button type="button" className="sc-link" aria-expanded={showPlugin} onClick={() => setShowPlugin((v) => !v)}>
+            {showPlugin ? "hide the plugin option" : "can't connect? use the tdc plugin instead"}
+          </button>
+        )}
+        {state.wooPlugin && showPlugin && (
           <div className="sc-sub">
             <Steps
-              how="For stores WooCommerce can't reach (plain permalinks, a security plugin, no HTTPS): a small WordPress plugin checks tdc codes at checkout and sends paid orders to tdc."
+              how="For stores WooCommerce can't reach (plain permalinks, a security plugin, no HTTPS): a small WordPress plugin checks tdc codes at checkout and tells tdc about each order that uses one."
               steps={["Get your Connect Key (shown once).", "Download the plugin, then in WordPress: Plugins > Add New > Upload.", "WooCommerce > tdc: paste the key and send a test order."]}
             />
             <div className="sc-form">
