@@ -273,7 +273,7 @@ export default function StoreConnect() {
         {key && (
           <div className="sc-docs">
             <h4>developer docs</h4>
-            <p className="sc-small">API: <code>{apiBase()}</code>. Sign each request: <code>X-TDC-Key</code>, <code>X-TDC-Timestamp</code> (unix seconds, within 5 minutes), <code>X-TDC-Signature</code> = hex HMAC-SHA256 of <code>timestamp.METHOD.path.body</code> with your secret. Sending the same <code>orderId</code> again is safe. <code>"test": true</code> orders are never counted.</p>
+            <p className="sc-small">API: <code>{apiBase()}</code>. Sign each request: <code>X-TDC-Key</code>, <code>X-TDC-Timestamp</code> (unix seconds, within 5 minutes), <code>X-TDC-Signature</code> = hex HMAC-SHA256 of <code>timestamp.METHOD.path.body</code> with your secret. Sending the same <code>orderId</code> again is safe. <code>"test": true</code> orders are never counted. Cash on delivery (<code>"paymentMethod": "cod"</code>) counts when you send <code>"status": "completed"</code>; a refund after that reverses the sale.</p>
             <Tabs label="sample code" value={docTab} onChange={setDocTab} tabs={[{ id: "node", label: "Node" }, { id: "php", label: "PHP" }, { id: "curl", label: "cURL" }]} />
             <pre className="sc-code" tabIndex={0} aria-label={`${docTab} sample`}>{docTab === "node" ? nodeSample(key) : docTab === "php" ? phpSample(key) : curlSample(key)}</pre>
             <div className="sc-form">

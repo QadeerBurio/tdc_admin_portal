@@ -37,7 +37,8 @@ tdc("POST", "/orders", {
   total: 1000,          // what the customer paid
   subtotal: 1250,
   currency: "PKR",
-  status: "paid",       // paid | pending | cancelled | refunded
+  status: "paid",       // paid | completed | pending | cancelled | refunded (refunded after counting: reversed)
+  paymentMethod: "card", // "cod" (cash on delivery): counted only when status is "completed"
   test: false,          // true = sandbox: shown in the event log, never counted
 });
 `;
