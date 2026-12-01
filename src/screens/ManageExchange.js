@@ -6,7 +6,7 @@ import { AuthContext } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import * as XLSX from 'xlsx';
 import Ico from '../portal/Ico';
-import { PageHeader, PageLoading, Button, Spinner, Field, Input, Textarea, Select, DateInput, Checkbox, SearchInput, StatCard, Tabs, Modal, EmptyState, Pill, Progress, toast, confirmDialog } from '../portal/kit';
+import { PageHeader, PageLoading, Button, Spinner, Field, Input, Textarea, Select, DateInput, SearchInput, StatCard, Tabs, Modal, EmptyState, Pill, Progress, toast, confirmDialog } from '../portal/kit';
 import './styles/ManageExchange.css';
 import { API_ORIGIN } from "../config/api";
 
@@ -26,7 +26,6 @@ const ManageExchange = () => {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadStatus, setUploadStatus] = useState('');
   const [previewData, setPreviewData] = useState([]);
-  const [autoCreateScholarships, setAutoCreateScholarships] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadComplete, setUploadComplete] = useState(false);
   const [skippedRows, setSkippedRows] = useState([]);
@@ -105,7 +104,9 @@ const ManageExchange = () => {
       setEditingId(program._id);
       setFormData({ 
         ...program,
-        scholarship: program.scholarship || initialFormState.scholarship
+        scholarship: program.scholarship
+          ? { ...program.scholarship, deadline: program.scholarship.deadline?.slice(0, 10) || '' }
+          : initialFormState.scholarship
       });
     } else {
       setEditingId(null);
@@ -245,7 +246,7 @@ const ManageExchange = () => {
     reader.onload = (e) => {
       try {
         const data = new Uint8Array(e.target.result);
-        const workbook = XLSX.read(data, { type: 'array' });
+        const workbook = XLSX.read(data, { type: 'array', raw: true });
         const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
         const jsonData = XLSX.utils.sheet_to_json(firstSheet);
         
@@ -389,20 +390,20 @@ const ManageExchange = () => {
   const downloadTemplate = () => {
     const template = [
       {
-        'Program Title': 'Global Leadership Semester',
-        'University': 'National University of Singapore',
+        'Program Title': 'Global Leadership Semester (2027 intake)',
+        'University': 'Example University',
         'Location': 'Singapore',
         'Degree': 'Bachelors',
         'Duration': '1 Semester',
-        'Application Deadline': '2026-01-15',
-        'Application Start': '2025-09-01',
+        'Application Deadline': '2027-04-30',
+        'Application Start': '2027-02-01',
         'Application URL': 'https://example.com/apply',
         'Requirements': 'Full-time enrollment, Strong academic record, Language Proficiency',
         'Scholarship Name': 'Global Leaders Scholarship',
         'Scholarship Amount': '5000',
         'Currency': 'USD',
         'Scholarship Description': 'Merit-based scholarship for outstanding students',
-        'Scholarship Deadline': '2025-12-01',
+        'Scholarship Deadline': '2027-03-31',
         'Scholarship Requirements': 'Minimum GPA 3.5, Leadership experience'
       }
     ];
@@ -708,7 +709,7 @@ const ManageExchange = () => {
           <span className="k-hint">
             {fileLoaded
               ? `${previewData.length} programs found. Click "Upload All Programs" to continue.`
-              : 'Drag & drop or click to select .xlsx, .xls, or .csv file'}
+              : 'Select an .xlsx, .xls, or .csv file. Use YYYY-MM-DD for dates and leave unknown dates blank.'}
           </span>
           {!fileLoaded && (
             <Button size="sm" variant="secondary" icon="download" onClick={downloadTemplate} disabled={isUploading} className="mx-template">Download Template</Button>
@@ -719,7 +720,7 @@ const ManageExchange = () => {
           <>
             <div className="k-row" style={{ justifyContent: 'space-between' }}>
               <b>Preview ({previewData.length} programs found)</b>
-              <Checkbox checked={autoCreateScholarships} onChange={(e) => setAutoCreateScholarships(e.target.checked)} disabled={isUploading} label="Auto-create scholarships" />
+              <span className="k-hint">Rows with a Scholarship Name create a linked scholarship.</span>
             </div>
             <div className="k-table-card">
               <div className="k-table-scroll">
