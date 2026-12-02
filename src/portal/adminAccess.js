@@ -28,6 +28,7 @@ export const PAGE_PERMISSIONS = {
   manage_jobs: "jobs.manage",
   exchange_program: "scholarships.manage",
   admissions: "scholarships.manage", // feat/admissions: publishing / approving inside the page needs admissions.review
+  store_connections: "brands.view", // feat/store-connect: force disconnect inside the page needs brands.approve
   events: "events.manage",
   traveling: "travel.manage",
   booking: "travel.manage",

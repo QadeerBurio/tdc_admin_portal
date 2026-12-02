@@ -26,7 +26,7 @@ test("the menu: groups in order, names, no duplicates", () => {
     ["dashboard", "overview", "metrics", "app growth", "resume metrics", "admin actions"], // P3d: resume metrics (analytics.view)
     ["all students", "all brands", "all employers", "all travelers", "student verifications", "universities", "student cards"],
     ["jobs & internships", "scholarships", "admissions", "events", "travel", "AI travel plans", "rewards"], // feat/admissions
-    ["brand approvals", "offers", "loyalty programs", "loyalty exceptions", "surprise boxes", "brand revenue"],
+    ["brand approvals", "offers", "loyalty programs", "loyalty exceptions", "surprise boxes", "brand revenue", "store connections"], // feat/store-connect
     ["company verifications", "hiring overview", "hiring funnel", "hire disputes", "ratings reports", "first hire free", "hiring plans"],
     ["daily drops", "push test"],
     ["crew inbox", "crew partners", "crew campaigns", "crew credentials"],

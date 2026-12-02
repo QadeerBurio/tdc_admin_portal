@@ -1,12 +1,13 @@
 // Brand settings (design/portal/BrSettings): read-only brand details from auth/me, and the profile image.
 // Brand details change through the tdc team; the only write here is POST /api/profile/update-profile { profileImage }.
 import React, { useContext, useRef, useState } from "react";
-import { useOutletContext } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import axios from "axios";
 import { AuthContext } from "../context/AuthContext";
 import Ico from "../portal/Ico";
 import { Button, Facts, Pill, toast } from "../portal/kit";
 import OnlineStoreCard from "../portal/OnlineStoreCard";
+import useFlagsMe from "../portal/useFlagsMe";
 import "./styles/BrandPortal.css";
 import { API_ORIGIN } from "../config/api";
 
@@ -41,12 +42,31 @@ const toDataUrl = (file) =>
     reader.readAsDataURL(file);
   });
 
+// feat/store-connect: with storeConnectV1 the online store lives on its own page (and WooCommerce's approval page,
+// which returns to /settings?store=woocommerce, is sent on there)
+function StoreConnectPointer() {
+  const navigate = useNavigate();
+  return (
+    <section className="k-card pad bs-store" aria-label="online store">
+      <div className="bs-store-head">
+        <h3>online store</h3>
+        <Button variant="secondary" onClick={() => navigate("/store-connect")}>open store connect</Button>
+      </div>
+      <p className="k-hint">Connect Shopify, WooCommerce or your own website under store connect.</p>
+    </section>
+  );
+}
+
 export default function BrandSettings() {
+  const storeConnectOn = !!useFlagsMe()?.storeConnectV1;
+  const location = useLocation();
   const { token } = useContext(AuthContext);
   const { brandData, brandName, displayName, logoUrl } = useOutletContext() || {};
   const [image, setImage] = useState(null);
   const [saving, setSaving] = useState(false);
   const fileRef = useRef(null);
+  // back from WooCommerce's approval page with Store Connect on: its page shows the result
+  if (storeConnectOn && new URLSearchParams(location.search).get("store")) return <Navigate to={`/store-connect${location.search}`} replace />;
 
   const shown = image || brandData?.profileImage || logoUrl || "";
   const since = brandData?.createdAt ? new Date(brandData.createdAt).toLocaleDateString("en-US", { month: "long", year: "numeric" }) : "";
@@ -118,7 +138,7 @@ export default function BrandSettings() {
         </section>
       </div>
 
-      <OnlineStoreCard />
+      {storeConnectOn ? <StoreConnectPointer /> : <OnlineStoreCard />}
     </div>
   );
 }
