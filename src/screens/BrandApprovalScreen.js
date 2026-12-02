@@ -113,7 +113,7 @@ const BrandApprovalScreen = () => {
         brands.push(...(result.brands || []));
       }
       if (!brands.length) { toast('No matching brands to export'); return; }
-      await downloadBrandLogoReport('brand-approvals-with-logos.html', 'Brand Approvals', brands);
+      await downloadBrandLogoReport('brand-approvals-with-logos.xlsx', 'Brand Approvals', brands);
     } catch {
       toast('Could not export brand approvals', 'bad');
     } finally {

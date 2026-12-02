@@ -170,7 +170,7 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
   const exportBrandLogos = async () => {
     setExportingLogos(true);
     try {
-      await downloadBrandLogoReport("all-brands-with-logos.html", "All Brands", filteredAndSortedUsers);
+      await downloadBrandLogoReport("all-brands-with-logos.xlsx", "All Brands", filteredAndSortedUsers);
     } catch {
       toast("Could not export brands", "bad");
     } finally {
