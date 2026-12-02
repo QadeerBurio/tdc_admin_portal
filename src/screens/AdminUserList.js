@@ -1,6 +1,7 @@
 // AdminUserList.js: all students / brands / employers / travelers (design/portal/AdStudents, AdBrands, AdEmployers, AdTravelers),
 // quick view, brand offer QR codes and redemptions.
 import React, { useState, useEffect, useRef } from "react";
+import { downloadBrandLogoReport } from "../services/brandLogoReport";
 import * as XLSX from "xlsx";
 import { useNavigate } from "react-router-dom";
 import QRCode from "qrcode";
@@ -34,6 +35,7 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
   // employers: is their company verified for First Hire Free? (null when that pilot isn't set up)
   const [companyStatus, setCompanyStatus] = useState(null);
   useEffect(() => { if (role === "employee") trialApi.companyStatus().then(setCompanyStatus); }, [role]);
+  const [exportingLogos, setExportingLogos] = useState(false);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState(initialStatus);
@@ -163,6 +165,17 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
     setRefreshing(true);
     await fetchUsers();
     setTimeout(() => setRefreshing(false), 500);
+  };
+
+  const exportBrandLogos = async () => {
+    setExportingLogos(true);
+    try {
+      await downloadBrandLogoReport("all-brands-with-logos.html", "All Brands", filteredAndSortedUsers);
+    } catch {
+      toast("Could not export brands", "bad");
+    } finally {
+      setExportingLogos(false);
+    }
   };
 
   const downloadExcel = () => {
@@ -636,6 +649,7 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
         sub={BOARD[role] ? BOARD[role].sub(loading ? null : users.length) : `all ${role} accounts.`}
         actions={<>
           <Button variant="secondary" icon="refresh" onClick={refreshUsers} loading={refreshing}>Refresh</Button>
+          {role === "brand" && can("data.export") && <Button variant="secondary" icon="download" onClick={exportBrandLogos} loading={exportingLogos} disabled={loading || !filteredAndSortedUsers.length}>Export with logos</Button>}
           {can("data.export") && <Button icon="download" onClick={downloadExcel} disabled={users.length === 0}>Export</Button>}
         </>}
       />

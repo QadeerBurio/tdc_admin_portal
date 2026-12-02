@@ -20,6 +20,7 @@ import { useAdminCan } from '../portal/adminAccess';
 import './styles/Brands.css';
 import { storeBadge } from '../portal/storeBadge';
 import { API_ORIGIN } from "../config/api";
+import { downloadBrandLogoReport } from '../services/brandLogoReport';
 import { brandApprovalApi } from '../services/brandApprovalApi';
 
 const API_BASE = `${API_ORIGIN}/api`;
@@ -72,6 +73,7 @@ const BrandApprovalScreen = () => {
   const [page, setPage] = useState(1);
 
   const [data, setData] = useState({ brands: [], total: 0, pages: 1, counts: {}, options: { cities: [], categories: [] } });
+  const [exportingLogos, setExportingLogos] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const seq = useRef(0);
@@ -99,6 +101,25 @@ const BrandApprovalScreen = () => {
     q: q || undefined, status, city: city === 'all' ? undefined : city, category: category === 'all' ? undefined : category,
     joinedFrom: joinedFrom || undefined, joinedTo: joinedTo || undefined, sort, page, limit: PAGE_SIZE,
   }), [q, status, city, category, joinedFrom, joinedTo, sort, page]);
+
+  const exportBrandLogos = async () => {
+    setExportingLogos(true);
+    try {
+      const filters = { ...params(), q: search.trim() || undefined, limit: 100 };
+      const first = await brandApprovalApi.list({ ...filters, page: 1 });
+      const brands = [...(first.brands || [])];
+      for (let current = 2; current <= first.pages; current += 1) {
+        const result = await brandApprovalApi.list({ ...filters, page: current });
+        brands.push(...(result.brands || []));
+      }
+      if (!brands.length) { toast('No matching brands to export'); return; }
+      await downloadBrandLogoReport('brand-approvals-with-logos.html', 'Brand Approvals', brands);
+    } catch {
+      toast('Could not export brand approvals', 'bad');
+    } finally {
+      setExportingLogos(false);
+    }
+  };
 
   /** quiet: refresh without the loading state (after an action) */
   const load = useCallback(async ({ quiet = false } = {}) => {
@@ -241,7 +262,10 @@ const BrandApprovalScreen = () => {
       <PageHeader
         title="brand approvals"
         sub="review new brands before they go live in the app."
-        actions={<Button variant="secondary" icon="refresh" loading={loading} onClick={() => load()}>refresh</Button>}
+        actions={<>
+          <Button variant="secondary" icon="refresh" loading={loading} onClick={() => load()}>refresh</Button>
+          {can('data.export') && <Button icon="download" loading={exportingLogos} disabled={loading || !data.total} onClick={exportBrandLogos}>Export with logos</Button>}
+        </>}
       />
 
       <Segmented label="status" value={status} onChange={setStatus}
