@@ -13,7 +13,7 @@ import { PageHeader, PageLoading, Button, Field, Input, Textarea, Select, DateIn
 import surplusApi, { STATE_LABEL, STATE_TONE, ACTION_LABEL, karachi, karachiToUtc, utcToKarachiInput } from "../services/surplusApi";
 import { duplicateForm, cancellableOrders } from "../portal/surplusDuplicate";
 import useFlagsMe from "../portal/useFlagsMe";
-import "./styles/BrandPortal.css";
+import "./styles/BrandSurpriseBoxes.css";
 
 const money = (n, c = "PKR") => `${c} ${Number(n || 0).toLocaleString("en-PK")}`;
 const time = (iso) => karachi(iso, { hour: "2-digit", minute: "2-digit" });
@@ -30,10 +30,13 @@ export default function BrandSurpriseBoxes() {
   if (enabled === null) return <PageLoading />;
   if (!enabled) return <div className="tdcp k-page"><EmptyState icon="gift" tone="orange" title="surprise boxes aren't available for your brand yet" text="tdc is piloting them with a few brands." /></div>;
   return (
-    <div className="tdcp k-page" data-screen="surprise-boxes">
-      <PageHeader title="surprise boxes" sub="sell today's surplus food as surprise boxes. pickup only; students pay you at pickup." />
-      <Tabs label="surprise boxes" value={tab} onChange={setTab} tabs={[{ id: "today", label: "today", icon: "clock" }, { id: "listings", label: "listings", icon: "gift" }, { id: "pickup", label: "verify pickup", icon: "qr" }]} />
-      <div style={{ marginTop: 16 }}>
+    <div className="tdcp k-page sb-page" data-screen="surprise-boxes">
+      <div className="sb-header">
+        <Ico kind="gift" tone="yellow" size={56} />
+        <PageHeader title="Surprise Boxes" sub="Sell surplus food for pickup. Students pay at your branch when they collect." />
+      </div>
+      <Tabs label="surprise boxes" value={tab} onChange={setTab} tabs={[{ id: "today", label: "Today", icon: "clock" }, { id: "listings", label: "Listings", icon: "gift" }, { id: "pickup", label: "Verify pickup", icon: "qr" }]} />
+      <div className="sb-content">
         {tab === "today" && <Today />}
         {tab === "listings" && <Listings branches={branches} />}
         {tab === "pickup" && <Pickup branches={branches} />}
@@ -68,37 +71,38 @@ function Today() {
   };
   if (!orders) return <PageLoading />;
   const cols = [
-    { id: "new", label: "new", states: ["ORDER_PLACED"] },
-    { id: "prep", label: "confirmed / preparing", states: ["CONFIRMED", "PREPARING"] },
-    { id: "ready", label: "ready for pickup", states: ["READY_FOR_PICKUP"] },
-    { id: "handed", label: "handed over, not paid", states: ["PICKUP_VERIFIED"] },
+    { id: "new", label: "New orders", states: ["ORDER_PLACED"] },
+    { id: "prep", label: "Preparing", states: ["CONFIRMED", "PREPARING"] },
+    { id: "ready", label: "Ready for pickup", states: ["READY_FOR_PICKUP"] },
+    { id: "handed", label: "Awaiting payment", states: ["PICKUP_VERIFIED"] },
   ];
   return (
     <>
-      <div className="k-stats" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12 }}>
+      <div className="sb-stats">
         <StatCard label="orders today" value={summary?.orders || 0} icon="receipt" tone="blue" />
         <StatCard label="boxes ordered" value={summary?.boxesOrdered || 0} icon="gift" tone="orange" />
-        <StatCard label="to collect at pickup (PKR)" value={summary?.toCollectAtPickup || 0} icon="coin" tone="yellow" />
-        <StatCard label="collected at pickup (PKR)" value={summary?.collectedAtPickup || 0} icon="check" tone="green" />
+        <StatCard label="to collect at pickup" value={money(summary?.toCollectAtPickup)} icon="coin" tone="yellow" />
+        <StatCard label="collected at pickup" value={money(summary?.collectedAtPickup)} icon="check" tone="green" />
         <StatCard label="no-shows" value={summary?.noShows || 0} icon="alert" tone="red" />
         <StatCard label="boxes left on sale" value={summary?.boxesLeft || 0} icon="store" tone="sand" />
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 12, marginTop: 16 }} aria-label="live orders">
+      <h2 className="sb-section-title">Live orders</h2>
+      <div className="sb-board" aria-label="Live orders">
         {cols.map((c) => {
           const list = orders.filter((o) => c.states.includes(o.state));
           return (
-            <section key={c.id} className="k-card pad" aria-label={c.label}>
-              <div className="k-card-head"><h3 style={{ margin: 0 }}>{c.label}</h3><Pill>{list.length}</Pill></div>
-              {list.length === 0 && <p className="k-hint">none</p>}
+            <section key={c.id} className="sb-lane" aria-label={c.label}>
+              <div className="sb-card-heading"><h3>{c.label}</h3><Pill>{list.length}</Pill></div>
+              {list.length === 0 && <p className="sb-lane-empty">No orders at this stage</p>}
               {list.map((o) => (
-                <div key={o.id} className="k-card pad" style={{ marginTop: 10, background: "var(--paper)" }} data-order={o.ref}>
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                <div key={o.id} className="k-card sb-order" data-order={o.ref}>
+                  <div className="sb-card-heading">
                     <strong>{o.ref}</strong><Pill tone={STATE_TONE[o.state]}>{STATE_LABEL[o.state]}</Pill>
                   </div>
-                  <div style={{ fontSize: 14, marginTop: 6 }}>{o.qty} × {o.title}</div>
+                  <div className="sb-order-title">{o.qty} × {o.title}</div>
                   <div className="k-hint">{o.student.firstName} · pickup {time(o.pickupStart)}–{time(o.pickupEnd)} · {o.branchName}</div>
-                  <div style={{ fontWeight: 700, marginTop: 4 }}>collect {money(o.total, o.currency)} at pickup</div>
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
+                  <div className="sb-order-total">collect {money(o.total, o.currency)} at pickup</div>
+                  <div className="sb-actions">
                     {o.next.filter((n) => n !== "MERCHANT_CANCELLED").map((n) => (
                       <Button key={n} size="sm" disabled={busy === o.id} onClick={() => move(o, n, n === "COMPLETED" ? { markPaid: true } : {})}>{n === "COMPLETED" ? `paid ${money(o.total, o.currency)}: complete` : ACTION_LABEL[n]}</Button>
                     ))}
@@ -111,7 +115,7 @@ function Today() {
         })}
       </div>
       <Modal open={!!cancelling} onClose={() => setCancelling(null)} title={`cancel order ${cancelling?.ref || ""}?`} sub="the student is told straight away, with your reason." icon="close" tone="red"
-        footer={<><Button variant="secondary" onClick={() => setCancelling(null)}>keep it</Button><Button disabled={reason.trim().length < 3} loading={busy === cancelling?.id} onClick={() => move(cancelling, "MERCHANT_CANCELLED", { reason })}>cancel order</Button></>}>
+        footer={<><Button variant="secondary" onClick={() => setCancelling(null)}>keep it</Button><Button variant="danger" disabled={reason.trim().length < 3} loading={busy === cancelling?.id} onClick={() => move(cancelling, "MERCHANT_CANCELLED", { reason })}>cancel order</Button></>}>
         <Field label="reason (the student sees it)" htmlFor="sb-cancel-reason"><Textarea id="sb-cancel-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. we sold out earlier than expected" /></Field>
       </Modal>
     </>
@@ -191,26 +195,28 @@ function Listings({ branches }) {
   if (!data) return <PageLoading />;
   return (
     <>
-      {data.blocked && <div className="k-card pad" role="alert" style={{ background: "var(--red-soft, #fdecea)", marginBottom: 12 }}>tdc has paused your surprise box listings. contact support.</div>}
-      <div className="k-toolbar" style={{ marginBottom: 12 }}>
-        <Button icon="plus" disabled={data.blocked || branchOptions.length === 0} onClick={() => open()}>new surprise box</Button>
-        {branchOptions.length === 0 && <span className="k-hint">add a branch first: every box is picked up at one of your branches.</span>}
+      {data.blocked && <div className="sb-notice sb-notice-danger" role="alert">tdc has paused your surprise box listings. contact support.</div>}
+      <div className="sb-listings-heading">
+        <h2 className="sb-section-title">Box listings</h2>
+        <Button icon="plus" disabled={data.blocked || branchOptions.length === 0} onClick={() => open()}>New surprise box</Button>
+        {branchOptions.length === 0 && <span className="sb-branch-note k-hint">Add a branch first: every box is picked up at one of your branches.</span>}
       </div>
-      {data.listings.length === 0 ? <EmptyState icon="gift" tone="orange" title="no surprise boxes yet" text="list what's left at the end of the day: a price, a quantity and a pickup window." /> : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 12 }}>
+      {data.listings.length === 0 ? <EmptyState icon="gift" tone="orange" title="No surprise boxes yet" text="Create a listing with a price, quantity, and pickup window." /> : (
+        <div className="sb-listings">
           {data.listings.map((l) => (
-            <section key={l.id} className="k-card pad" data-listing={l.title}>
+            <section key={l.id} className="k-card sb-listing" data-listing={l.title}>
               <BoxPhoto l={l} onChanged={load} />
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><strong>{l.title}</strong><Pill tone={l.status === "published" ? "green" : l.status === "blocked" ? "red" : "sand"}>{l.status.replace("_", " ")}</Pill></div>
+              <div className="sb-card-heading"><h3>{l.title}</h3><Pill tone={l.status === "published" ? "green" : l.status === "blocked" ? "red" : "sand"}>{l.status.replace("_", " ")}</Pill></div>
+              <div className="sb-listing-metrics">
+                <div><span>Price at pickup</span><strong>{money(l.price, l.currency)}</strong><small>Usually {money(l.listPrice, l.currency)}</small></div>
+                <div><span>Boxes available</span><strong>{l.quantityLeft} / {l.quantityTotal}</strong><small>{l.orders} {l.orders === 1 ? "order" : "orders"}</small></div>
+              </div>
               <Facts rows={[
-                ["pickup", `${karachi(l.pickupStart)} – ${time(l.pickupEnd)}`],
-                ["branch", l.branch.name],
-                ["price", `${money(l.price, l.currency)} (usually ${money(l.listPrice, l.currency)})`],
-                ["boxes", `${l.quantityLeft} left of ${l.quantityTotal}`],
-                ["orders", String(l.orders)],
-                ["allergens", l.disclosures?.allergenNotes || "–"],
+                ["Pickup", `${karachi(l.pickupStart)} – ${time(l.pickupEnd)}`],
+                ["Branch", l.branch.name],
+                ["Allergens", l.disclosures?.allergenNotes || "–"],
               ]} />
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <div className="sb-actions sb-listing-actions">
                 {!["closed", "blocked"].includes(l.status) && <Button size="sm" variant="secondary" onClick={() => open(l)}>edit</Button>}
                 {["draft", "paused"].includes(l.status) && <Button size="sm" onClick={() => setStatus(l, "published")}>publish</Button>}
                 {["published", "sold_out"].includes(l.status) && <Button size="sm" variant="secondary" onClick={() => setStatus(l, "paused")}>pause</Button>}
@@ -226,36 +232,44 @@ function Listings({ branches }) {
         sub="students see all of this before they confirm. pickup only; they pay you at pickup."
         footer={<><Button variant="secondary" onClick={() => setEditing(null)}>cancel</Button><Button loading={saving} onClick={save}>{editing?.listing ? "save" : editing?.form.publish ? "publish" : "save draft"}</Button></>}>
         {editing && (
-          <div style={{ display: "grid", gap: 12 }}>
+          <div className="sb-editor">
             {editing.duplicateOf && (
-              <p className="k-hint" role="note">
+              <p className="sb-notice" role="note">
                 a copy of "{editing.duplicateOf.title}". check the pickup times{editing.form.shiftedDays ? ` (moved ${editing.form.shiftedDays} day${editing.form.shiftedDays === 1 ? "" : "s"} ahead, same times)` : ""}{editing.form.branchChanged ? ", and the branch: the original one isn't active" : ""}. it's saved as a draft unless you tick "publish now".
               </p>
             )}
-            {locked && <p className="k-hint" role="note">students have ordered this box, so its contents, allergens, prices and pickup window are locked. you can still change the quantity.</p>}
-            {!editing.listing && (
-              <Field label="branch (pickup place)" htmlFor="sb-branch">
-                <Select id="sb-branch" value={editing.form.branchId} onChange={(e) => set("branchId", e.target.value)}>{branchOptions.map((b) => <option key={b._id} value={b._id}>{b.name}{b.city ? `, ${b.city}` : ""}</option>)}</Select>
-              </Field>
-            )}
-            <Field label="title" htmlFor="sb-title"><Input id="sb-title" disabled={locked} value={editing.form.title} onChange={(e) => set("title", e.target.value)} placeholder="e.g. evening bakery box" /></Field>
-            <Field label="what's usually inside" htmlFor="sb-desc"><Textarea id="sb-desc" disabled={locked} value={editing.form.description} onChange={(e) => set("description", e.target.value)} placeholder="e.g. 3-4 breads and pastries from today" /></Field>
-            <Checkbox label="contents may vary (shown to students)" disabled={locked} checked={!!editing.form.contentsMayVary} onChange={(e) => set("contentsMayVary", e.target.checked)} />
-            <Field label="allergens (comma separated)" htmlFor="sb-allergens"><Input id="sb-allergens" disabled={locked} value={editing.form.allergens} onChange={(e) => set("allergens", e.target.value)} placeholder="gluten, dairy, eggs, nuts" /></Field>
-            <Field label="allergen notes (required)" hint="what the box contains or may contain; write 'none known' if so" htmlFor="sb-allergen-notes"><Textarea id="sb-allergen-notes" disabled={locked} value={editing.form.allergenNotes} onChange={(e) => set("allergenNotes", e.target.value)} /></Field>
-            <Field label="dietary (comma separated, optional)" htmlFor="sb-dietary"><Input id="sb-dietary" disabled={locked} value={editing.form.dietary} onChange={(e) => set("dietary", e.target.value)} placeholder="halal, vegetarian" /></Field>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12 }}>
+            {locked && <p className="sb-notice" role="note">students have ordered this box, so its contents, allergens, prices and pickup window are locked. you can still change the quantity.</p>}
+            <fieldset className="sb-fieldset">
+              <legend>Box details</legend>
+              {!editing.listing && (
+                <Field label="branch (pickup place)" htmlFor="sb-branch">
+                  <Select id="sb-branch" value={editing.form.branchId} onChange={(e) => set("branchId", e.target.value)}>{branchOptions.map((b) => <option key={b._id} value={b._id}>{b.name}{b.city ? `, ${b.city}` : ""}</option>)}</Select>
+                </Field>
+              )}
+              <Field label="title" htmlFor="sb-title"><Input id="sb-title" disabled={locked} value={editing.form.title} onChange={(e) => set("title", e.target.value)} placeholder="e.g. evening bakery box" /></Field>
+              <Field label="what's usually inside" htmlFor="sb-desc"><Textarea id="sb-desc" disabled={locked} value={editing.form.description} onChange={(e) => set("description", e.target.value)} placeholder="e.g. 3-4 breads and pastries from today" /></Field>
+              <Checkbox label="contents may vary (shown to students)" disabled={locked} checked={!!editing.form.contentsMayVary} onChange={(e) => set("contentsMayVary", e.target.checked)} />
+            </fieldset>
+            <fieldset className="sb-fieldset">
+              <legend>Food disclosures</legend>
+              <Field label="allergens (comma separated)" htmlFor="sb-allergens"><Input id="sb-allergens" disabled={locked} value={editing.form.allergens} onChange={(e) => set("allergens", e.target.value)} placeholder="gluten, dairy, eggs, nuts" /></Field>
+              <Field label="allergen notes (required)" hint="what the box contains or may contain; write 'none known' if so" htmlFor="sb-allergen-notes"><Textarea id="sb-allergen-notes" disabled={locked} value={editing.form.allergenNotes} onChange={(e) => set("allergenNotes", e.target.value)} /></Field>
+              <Field label="dietary (comma separated, optional)" htmlFor="sb-dietary"><Input id="sb-dietary" disabled={locked} value={editing.form.dietary} onChange={(e) => set("dietary", e.target.value)} placeholder="halal, vegetarian" /></Field>
+            </fieldset>
+            <fieldset className="sb-fieldset sb-fieldset-grid">
+              <legend>Price and stock</legend>
               <Field label="boxes" htmlFor="sb-qty"><Input id="sb-qty" type="number" min={1} max={500} value={editing.form.quantityTotal} onChange={(e) => set("quantityTotal", e.target.value)} /></Field>
               <Field label="usual value (PKR)" htmlFor="sb-list"><Input id="sb-list" type="number" min={0} disabled={locked} value={editing.form.listPrice} onChange={(e) => set("listPrice", e.target.value)} /></Field>
               <Field label="price at pickup (PKR)" htmlFor="sb-price"><Input id="sb-price" type="number" min={0} disabled={locked} value={editing.form.price} onChange={(e) => set("price", e.target.value)} /></Field>
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
+            </fieldset>
+            <fieldset className="sb-fieldset sb-fieldset-grid">
+              <legend>Pickup and timing</legend>
               <Field label="pickup from (Karachi)" htmlFor="sb-start"><DateInput withTime id="sb-start" disabled={locked} value={editing.form.pickupStart} onChange={(e) => set("pickupStart", e.target.value)} /></Field>
               <Field label="pickup until (Karachi)" htmlFor="sb-end"><DateInput withTime id="sb-end" disabled={locked} value={editing.form.pickupEnd} onChange={(e) => set("pickupEnd", e.target.value)} /></Field>
               <Field label="orders close (optional)" hint="default: 30 minutes before pickup ends" htmlFor="sb-cutoff"><DateInput withTime id="sb-cutoff" disabled={locked} value={editing.form.orderCutoff} onChange={(e) => set("orderCutoff", e.target.value)} /></Field>
               <Field label="best before (optional)" hint="must be after pickup ends" htmlFor="sb-best"><DateInput withTime id="sb-best" disabled={locked} value={editing.form.bestBefore} onChange={(e) => set("bestBefore", e.target.value)} /></Field>
-            </div>
-            <p className="k-hint">cancellation rule shown to students: they can cancel until 30 minutes before pickup starts; after that, not collecting is a no-show. you can cancel any time with a reason.</p>
+            </fieldset>
+            <p className="sb-notice">cancellation rule shown to students: they can cancel until 30 minutes before pickup starts; after that, not collecting is a no-show. you can cancel any time with a reason.</p>
             {!editing.listing && <Checkbox label="publish now" checked={!!editing.form.publish} onChange={(e) => set("publish", e.target.checked)} />}
           </div>
         )}
@@ -270,7 +284,7 @@ function Listings({ branches }) {
               {cancelBox?.cancel?.length ? `close and cancel ${cancelBox.cancel.length} order${cancelBox.cancel.length === 1 ? "" : "s"}` : "close the box"}
             </Button></>}>
         {cancelBox && (
-          <div style={{ display: "grid", gap: 12 }}>
+          <div className="sb-editor">
             {!cancelBox.cancel ? <PageLoading /> : cancelBox.result ? (
               <div role="status">
                 <p><strong>{cancelBox.result.done}</strong> order{cancelBox.result.done === 1 ? "" : "s"} cancelled; the box is closed.</p>
@@ -330,16 +344,18 @@ function BoxPhoto({ l, onChanged }) {
     finally { setBusy(false); onChanged(); }
   };
   return (
-    <div style={{ marginBottom: 10 }}>
-      {l.image && <img src={l.image} alt={l.title} style={{ width: "100%", maxHeight: 160, objectFit: "cover", borderRadius: 12, display: "block" }} />}
+    <div className="sb-photo">
+      {l.image ? <img src={l.image} alt={l.title} loading="lazy" /> : (
+        <div className="sb-photo-placeholder"><Ico kind="gift" tone="orange" size={42} /><span>No box photo</span></div>
+      )}
       {!locked && (
-        <div className="k-row" style={{ gap: 6, marginTop: l.image ? 6 : 0 }}>
+        <div className="sb-photo-tools sb-actions">
           <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" onChange={pick} style={{ display: "none" }} aria-label={`photo for ${l.title}`} data-photo-input={l.id} />
           <Button size="sm" variant="secondary" icon="image" loading={busy} onClick={() => input.current?.click()}>{l.image ? "change photo" : "add photo"}</Button>
           {l.image && <Button size="sm" variant="secondary" disabled={busy} onClick={remove} aria-label={`remove the photo of ${l.title}`}>remove photo</Button>}
         </div>
       )}
-      {locked && l.orders > 0 && !l.image && <p className="k-hint" style={{ margin: 0 }}>no photo (students have ordered, so it can't be added now)</p>}
+      {locked && l.orders > 0 && !l.image && <p className="k-hint sb-photo-tools">Photo changes are locked after the first order.</p>}
     </div>
   );
 }
@@ -374,20 +390,20 @@ function Pickup({ branches }) {
     } catch (e) { toast(e.message, "bad"); } finally { setBusy(false); }
   };
   return (
-    <div style={{ display: "grid", gap: 16, maxWidth: 560 }}>
-      <section className="k-card pad">
-        <div className="k-card-head"><Ico kind="qr" tone="green" size={30} /><h3>verify a pickup</h3></div>
-        <p className="k-hint">ask for the 6-character code in the student's app, or scan their QR. a code works once, only at the branch the box is for, until the pickup window ends.</p>
+    <div className="sb-pickup">
+      <section className="k-card sb-pickup-card">
+        <div className="k-card-head"><Ico kind="qr" tone="green" size={30} /><h3>Verify a pickup</h3></div>
+        <p className="k-hint">Ask for the six-character code in the student's app or scan their QR. Each code works once, at the listing's branch, before the pickup window ends.</p>
         <Field label="branch you're at" htmlFor="sb-pick-branch"><Select id="sb-pick-branch" value={branchId} onChange={(e) => setBranchId(e.target.value)}>{options.map((b) => <option key={b._id} value={b._id}>{b.name}</option>)}</Select></Field>
-        <form onSubmit={(e) => { e.preventDefault(); verify({ code }); }} style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap", marginTop: 8 }}>
-          <Field label="pickup code" htmlFor="sb-code"><Input id="sb-code" value={code} maxLength={8} autoComplete="off" onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="e.g. K7QM2X" style={{ letterSpacing: 3, fontWeight: 700, width: 160 }} /></Field>
-          <Button type="submit" loading={busy} disabled={code.replace(/\W/g, "").length !== 6}>verify code</Button>
-          <Button variant="secondary" icon="qr" onClick={() => setScanning(true)}>scan QR</Button>
+        <form onSubmit={(e) => { e.preventDefault(); verify({ code }); }} className="sb-pickup-form">
+          <Field label="pickup code" htmlFor="sb-code"><Input id="sb-code" value={code} maxLength={8} autoComplete="off" onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="e.g. K7QM2X" className="sb-pickup-code" /></Field>
+          <Button type="submit" loading={busy} disabled={code.replace(/\W/g, "").length !== 6}>Verify code</Button>
+          <Button variant="secondary" icon="qr" onClick={() => setScanning(true)}>Scan QR</Button>
         </form>
       </section>
       {result && (
-        <section className="k-card pad" aria-live="polite" data-result={result.ref}>
-          <div className="k-card-head"><Ico kind="checkCircle" tone="green" size={30} /><h3>{result.state === "COMPLETED" ? "completed" : "hand over this order"}</h3></div>
+        <section className="k-card sb-pickup-card sb-pickup-result" aria-live="polite" data-result={result.ref}>
+          <div className="k-card-head"><Ico kind="checkCircle" tone="green" size={30} /><h3>{result.state === "COMPLETED" ? "Pickup completed" : "Hand over this order"}</h3></div>
           <Facts rows={[["order", result.ref], ["student", result.student.firstName], ["box", `${result.qty} × ${result.title}`], ["collect", money(result.total, result.currency)], ["status", STATE_LABEL[result.state]]]} />
           {result.state === "PICKUP_VERIFIED" && <Button icon="check" loading={busy} onClick={markPaid}>student paid {money(result.total, result.currency)}: complete</Button>}
         </section>
@@ -414,8 +430,8 @@ function QrScan({ onScan, onClose }) {
   }, [id, onScan]);
   return (
     <Modal open onClose={onClose} title="scan the student's QR" icon="qr" tone="green" footer={<Button variant="secondary" onClick={onClose}>close</Button>}>
-      <div id={id} style={{ width: "100%", minHeight: 260 }} />
-      {error && <p className="k-hint" role="alert">{error}</p>}
+      <div id={id} className="sb-qr" />
+      {error && <p className="sb-notice sb-notice-danger" role="alert">{error}</p>}
     </Modal>
   );
 }
