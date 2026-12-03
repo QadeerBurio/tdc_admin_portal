@@ -9,6 +9,7 @@ import Ico from "../portal/Ico";
 import { PageHeader, PageLoading, Button, Field, DateInput, EmptyState, Pill, Table, toast } from "../portal/kit";
 import analyticsApi, { defaultRange, downloadCsv } from "../services/analyticsApi";
 import { EmployerRatingCard } from "./CareerRatings";
+import "./styles/BrandInsights.css";
 
 const n = (v) => (v == null ? "hidden" : typeof v === "number" ? v.toLocaleString("en-PK") : String(v));
 const pkr = (v) => (v == null ? "hidden" : `PKR ${Number(v).toLocaleString("en-PK")}`);
@@ -123,16 +124,62 @@ export function AdminOverview({ only } = {}) {
 
 export function BrandInsights() {
   const f = useFigures(analyticsApi.brandInsights);
+  const [dates, setDates] = useState(f.range);
   const d = f.data;
+  const validRange = Boolean(dates.from && dates.to && dates.from <= dates.to);
+  const changed = dates.from !== f.range.from || dates.to !== f.range.to;
+
+  const highlights = d ? [
+    { label: "Confirmed bill total", value: pkr(d.discounts.billTotal), icon: "coin", tone: "yellow" },
+    { label: "Confirmed redemptions", value: n(d.discounts.redemptions), icon: "tag", tone: "blue" },
+    { label: "Savings given", value: pkr(d.discounts.savedTotal), icon: "wallet", tone: "green" },
+  ] : [];
+
   return (
-    <div className="tdcp k-page" data-screen="brand-insights">
-      <PageHeader title="insights" sub="your own figures, from the bills you confirmed, your loyalty ledger and your Surprise Box orders." />
-      <RangeBar range={f.range} setRange={f.setRange} />
-      {f.loading && !d ? <PageLoading /> : !d ? <EmptyState icon="alert" title="couldn't load" action={<Button onClick={f.load}>retry</Button>} /> : (
-        <div style={grid}>
-          <Figures title="customers" icon="users" tone="blue" rows={[["redemptions you confirmed", n(d.discounts.redemptions)], ["students", n(d.discounts.uniqueStudents)], ["repeat customers", n(d.discounts.repeatCustomers)], ["repeat rate", pct(d.discounts.repeatRatePct, d.discounts.uniqueStudents)], ["bills", pkr(d.discounts.billTotal)], ["savings you gave", pkr(d.discounts.savedTotal)]]} note={d.discounts.note} definitions={d.discounts.definitions} />
-          <Figures title="loyalty" icon="star" tone="yellow" rows={loyaltyRows(d.loyalty)} note={d.loyalty.membersByTierNote} />
-          <Figures title="surprise boxes" icon="gift" tone="orange" rows={surplusRows(d.surpriseBox)} />
+    <div className="tdcp k-page bi-page" data-screen="brand-insights">
+      <PageHeader title="Insights" sub="Track your redemptions, loyalty activity and Surprise Box orders." />
+      <form className="bi-range" aria-label="Reporting period" onSubmit={(event) => {
+        event.preventDefault();
+        if (validRange && changed && !f.loading) f.setRange(dates);
+      }}>
+        <div className="bi-range-title">
+          <Ico kind="calendar" tone="yellow" size={34} />
+          <strong>Reporting period</strong>
+        </div>
+        <div className="bi-date-fields">
+          <Field label="From" htmlFor="bi-from"><DateInput id="bi-from" value={dates.from} onChange={(event) => setDates({ ...dates, from: event.target.value })} /></Field>
+          <Field label="To" htmlFor="bi-to"><DateInput id="bi-to" value={dates.to} onChange={(event) => setDates({ ...dates, to: event.target.value })} /></Field>
+          <Button type="submit" disabled={!validRange || !changed || f.loading}>Apply</Button>
+        </div>
+        {!validRange && <p className="k-hint bi-date-error" role="status">Choose a start date on or before the end date.</p>}
+      </form>
+
+      {f.loading && !d ? <PageLoading /> : !d ? (
+        <EmptyState icon="alert" title="Could not load insights" action={<Button onClick={f.load}>Retry</Button>} />
+      ) : (
+        <div className="bi-results" aria-busy={f.loading}>
+          <div className="bi-overview-head">
+            <h2>Overview</h2>
+            {f.loading ? <span role="status">Updating insights...</span> : d.range && <span>{d.range.from} to {d.range.to}</span>}
+          </div>
+          <dl className="bi-highlights">
+            {highlights.map(({ label, value, icon, tone }) => (
+              <div className={`bi-highlight bi-highlight-${tone}`} key={label}>
+                <Ico kind={icon} tone={tone} size={34} />
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="bi-detail-grid">
+            <Figures title="Customers" icon="users" tone="blue" rows={[
+              ["students who redeemed", n(d.discounts.uniqueStudents)],
+              ["repeat customers", n(d.discounts.repeatCustomers)],
+              ["repeat rate", pct(d.discounts.repeatRatePct, d.discounts.uniqueStudents)],
+            ]} note={d.discounts.note} definitions={d.discounts.definitions} />
+            <Figures title="Loyalty" icon="star" tone="yellow" rows={loyaltyRows(d.loyalty)} note={d.loyalty.membersByTierNote} definitions={d.loyalty.definitions} />
+            <Figures title="Surprise Boxes" icon="gift" tone="orange" rows={surplusRows(d.surpriseBox)} definitions={d.surpriseBox.definitions} />
+          </div>
         </div>
       )}
     </div>
