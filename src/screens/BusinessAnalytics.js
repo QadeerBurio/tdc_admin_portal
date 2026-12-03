@@ -122,9 +122,40 @@ export function AdminOverview({ only } = {}) {
   );
 }
 
+const brandSections = [["all", "All activity"], ["customers", "Customers"], ["loyalty", "Loyalty"], ["boxes", "Surprise Boxes"]];
+const karachiDay = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Karachi", day: "numeric", month: "short", year: "numeric" });
+const karachiIso = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Karachi", year: "numeric", month: "2-digit", day: "2-digit" });
+const reportDate = (value) => karachiDay.format(new Date(value.length === 10 ? value + "T12:00:00Z" : value));
+
+function recentBrandRange(days) {
+  const to = karachiIso.format(new Date());
+  const from = new Date(Date.parse(to + "T00:00:00Z") - (days - 1) * 864e5).toISOString().slice(0, 10);
+  return { from, to };
+}
+
+function BrandMetricCard({ title, icon, tone, description, primary, rows, note }) {
+  return (
+    <section className={`bi-metric bi-metric-${tone}`} aria-label={title}>
+      <div className="bi-metric-head">
+        <Ico kind={icon} tone={tone} size={38} />
+        <div><h3>{title}</h3><p>{description}</p></div>
+      </div>
+      <dl className="bi-metric-main">
+        <dt>{primary[0]}</dt>
+        <dd>{primary[1]}</dd>
+      </dl>
+      <dl className="bi-metric-rows">
+        {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+      </dl>
+      {note && <p className="bi-metric-note">{note}</p>}
+    </section>
+  );
+}
+
 export function BrandInsights() {
   const f = useFigures(analyticsApi.brandInsights);
   const [dates, setDates] = useState(f.range);
+  const [section, setSection] = useState("all");
   const d = f.data;
   const validRange = Boolean(dates.from && dates.to && dates.from <= dates.to);
   const changed = dates.from !== f.range.from || dates.to !== f.range.to;
@@ -134,6 +165,10 @@ export function BrandInsights() {
     { label: "Confirmed redemptions", value: n(d.discounts.redemptions), icon: "tag", tone: "blue" },
     { label: "Savings given", value: pkr(d.discounts.savedTotal), icon: "wallet", tone: "green" },
   ] : [];
+
+  const show = (key) => section === "all" || section === key;
+  const privateCount = (value) => value == null ? "Private" : n(value);
+  const boxes = d?.surpriseBox;
 
   return (
     <div className="tdcp k-page bi-page" data-screen="brand-insights">
@@ -151,6 +186,16 @@ export function BrandInsights() {
           <Field label="To" htmlFor="bi-to"><DateInput id="bi-to" value={dates.to} onChange={(event) => setDates({ ...dates, to: event.target.value })} /></Field>
           <Button type="submit" disabled={!validRange || !changed || f.loading}>Apply</Button>
         </div>
+        <div className="bi-presets" aria-label="Quick date ranges">
+          {[7, 30, 90].map((days) => {
+            const preset = recentBrandRange(days);
+            return <Button key={days} size="sm" variant="secondary" disabled={f.loading}
+              aria-pressed={dates.from === preset.from && dates.to === preset.to}
+              onClick={() => { setDates(preset); if (preset.from !== f.range.from || preset.to !== f.range.to) f.setRange(preset); }}>
+              Last {days} days
+            </Button>;
+          })}
+        </div>
         {!validRange && <p className="k-hint bi-date-error" role="status">Choose a start date on or before the end date.</p>}
       </form>
 
@@ -160,7 +205,7 @@ export function BrandInsights() {
         <div className="bi-results" aria-busy={f.loading}>
           <div className="bi-overview-head">
             <h2>Overview</h2>
-            {f.loading ? <span role="status">Updating insights...</span> : d.range && <span>{d.range.from} to {d.range.to}</span>}
+            {f.loading ? <span role="status">Updating insights...</span> : d.range && <span>{reportDate(d.range.from)} to {reportDate(d.range.to)}</span>}
           </div>
           <dl className="bi-highlights">
             {highlights.map(({ label, value, icon, tone }) => (
@@ -171,14 +216,42 @@ export function BrandInsights() {
               </div>
             ))}
           </dl>
-          <div className="bi-detail-grid">
-            <Figures title="Customers" icon="users" tone="blue" rows={[
-              ["students who redeemed", n(d.discounts.uniqueStudents)],
-              ["repeat customers", n(d.discounts.repeatCustomers)],
-              ["repeat rate", pct(d.discounts.repeatRatePct, d.discounts.uniqueStudents)],
-            ]} note={d.discounts.note} definitions={d.discounts.definitions} />
-            <Figures title="Loyalty" icon="star" tone="yellow" rows={loyaltyRows(d.loyalty)} note={d.loyalty.membersByTierNote} definitions={d.loyalty.definitions} />
-            <Figures title="Surprise Boxes" icon="gift" tone="orange" rows={surplusRows(d.surpriseBox)} definitions={d.surpriseBox.definitions} />
+          <div className="bi-filter" aria-label="Filter insight sections" role="group">
+            {brandSections.map(([key, label]) => (
+              <button type="button" key={key} aria-pressed={section === key} onClick={() => setSection(key)}>{label}</button>
+            ))}
+          </div>
+          <div className={`bi-detail-grid ${section !== "all" ? "bi-detail-single" : ""}`}>
+            {show("customers") && <BrandMetricCard title="Customers" icon="users" tone="blue"
+              description="Student activity from confirmed redemptions."
+              primary={["Students who redeemed", privateCount(d.discounts.uniqueStudents)]}
+              rows={[
+                ["Repeat customers", privateCount(d.discounts.repeatCustomers)],
+                ["Repeat rate", d.discounts.repeatRatePct == null ? "Private" : `${d.discounts.repeatRatePct}%`],
+              ]}
+              note={d.discounts.note ? `Student figures are private when fewer than ${d.minCohort ?? 5} students redeemed.` : "Repeat customers redeemed at least twice during this period."} />}
+            {show("loyalty") && <BrandMetricCard title="Loyalty" icon="star" tone="yellow"
+              description="Visits earned through confirmed redemptions."
+              primary={["Net loyalty visits", n(d.loyalty.netVisits)]}
+              rows={[
+                ["Counted visits", n(d.loyalty.countedVisits)],
+                ["Credits excluded", n(d.loyalty.creditsNotCounted)],
+                ["Reversed credits", n(d.loyalty.reversals)],
+                ["Loyalty members", n(d.loyalty.members)],
+                ...Object.entries(d.loyalty.membersByTier || {}).map(([tier, count]) => [`${tier} members`, n(count)]),
+              ]}
+              note={d.loyalty.membersByTierNote ? `Member counts by tier are private below ${d.minCohort ?? 5} students.` : undefined} />}
+            {show("boxes") && <BrandMetricCard title="Surprise Boxes" icon="gift" tone="orange"
+              description="Confirmed orders, pickups and cancellations."
+              primary={["Orders placed", n(boxes.ordersPlaced)]}
+              rows={[
+                ["Boxes ordered", n(boxes.boxesOrdered)], ["Verified pickups", n(boxes.verifiedPickups)],
+                ["Pickup rate", pct(boxes.pickupRatePct, boxes.pickupRateDenominator)],
+                ["Collected at pickup", pkr(boxes.collectedAtPickup)], ["No-shows", n(boxes.noShows)],
+                ["Cancelled by students", n(boxes.cancelledByStudent)], ["Cancelled by your brand", n(boxes.cancelledByBrand)],
+                ["Open support cases", n(boxes.disputes)],
+              ]}
+              note="Pickup rate measures verified pickups among orders that were not cancelled." />}
           </div>
         </div>
       )}
