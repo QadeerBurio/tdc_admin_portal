@@ -1,0 +1,33 @@
+.bly-page .bly-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  margin-bottom: 16px;
+  border-radius: 18px;
+  background: var(--yellow-soft);
+  color: #111;
+}
+.bly-banner-copy { min-width: 160px; flex: 1; }
+.bly-banner h2 { margin: 0; font: 700 22px var(--heading); }
+.bly-banner p { margin: 4px 0 0; font-size: 13px; color: #4a473f; }
+.bly-page .bly-stats { margin-top: 16px; }
+.bly-workspace { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(260px, 1fr); align-items: start; gap: 16px; }
+.bly-editor { display: grid; gap: 14px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.bly-sidebar { display: grid; gap: 14px; min-width: 0; position: sticky; top: 16px; }
+.bly-page .bly-tier {
+  align-items: flex-end; flex-wrap: wrap; gap: 10px; margin: 10px 0;
+  padding: 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 14px;
+}
+.bly-tier .k-field { margin: 0; }
+.bly-summary { margin: 12px 0; padding: 6px 12px; border-radius: 12px; background: var(--paper); }
+.bly-summary > div { display: grid; grid-template-columns: 1fr 1.5fr; gap: 8px; padding: 7px 0; }
+.bly-summary > div + div { border-top: 1px solid var(--line); }
+.bly-summary dt { color: var(--ink-soft); font-size: 13px; }
+.bly-summary dd { margin: 0; text-align: right; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+.bly-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+@media (max-width: 840px) {
+  .bly-workspace { grid-template-columns: 1fr; }
+  .bly-sidebar { position: static; }
+}

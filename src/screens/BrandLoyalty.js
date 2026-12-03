@@ -8,13 +8,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import Ico from "../portal/Ico";
-import { PageLoading, Button, IconButton, Field, Input, Textarea, Dropdown, DateInput, Modal, Segmented, Select, StatCard, EmptyState, Pill, Facts, Tabs, toast, confirmDialog } from "../portal/kit";
+import { PageLoading, Button, IconButton, Field, Input, Textarea, Dropdown, DateInput, Modal, PageHeader, Segmented, Select, StatCard, EmptyState, Pill, Facts, Tabs, toast, confirmDialog } from "../portal/kit";
 import LoyaltyMembers from "../portal/LoyaltyMembers";
 import LoyaltyPreview, { ruleText, StampPreview, rewardLabelOf } from "../portal/LoyaltyPreview";
 import loyaltyApi from "../services/loyaltyApi";
 import api from "../services/api";
 import useFlagsMe from "../portal/useFlagsMe";
 import "./styles/BrandPortal.css";
+import "./styles/BrandLoyalty.css";
 
 const DEFAULT_TIERS = [
   { name: "Member", minVisit: 1, maxVisit: 5, discountPct: 15 },
@@ -264,26 +265,22 @@ export default function BrandLoyalty() {
   };
 
   return (
-    <div className="tdcp k-page" data-screen="brand-loyalty">
-      <div className="k-head">
-        <div className="br-title">
-          <Ico kind="star" tone="yellow" size={56} />
-          <div>
-            <h1>loyalty<span className="dot" aria-hidden="true">.</span></h1>
-            <p>reward your regulars: the more verified visits, the bigger the discount.</p>
-          </div>
+    <div className="tdcp k-page bly-page" data-screen="brand-loyalty">
+      <PageHeader title="Loyalty" sub="Set up rewards for repeat visits and see how students use your program." />
+      <section className="bly-banner" aria-label="Program status">
+        <Ico kind="star" tone="yellow" size={46} />
+        <div className="bly-banner-copy">
+          <h2>{form.mode === "reward" ? "Stamp card program" : "Tiered discounts"}</h2>
+          <p>Visits count when you confirm a bill or a connected-store order is paid.</p>
         </div>
-        <div className="k-actions">
-          {program && <Pill tone={phase.tone} dot>{phase.label}</Pill>}
-        </div>
-      </div>
-
-      {program && <Tabs label="loyalty" value={tab} onChange={setTab} tabs={[{ id: "program", label: "program" }, { id: "members", label: "members" }]} />}
+        <Pill tone={phase.tone} dot>{phase.key === "on" ? "Live" : phase.label}</Pill>
+      </section>
+      {program && <Tabs label="loyalty" value={tab} onChange={setTab} tabs={[{ id: "program", label: "Program setup" }, { id: "members", label: "Members" }]} />}
       {program && tab === "members" ? (
         <LoyaltyMembers load={loadMembers} loadCsv={loadMembersCsv} />
       ) : (<>
       {stats?.program && (
-        <div className="k-stats">
+        <div className="k-stats bly-stats" aria-label="Loyalty activity">
           <StatCard label="verified visits" value={stats.verifiedVisits} icon="check" tone="green" />
           <StatCard label="members" value={stats.members} sub="students with a counted visit" icon="users" tone="blue" />
           <StatCard label="repeat customers" value={stats.repeatCustomers} sub="2 or more visits" icon="star" tone="yellow" />
@@ -304,13 +301,14 @@ export default function BrandLoyalty() {
         </section>
       )}
 
-      <fieldset disabled={ended} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+      <div className="bly-workspace">
+      <fieldset disabled={ended} className="bly-editor">
         <section className="k-card pad" aria-label="how students are rewarded">
           <div className="k-card-head">
             <Ico kind="gift" tone="purple" size={36} />
-            <h3>how it works</h3>
+            <h3>Choose a program type</h3>
           </div>
-          <Segmented label="loyalty type" value={form.mode} onChange={(v) => setForm((f) => ({ ...f, mode: v }))} options={[{ value: "tiers", label: "bigger discount with visits" }, { value: "reward", label: "stamp card: a reward every few visits" }]} />
+          <Segmented label="loyalty type" value={form.mode} onChange={(v) => setForm((f) => ({ ...f, mode: v }))} options={[{ value: "tiers", label: "Tiered discounts" }, { value: "reward", label: "Stamp card" }]} />
           <p className="k-hint">{form.mode === "tiers" ? "each visit's discount depends on how many verified visits the student has." : "every visit gets your offer's usual discount and a stamp; a full card earns a reward. after the reward is used, the card starts again."}</p>
         </section>
 
@@ -361,11 +359,11 @@ export default function BrandLoyalty() {
         <section className="k-card pad">
           <div className="k-card-head">
             <Ico kind="tag" tone="red" size={36} />
-            <h3>tiers</h3>
+            <h3>Discount tiers</h3>
           </div>
           <p className="k-hint">a visit is one bill you confirm (verify student, promo code, or a paid order on your store). claims and QR scans don't count.</p>
           {form.tiers.map((t, i) => (
-            <div className="k-row" key={i} style={{ alignItems: "flex-end", flexWrap: "wrap", gap: 12, marginBottom: 8 }}>
+            <div className="k-row bly-tier" key={i}>
               <Field label="tier name" htmlFor={`tier-name-${i}`} style={{ flex: "2 1 140px" }}>
                 <Input id={`tier-name-${i}`} value={t.name} maxLength={40} onChange={(e) => setTier(i, "name", e.target.value)} />
               </Field>
@@ -393,7 +391,7 @@ export default function BrandLoyalty() {
         <section className="k-card pad">
           <div className="k-card-head">
             <Ico kind="shield" tone="blue" size={36} />
-            <h3>rules</h3>
+            <h3>Visit rules and eligibility</h3>
           </div>
           <div className="k-row" style={{ flexWrap: "wrap", gap: 12 }}>
             {adminCap != null && <p className="k-hint" data-admin-cap style={{ flex: "1 1 100%" }}><Pill tone="blue">tdc maximum: {adminCap}%</Pill> tdc set a maximum discount for your brand; tiers and % rewards can't go above it.</p>}
@@ -424,21 +422,27 @@ export default function BrandLoyalty() {
         </section>
       </fieldset>
 
+      <aside className="bly-sidebar" aria-label="Program summary and actions">
       {!ended && (
         <section className="k-card pad">
           <div className="k-card-head">
             <Ico kind="spark" tone="green" size={36} />
-            <h3>loyalty for your brand</h3>
+            <h3>{live ? "Manage program" : "Review and publish"}</h3>
           </div>
           <p className="k-hint">
-            {!program ? "save a draft, preview the card students will see, then publish."
-              : live ? (phase.key === "scheduled" ? "published: visits start counting on the start date. changes you save apply straight away."
-                : phase.key === "finished" ? "the end date has passed, so visits no longer count. change the end date, or end the program."
-                  : "students earn visits and get their tier's discount when you confirm the bill. changes you save apply straight away.")
-                : program.status === "paused" ? "paused: students get your offer's usual discount and no visits count. publish to turn it back on."
-                  : "draft: nothing counts yet. preview it, then publish."}
+            {!program ? "Save a draft or preview what students will see before publishing."
+              : live ? (phase.key === "scheduled" ? "Visits start counting on the scheduled start date."
+                : phase.key === "finished" ? "The end date has passed. Extend the dates or end the program."
+                  : "Changes you save apply to the live program.")
+                : program.status === "paused" ? "Visits are paused. Publish again when you are ready to resume."
+                  : "This draft is private until you publish."}
           </p>
-          <div className="k-row" style={{ gap: 8, flexWrap: "wrap" }}>
+          <dl className="bly-summary">
+            <div><dt>Reward</dt><dd>{form.mode === "reward" ? (rewardError ? "Complete the reward details" : rewardLabelOf(rw)) : form.tiers.length + (form.tiers.length === 1 ? " discount tier" : " discount tiers")}</dd></div>
+            <div><dt>Offers</dt><dd>{form.eligibleOfferIds.length ? form.eligibleOfferIds.length + " selected" : "All offers"}</dd></div>
+            <div><dt>Branches</dt><dd>{form.branchIds.length ? form.branchIds.length + " selected" : "All branches"}</dd></div>
+          </dl>
+          <div className="bly-actions">
             <Button variant="secondary" icon="check" loading={saving} disabled={invalid} onClick={() => save()}>{program ? "save changes" : "save as draft"}</Button>
             <Button variant={live ? "secondary" : "primary"} icon="eye" disabled={invalid} onClick={() => setPreview(true)}>{live ? "preview" : "preview and publish"}</Button>
             {live && <Button variant="secondary" icon="pause" loading={saving} onClick={() => save("paused")}>pause</Button>}
@@ -457,6 +461,8 @@ export default function BrandLoyalty() {
           <p className="k-hint">{stats.creditsNotCounted} confirmed bills didn't count as visits (e.g. a second visit on the same day).</p>
         </section>
       )}
+      </aside>
+      </div>
       </>)}
 
       <Modal
