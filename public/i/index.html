@@ -10,7 +10,7 @@
 <!-- P1-2 invite page (gettdc.pk/i/<CODE>?c=wa). One small file: no React, no web fonts, no images, so it opens fast on
      slow mobile data. It reports the open to the server (POST /api/invites/:code/open: the code's referrer and the
      channel; the server keeps only a hash of the address) and shows the inviter's first name when the code is real.
-     Android: the Play Store button carries the code (referrer=ref%3D<CODE>), read on first launch by the 1.3.0 app.
+     Android: the Play Store button carries the code (referrer=ref%3D<CODE>); visitors can also copy the code for signup.
      iPhone: "copy code & get the app" copies the code, then opens the App Store; signup has "paste invite code". -->
 <style>
   :root { --ink:#111111; --yellow:#F9C349; --paper:#FAF8F3; --card:#FFFFFF; --sand:#F5F2EA; --line:#ECE7DB; --muted:#6B675E; }
@@ -40,7 +40,7 @@
 <main>
   <span class="logo" aria-label="tdc">tdc</span>
   <h1 id="title">your friend invited you to tdc</h1>
-  <p class="sub">the student app for pakistan. join free with their code: you get 100 points and your friend gets 150 when you join and verify your email.</p>
+  <p class="sub">Join tdc and enter this referral code at signup so your friend gets credit.</p>
 
   <div class="code" id="codeBox">
     <div><small>invite code</small><b id="code">—</b></div>
@@ -53,11 +53,12 @@
     <li><b>your campus</b><span>confessions, events and people from your university</span></li>
   </ul>
 
+  <a class="btn secondary hidden" id="openApp" href="#">Open tdc</a>
   <a class="btn primary hidden" id="play" href="#" rel="noopener">get tdc on google play</a>
   <button class="btn primary hidden" id="ios" type="button">copy code &amp; get the app</button>
   <a class="btn secondary" id="other" href="#" rel="noopener">other phone? get the app</a>
   <div id="msg" role="status" aria-live="polite"></div>
-  <p class="note">on iPhone, tap "paste invite code" when you sign up.</p>
+  <p class="note">Already installed? Tap Open tdc. New to tdc? Copy the code before installing, then enter it at signup.</p>
 </main>
 <script>
 (function () {
@@ -83,6 +84,10 @@
 
   $("code").textContent = code || "—";
   if (!code) $("codeBox").className += " hidden";
+  if (code) {
+    $("openApp").href = "tdcapp://i/" + encodeURIComponent(code);
+    $("openApp").className = "btn secondary";
+  }
   $("play").href = playUrl;
   if (isAndroid) { $("play").className = "btn primary"; $("other").href = appleUrl; $("other").textContent = "iphone? get the app"; }
   else if (isIOS) { $("ios").className = "btn primary"; $("other").href = playUrl; $("other").textContent = "android? get the app"; }

@@ -39,6 +39,7 @@ test("the page is small, noindex, and loads nothing from other sites", () => {
 test("Android: the code from the path, the open reported with the channel, the Play button carries the code", async () => {
   const { calls, $ } = runPage("/i/aisha1?c=wa", ANDROID);
   expect($("code").textContent).toBe("AISHA1");
+  expect($("openApp").href).toBe("tdcapp://i/AISHA1");
   expect(calls[0].u).toBe("https://the-deft-crew-production.up.railway.app/api/invites/AISHA1/open");
   expect(JSON.parse(calls[0].opts.body)).toEqual({ channel: "wa" });
   expect($("play").className).toBe("btn primary");
@@ -81,7 +82,7 @@ test("/i/:code in the React app sends the browser to the static page with the co
   window.location = orig;
 });
 
-test("the reward line: 100 for the new student, 150 for the friend, after the e-mail is verified (owner, P1 follow-up)", () => {
-  expect(body).toMatch(/you get 100 points and your friend gets 150 when you join and verify your email\./);
+test("the landing page tells new members when to enter the code", () => {
+  expect(body).toMatch(/enter this referral code at signup/);
   expect(body).not.toMatch(/you both get 100 points/);
 });
