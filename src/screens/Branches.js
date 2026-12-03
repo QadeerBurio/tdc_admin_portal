@@ -1,10 +1,10 @@
 // Branches.js - Complete Branch Management Screen
 // Branches (design/portal/BrBranches): every location where students can redeem.
-import React, { useState, useEffect, useContext } from "react";
+import React, { useState, useEffect, useContext, useCallback } from "react";
 import axios from "axios";
 import { AuthContext } from "../context/AuthContext";
 import Ico from "../portal/Ico";
-import { PageLoading, Button, IconButton, Field, Input, Textarea, Select, Checkbox, SearchInput, Segmented, Modal, EmptyState, Pill, toast } from "../portal/kit";
+import { PageLoading, StatCard, Button, IconButton, Field, Input, Textarea, Select, Checkbox, SearchInput, Segmented, Modal, EmptyState, Pill, toast } from "../portal/kit";
 import "./styles/BrandPortal.css";
 import { API_ORIGIN } from "../config/api";
 
@@ -16,6 +16,10 @@ const DISCOUNT_OPTIONS = [15, 20, 25, 30, 35, 40, 45, 50, 55, 60];
 const discountChoices = (current) => {
   const v = Number(current);
   return current !== "" && current != null && !DISCOUNT_OPTIONS.includes(v) ? [v, ...DISCOUNT_OPTIONS] : DISCOUNT_OPTIONS;
+};
+
+const showToast = (message, type = "success") => {
+  toast(message, type === "error" ? "bad" : "ok");
 };
 
 export default function Branches() {
@@ -46,7 +50,7 @@ export default function Branches() {
   const [errors, setErrors] = useState({});
 
   // ============ FETCH BRANCHES ============
-  const fetchBranches = async () => {
+  const fetchBranches = useCallback(async () => {
     setLoading(true);
     try {
       const res = await axios.get(`${API_BASE}/my-branches`, {
@@ -64,16 +68,11 @@ export default function Branches() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [token]);
 
   useEffect(() => {
     if (token) fetchBranches();
-  }, [token]);
-
-  // ============ TOAST ============
-  const showToast = (message, type = "success") => {
-    toast(message, type === "error" ? "bad" : "ok");
-  };
+  }, [token, fetchBranches]);
 
   // ============ OPEN MODAL ============
   const openCreateModal = () => {
@@ -236,31 +235,46 @@ export default function Branches() {
   // ============ RENDER ============
   return (
     <div className="tdcp k-page" data-screen="brand-branches">
-      <div className="k-head">
+      <div className="k-head bb-header">
         <div className="br-title">
           <Ico kind="pin" tone="sky" size={56} />
           <div>
-            <h1>branches<span className="dot" aria-hidden="true">.</span></h1>
-            <p>every location where students can redeem. {totalCount} total, {activeCount} active.</p>
+            <h1>Branches<span className="dot" aria-hidden="true">.</span></h1>
+            <p>Manage the in-store and online branches where students redeem your discounts.</p>
           </div>
         </div>
         <div className="k-actions">
-          <Button icon="plus" onClick={openCreateModal}>add branch</Button>
+          <Button icon="plus" onClick={openCreateModal}>Add branch</Button>
         </div>
       </div>
 
-      <div className="k-toolbar">
-        <Segmented
-          label="filter by type"
-          value={filterType}
-          onChange={setFilterType}
-          options={[
-            { value: "all", label: "all", count: totalCount },
-            { value: "online", label: "online", count: onlineCount },
-            { value: "store", label: "in-store", count: storeCount },
-          ]}
-        />
-        <SearchInput className="k-grow" placeholder="Search branches..." aria-label="search branches" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+      {!loading && (
+        <div className="k-stats bb-stats">
+          <StatCard label="Total branches" value={totalCount} icon="pin" tone="yellow" />
+          <StatCard label="Active branches" value={activeCount} icon="checkCircle" tone="green" />
+          <StatCard label="In-store branches" value={storeCount} icon="store" tone="orange" />
+          <StatCard label="Online branches" value={onlineCount} icon="globe" tone="sky" />
+        </div>
+      )}
+
+      <div className="bb-controls">
+        <div className="bb-list-heading">
+          <h2>Branch directory</h2>
+          {!loading && <Pill tone="sand">{filtered.length} of {totalCount}</Pill>}
+        </div>
+        <div className="bb-filters">
+          <Segmented
+            label="filter by type"
+            value={filterType}
+            onChange={setFilterType}
+            options={[
+              { value: "all", label: "All", count: totalCount },
+              { value: "online", label: "Online", count: onlineCount },
+              { value: "store", label: "In-store", count: storeCount },
+            ]}
+          />
+          <SearchInput className="k-grow" placeholder="Search by name, city, or address" aria-label="search branches" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+        </div>
       </div>
 
       {loading ? (
@@ -272,34 +286,38 @@ export default function Branches() {
             tone="sky"
             title={branches.length === 0 ? "No branches yet" : "No matching branches"}
             text={branches.length === 0 ? "Create your first branch to start accepting redemptions" : "Try adjusting your search or filter"}
-            action={branches.length === 0 ? <Button icon="plus" onClick={openCreateModal}>Create Branch</Button> : null}
+            action={branches.length === 0
+              ? <Button icon="plus" onClick={openCreateModal}>Add branch</Button>
+              : <Button variant="secondary" onClick={() => { setSearchTerm(""); setFilterType("all"); }}>Clear filters</Button>}
           />
         </div>
       ) : (
-        <div className="k-grid">
+        <div className="bb-grid">
           {filtered.map((b) => (
-            <article key={b._id} className={"k-card bb-card" + (b.isActive ? "" : " off")}>
+            <article key={b._id} className="k-card bb-card">
               <div className="bb-top">
-                <Ico kind="pin" tone="sky" size={44} />
+                <Ico kind={b.isInStore ? "store" : "globe"} tone={b.isInStore ? "orange" : "sky"} size={42} />
                 <div className="bb-name">
                   <h2>{b.name}</h2>
                   {b.city && <p className="k-hint">{b.city}</p>}
                 </div>
-                <Pill tone={b.isActive ? "green" : "sand"} dot>{b.isActive ? "active" : "inactive"}</Pill>
+                <Pill tone={b.isActive ? "green" : "sand"} dot>{b.isActive ? "Active" : "Inactive"}</Pill>
               </div>
-              <div className="bb-chips">
-                {b.isInStore && <span className="bb-chip">in-store</span>}
-                {b.isOnline && <span className="bb-chip">online</span>}
+              <div className="bb-offer">
+                <div className="bb-chips">
+                  {b.isInStore && <span className="bb-chip">In-store</span>}
+                  {b.isOnline && <span className="bb-chip">Online</span>}
+                </div>
                 <Pill tone="yellow">{b.discountPercentage}% off</Pill>
               </div>
               {b.isInStore && b.location && <p className="bb-line"><Ico kind="pin" tone="plain" size={15} />{b.location}</p>}
-              {b.isInStore && !b.geo?.coordinates?.length && <p className="k-hint">Location has not been mapped yet. Check the full street address and city, then save again to retry.</p>}
+              {b.isInStore && !b.geo?.coordinates?.length && <p className="bb-map-note">Address needs mapping. Check the street address and city, then save the branch to retry.</p>}
               {b.phone && <p className="bb-line"><Ico kind="phone" tone="plain" size={15} />{b.phone}</p>}
               {b.description && <p className="bo-desc">{b.description}</p>}
               <div className="bb-actions">
-                <Button variant="secondary" size="sm" icon="edit" onClick={() => openEditModal(b)}>edit</Button>
-                <Button variant="secondary" size="sm" icon={b.isActive ? "pause" : "play"} onClick={() => handleToggleActive(b)}>{b.isActive ? "deactivate" : "activate"}</Button>
-                <IconButton icon="trash" label="delete" variant="danger" onClick={() => setDeleteConfirm(b)} />
+                <Button variant="secondary" size="sm" icon="edit" onClick={() => openEditModal(b)}>Edit</Button>
+                <Button variant="secondary" size="sm" icon={b.isActive ? "pause" : "play"} onClick={() => handleToggleActive(b)}>{b.isActive ? "Deactivate" : "Activate"}</Button>
+                <IconButton icon="trash" label={`Delete ${b.name}`} variant="danger" onClick={() => setDeleteConfirm(b)} />
               </div>
             </article>
           ))}
@@ -312,8 +330,8 @@ export default function Branches() {
         onClose={closeModal}
         icon={editingBranch ? "edit" : "plus"}
         tone="sky"
-        title={editingBranch ? "Edit Branch" : "Create New Branch"}
-        sub={editingBranch ? "Update branch details" : "Add a new branch to your brand"}
+        size="lg"
+        title={editingBranch ? "Edit branch" : "Add branch"}
         footer={<>
           <Button variant="secondary" onClick={closeModal}>Cancel</Button>
           <Button icon="check" onClick={handleSubmit} loading={submitting} disabled={submitting}>
@@ -321,129 +339,142 @@ export default function Branches() {
           </Button>
         </>}
       >
-        <div className="bo-form">
-          <Field label="Branch Name *" htmlFor="bb-name" error={errors.name}>
-            <Input
-              id="bb-name"
-              invalid={!!errors.name}
-              placeholder="e.g., Gulberg Branch, DHA Phase 5"
-              value={form.name}
-              onChange={(e) => {
-                setForm({ ...form, name: e.target.value });
-                if (errors.name) setErrors({ ...errors, name: undefined });
-              }}
-            />
-          </Field>
-          <Field label="Description" htmlFor="bb-desc">
-            <Textarea
-              id="bb-desc"
-              placeholder="Brief description about this branch..."
-              rows={3}
-              value={form.description}
-              onChange={(e) =>
-                setForm({ ...form, description: e.target.value })
-              }
-            />
-          </Field>
-          <Field label="Discount Percentage *" htmlFor="bb-pct" error={errors.discountPercentage}>
-            <Select
-              id="bb-pct"
-              invalid={!!errors.discountPercentage}
-              value={form.discountPercentage}
-              onChange={(e) => {
-                setForm({
-                  ...form,
-                  discountPercentage: e.target.value,
-                });
-                if (errors.discountPercentage)
-                  setErrors({
-                    ...errors,
-                    discountPercentage: undefined,
-                  });
-              }}
-            >
-              <option value="">Select discount %</option>
-              {discountChoices(form.discountPercentage).map((v) => (
-                <option key={v} value={v}>
-                  {v}%
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Availability *" error={errors.availability}>
-            <div className="k-row">
-              <label className={"br-where" + (form.isOnline ? " on" : "")}>
-                <input
-                  type="checkbox"
-                  checked={form.isOnline}
-                  onChange={(e) => {
-                    setForm({ ...form, isOnline: e.target.checked });
-                    if (errors.availability)
-                      setErrors({ ...errors, availability: undefined });
-                  }}
-                />
-                Online
-              </label>
-              <label className={"br-where" + (form.isInStore ? " on" : "")}>
-                <input
-                  type="checkbox"
-                  checked={form.isInStore}
-                  onChange={(e) => {
-                    setForm({ ...form, isInStore: e.target.checked });
-                    if (errors.availability)
-                      setErrors({ ...errors, availability: undefined });
-                  }}
-                />
-                In-Store
-              </label>
-            </div>
-          </Field>
-          {form.isInStore && (
-            <Field label="Location *" htmlFor="bb-loc" error={errors.location}>
+        <div className="bb-form">
+          <fieldset className="bb-form-section">
+            <legend>Branch details</legend>
+            <Field label="Branch Name *" htmlFor="bb-name" error={errors.name}>
               <Input
-                id="bb-loc"
-                invalid={!!errors.location}
-                placeholder="Street address or area"
-                value={form.location}
+                id="bb-name"
+                invalid={!!errors.name}
+                placeholder="e.g., Gulberg Branch, DHA Phase 5"
+                value={form.name}
                 onChange={(e) => {
-                  setForm({ ...form, location: e.target.value });
-                  if (errors.location)
-                    setErrors({ ...errors, location: undefined });
+                  setForm({ ...form, name: e.target.value });
+                  if (errors.name) setErrors({ ...errors, name: undefined });
                 }}
               />
             </Field>
-          )}
-          <div className="bo-two">
-            <Field label="City" htmlFor="bb-city">
-              <Input
-                id="bb-city"
-                placeholder="e.g., Lahore, Karachi"
-                value={form.city}
+            <Field label="Description" htmlFor="bb-desc">
+              <Textarea
+                id="bb-desc"
+                placeholder="Brief description about this branch..."
+                rows={3}
+                value={form.description}
                 onChange={(e) =>
-                  setForm({ ...form, city: e.target.value })
+                  setForm({ ...form, description: e.target.value })
                 }
               />
             </Field>
-            <Field label="Phone" htmlFor="bb-phone">
-              <Input
-                id="bb-phone"
-                placeholder="+92 300 1234567"
-                value={form.phone}
+          </fieldset>
+          <fieldset className="bb-form-section">
+            <legend>Discount and availability</legend>
+            <Field label="Discount percentage *" htmlFor="bb-pct" error={errors.discountPercentage}>
+              <Select
+                id="bb-pct"
+                invalid={!!errors.discountPercentage}
+                value={form.discountPercentage}
+                onChange={(e) => {
+                  setForm({
+                    ...form,
+                    discountPercentage: e.target.value,
+                  });
+                  if (errors.discountPercentage)
+                    setErrors({
+                      ...errors,
+                      discountPercentage: undefined,
+                    });
+                }}
+              >
+                <option value="">Select discount %</option>
+                {discountChoices(form.discountPercentage).map((v) => (
+                  <option key={v} value={v}>
+                    {v}%
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Availability *" error={errors.availability}>
+              <div className="k-row">
+                <label className={"br-where" + (form.isOnline ? " on" : "")}>
+                  <input
+                    type="checkbox"
+                    checked={form.isOnline}
+                    onChange={(e) => {
+                      setForm({ ...form, isOnline: e.target.checked });
+                      if (errors.availability)
+                        setErrors({ ...errors, availability: undefined });
+                    }}
+                  />
+                  Online
+                </label>
+                <label className={"br-where" + (form.isInStore ? " on" : "")}>
+                  <input
+                    type="checkbox"
+                    checked={form.isInStore}
+                    onChange={(e) => {
+                      setForm({ ...form, isInStore: e.target.checked });
+                      if (errors.availability)
+                        setErrors({ ...errors, availability: undefined });
+                    }}
+                  />
+                  In-Store
+                </label>
+              </div>
+            </Field>
+          </fieldset>
+          <fieldset className="bb-form-section">
+            <legend>Location and contact</legend>
+            {form.isInStore && (
+              <Field label="Location *" htmlFor="bb-loc" error={errors.location}>
+                <Input
+                  id="bb-loc"
+                  invalid={!!errors.location}
+                  placeholder="Street address or area"
+                  value={form.location}
+                  onChange={(e) => {
+                    setForm({ ...form, location: e.target.value });
+                    if (errors.location)
+                      setErrors({ ...errors, location: undefined });
+                  }}
+                />
+              </Field>
+            )}
+            <div className="bo-two">
+              {form.isInStore && <Field label="City" htmlFor="bb-city">
+                <Input
+                  id="bb-city"
+                  placeholder="e.g., Lahore, Karachi"
+                  value={form.city}
+                  onChange={(e) =>
+                    setForm({ ...form, city: e.target.value })
+                  }
+                />
+              </Field>}
+              <Field label="Phone" htmlFor="bb-phone">
+                <Input
+                  id="bb-phone"
+                  type="tel"
+                  placeholder="+92 300 1234567"
+                  value={form.phone}
+                  onChange={(e) =>
+                    setForm({ ...form, phone: e.target.value })
+                  }
+                />
+              </Field>
+            </div>
+          </fieldset>
+          <fieldset className="bb-form-section">
+            <legend>Branch status</legend>
+            <Field label="Accept redemptions">
+              <Checkbox
+                checked={form.isActive}
                 onChange={(e) =>
-                  setForm({ ...form, phone: e.target.value })
+                  setForm({ ...form, isActive: e.target.checked })
                 }
+                label={form.isActive ? "Active" : "Inactive"}
               />
             </Field>
-          </div>
-          <Field label="Status">
-            <Checkbox
-              checked={form.isActive}
-              onChange={(e) =>
-                setForm({ ...form, isActive: e.target.checked })
-              }
-              label={form.isActive ? "Active" : "Inactive"}
-            />
-          </Field>
+          </fieldset>
         </div>
       </Modal>
 
