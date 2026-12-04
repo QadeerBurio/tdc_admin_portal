@@ -9,7 +9,9 @@ import { Button, Card, Checkbox, EmptyState, Facts, Field, Input, PageHeader, Pa
 import * as ec from "./ecApi";
 import AudienceFields, { audienceError } from "../../portal/AudienceFields";
 
-const EMPTY = { category: "General", title: "", description: "", image: "", venue: "", onlineLink: "", city: "", startAt: null, endAt: null, registrationCloses: null, capacity: null, questions: [], details: {}, audience: "public", audienceUniversity: null, audienceUniversityName: "" };
+const EMPTY = { category: "General", title: "", description: "", image: "", venue: "", onlineLink: "", city: "", startAt: null, endAt: null, registrationCloses: null, capacity: null, questions: [], details: {}, audience: "public", audienceUniversity: null, audienceUniversityName: "", fee: { amount: 0, currency: "PKR" }, paymentAccounts: [], refundPolicy: "", refundContact: "" };
+const NEW_ACCOUNT = { method: "easypaisa", accountTitle: "", accountNumber: "", bankName: "", iban: "" };
+export const priceOf = (c) => Number(c?.fee?.amount || 0);
 const QUESTION_LABEL = { text: "short answer", textarea: "long answer", number: "number", select: "one choice", multiselect: "several choices", date: "date", time: "time", url: "link" };
 const keyFor = (label, taken) => {
   const base = (label || "question").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 4).map((w, i) => (i ? w[0].toUpperCase() + w.slice(1) : w)).join("") || "question";
@@ -32,10 +34,18 @@ export function EventPreview({ content: c = EMPTY, organizer }) {
         <div style={{ fontSize: 13, marginTop: 4 }}>{c.audience === "university" ? `🎓 My Campus: only ${c.audienceUniversityName || "one university"}'s students` : "🌍 All Events: every student"}</div>
         <div style={{ fontSize: 14, marginTop: 8 }}>📅 {c.startAt ? `${ec.karachi(c.startAt)}${c.endAt ? ` – ${ec.karachi(c.endAt, { weekday: undefined, day: undefined, month: undefined, year: undefined })}` : ""}` : "date and time"}</div>
         <div style={{ fontSize: 14 }}>📍 {c.venue || (c.onlineLink ? "Online" : "venue")}{c.city ? `, ${c.city}` : ""}</div>
-        <div style={{ fontSize: 14 }}>🎟 free{c.capacity ? ` · ${c.capacity} seats` : ""}{c.registrationCloses ? ` · register by ${ec.karachi(c.registrationCloses, { hour: undefined, minute: undefined, weekday: undefined })}` : ""}</div>
+        <div style={{ fontSize: 14 }}>🎟 {priceOf(c) > 0 ? `PKR ${priceOf(c).toLocaleString("en-PK")}` : "free"}{c.capacity ? ` · ${c.capacity} seats` : ""}{c.registrationCloses ? ` · register by ${ec.karachi(c.registrationCloses, { hour: undefined, minute: undefined, weekday: undefined })}` : ""}</div>
         <p style={{ fontSize: 14, whiteSpace: "pre-wrap" }}>{c.description || "your description"}</p>
         <div style={{ fontSize: 13, color: "var(--ink-soft)" }}>students register with their name, university e-mail, WhatsApp and university{c.questions?.length ? `, and answer: ${c.questions.map((q) => q.label).join("; ")}` : ""}.</div>
-        <div className="tdcp-btn tdcp-btn-primary" style={{ marginTop: 12, textAlign: "center" }} aria-hidden="true">register</div>
+        {priceOf(c) > 0 && (
+          <div style={{ fontSize: 13, marginTop: 8, padding: 10, borderRadius: 12, background: "var(--sand, #f6f1e7)" }}>
+            <strong>refund policy</strong> (students read this before paying)
+            <div style={{ whiteSpace: "pre-wrap" }}>{c.refundPolicy || "your refund policy"}</div>
+            {c.refundContact && <div style={{ marginTop: 4 }}>refunds: {c.refundContact}</div>}
+            <div style={{ marginTop: 4, color: "var(--ink-soft)" }}>students pay you directly and upload a screenshot; you check it in payments. tdc takes no fee.</div>
+          </div>
+        )}
+        <div className="tdcp-btn tdcp-btn-primary" style={{ marginTop: 12, textAlign: "center" }} aria-hidden="true">{priceOf(c) > 0 ? "register and pay" : "register"}</div>
       </div>
     </div>
   );
@@ -51,6 +61,49 @@ function DetailField({ f, value, onChange, disabled }) {
   return <Field label={label} htmlFor={id} hint={f.helpText}><Input id={id} type={f.type === "url" ? "url" : f.type === "time" ? "time" : "text"} value={value ?? ""} disabled={disabled} onChange={(e) => onChange(e.target.value)} /></Field>;
 }
 
+// Phase 3b: a paid event. Students pay the organizer directly (no tdc fee); the accounts are reviewed by tdc with the
+// event and shown to a student only after they start registering, never in public event replies
+export function PaidCard({ c, set, setC, setAccount, caps, locked, priceLocked }) {
+  const price = priceOf(c);
+  const accounts = c.paymentAccounts || [];
+  return (
+    <Card title="price and payment" icon="wallet" tone="green">
+      <p className="muted" style={{ marginTop: 0, fontSize: 14 }}>leave the price at 0 for a free event. for a paid event, students pay your account and upload a screenshot; you (or a manager) verify it in payments, which issues their ticket. tdc takes no fee.</p>
+      {caps?.capped && <p role="note" style={{ fontSize: 14 }}>new organizers: up to PKR {Number(caps.maxPrice).toLocaleString("en-PK")} a ticket and {caps.maxSeats} paid seats an event, until you've run {caps.eventsNeeded} events ({caps.completedEvents} so far) with no upheld dispute.</p>}
+      <fieldset disabled={locked} style={{ border: 0, padding: 0, margin: 0 }}>
+        <Field label="ticket price (PKR; 0 = free)" hint={priceLocked ? "students have registered: the price can't change" : ""} htmlFor="e-price">
+          <Input id="e-price" type="number" min={0} max={caps?.maxPrice || undefined} disabled={priceLocked} value={price || 0} onChange={(e) => set("fee", { amount: e.target.value === "" ? 0 : Math.max(0, Math.round(Number(e.target.value))), currency: "PKR" })} />
+        </Field>
+        {price > 0 && (
+          <>
+            {accounts.map((a, i) => (
+              <div key={i} style={{ border: "1px solid var(--line)", borderRadius: 12, padding: 12, marginBottom: 8 }}>
+                <Field label={`payment account ${i + 1}`} htmlFor={`pa-m-${i}`}>
+                  <Select id={`pa-m-${i}`} value={a.method} onChange={(e) => setAccount(i, { method: e.target.value })}>
+                    {Object.entries(ec.METHOD_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </Select>
+                </Field>
+                <Field label="account title" htmlFor={`pa-t-${i}`}><Input id={`pa-t-${i}`} value={a.accountTitle || ""} maxLength={80} onChange={(e) => setAccount(i, { accountTitle: e.target.value })} /></Field>
+                {a.method === "bank" && <Field label="bank name" htmlFor={`pa-b-${i}`}><Input id={`pa-b-${i}`} value={a.bankName || ""} maxLength={80} onChange={(e) => setAccount(i, { bankName: e.target.value })} /></Field>}
+                <Field label={a.method === "bank" ? "account number (or IBAN below)" : "mobile number (03XXXXXXXXX)"} htmlFor={`pa-n-${i}`}><Input id={`pa-n-${i}`} value={a.accountNumber || ""} maxLength={40} onChange={(e) => setAccount(i, { accountNumber: e.target.value })} /></Field>
+                {a.method === "bank" && <Field label="IBAN (optional)" htmlFor={`pa-i-${i}`}><Input id={`pa-i-${i}`} value={a.iban || ""} maxLength={34} onChange={(e) => setAccount(i, { iban: e.target.value })} /></Field>}
+                <Button size="sm" variant="secondary" onClick={() => setC((x) => ({ ...x, paymentAccounts: (x.paymentAccounts || []).filter((_, j) => j !== i) }))}>remove account</Button>
+              </div>
+            ))}
+            {accounts.length < 3 && <Button size="sm" variant="secondary" onClick={() => setC((x) => ({ ...x, paymentAccounts: [...(x.paymentAccounts || []), { ...NEW_ACCOUNT }] }))}>add a payment account</Button>}
+            <Field label="refund policy (required; students read it before paying)" hint="at least 30 characters: when students get their money back, and how fast" htmlFor="e-refund">
+              <Textarea id="e-refund" value={c.refundPolicy || ""} maxLength={2000} onChange={(e) => set("refundPolicy", e.target.value)} />
+            </Field>
+            <Field label="refund contact (required; a WhatsApp number or e-mail for refunds)" htmlFor="e-refund-contact">
+              <Input id="e-refund-contact" value={c.refundContact || ""} maxLength={200} onChange={(e) => set("refundContact", e.target.value)} />
+            </Field>
+          </>
+        )}
+      </fieldset>
+    </Card>
+  );
+}
+
 export default function EventEditor({ wid }) {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -64,6 +117,9 @@ export default function EventEditor({ wid }) {
   const [loadError, setLoadError] = useState("");
 
   useEffect(() => { ec.meta().then(setMeta).catch(() => setMeta({ categories: [], questionTypes: [], contentRules: [] })); }, []);
+  // Phase 3b (flag eventPaidV1 for the owner): the price and payment card; the server answers 404 while it's off
+  const [paid, setPaid] = useState(null);
+  useEffect(() => { let on = true; ec.paidCaps(wid).then((r) => on && setPaid(r)).catch(() => on && setPaid(null)); return () => { on = false; }; }, [wid]);
   useEffect(() => {
     if (isNew) { setDraft(null); setC(EMPTY); setLoading(false); return; }
     setLoading(true);
@@ -83,7 +139,15 @@ export default function EventEditor({ wid }) {
     details: Object.fromEntries(Object.entries(c.details || {}).filter(([, v]) => v !== undefined && v !== "")),
     // Phase 2: the audience (not sent once students registered: it's locked)
     ...(draft?.audienceLocked ? {} : { audience: c.audience === "university" ? "university" : "public", universityId: c.audience === "university" ? c.audienceUniversity || "" : "" }),
+    // Phase 3b: only with eventPaidV1 (the server refuses paid fields without it)
+    ...(paid ? {
+      fee: { amount: priceOf(c), currency: "PKR" },
+      paymentAccounts: priceOf(c) > 0 ? (c.paymentAccounts || []).map((a) => ({ method: a.method, accountTitle: a.accountTitle || "", accountNumber: a.accountNumber || "", bankName: a.bankName || "", iban: a.iban || "" })) : [],
+      refundPolicy: priceOf(c) > 0 ? c.refundPolicy || "" : "",
+      refundContact: priceOf(c) > 0 ? c.refundContact || "" : "",
+    } : {}),
   });
+  const setAccount = (i, patch) => setC((x) => ({ ...x, paymentAccounts: (x.paymentAccounts || []).map((a, j) => (j === i ? { ...a, ...patch } : a)) }));
   const audience = { audience: c.audience || "public", universityId: c.audienceUniversity ? String(c.audienceUniversity) : "", universityName: c.audienceUniversityName || "" };
   const audErr = audienceError(audience);
   const save = async () => {
@@ -122,7 +186,7 @@ export default function EventEditor({ wid }) {
   const types = meta.questionTypes || [];
   return (
     <>
-      <PageHeader title={isNew ? "create event" : c.title || "edit event"} sub="free events only, for every student or one university's. tdc reviews every event and every change before students see it." />
+      <PageHeader title={isNew ? "create event" : c.title || "edit event"} sub={`${paid ? "free or paid events" : "free events only"}, for every student or one university's. tdc reviews every event and every change before students see it.`} />
       {draft?.status === "changes_requested" && draft.reviewerNotes && <div className="alert alert-error" role="alert" style={{ marginBottom: 12 }}><b>tdc asked for changes:</b> {draft.reviewerNotes}</div>}
       {draft?.status === "submitted" && <div className="alert alert-info" role="status" style={{ marginBottom: 12 }}>in review: you can edit again after tdc's review.{draft.published ? " students still see the live version." : ""}</div>}
       {status === "cancelled" && <div className="alert alert-error" role="status" style={{ marginBottom: 12 }}>this event was cancelled. registered students were told; their registrations and tickets are kept.</div>}
@@ -153,6 +217,7 @@ export default function EventEditor({ wid }) {
               {(template?.detailFields || []).map((f) => <DetailField key={f.key} f={f} value={c.details?.[f.key]} onChange={(v) => setDetail(f.key, v)} disabled={locked} />)}
             </fieldset>
           </Card>
+          {paid && <PaidCard c={c} set={set} setC={setC} setAccount={setAccount} caps={paid.caps} locked={locked} priceLocked={!!draft?.registrations?.seatsTaken} />}
           <Card title="registration questions" icon="file" tone="blue">
             <p className="muted" style={{ marginTop: 0, fontSize: 14 }}>tdc already asks every student for their name, university e-mail, WhatsApp and university. you'll see names and universities, never contact details.</p>
             <fieldset disabled={locked} style={{ border: 0, padding: 0, margin: 0 }}>

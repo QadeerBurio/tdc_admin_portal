@@ -42,6 +42,8 @@ export const ADMIN_MENU = [
       ["events", "events", "calendar", "purple"],
       ["organizer_applications", "event organizers", "shield", "purple"], // Event Creator (eventCreatorV1): applications
       ["event_reviews", "event reviews", "calendar", "purple"], // Event Creator: organizers' events to review
+      ["event_disputes", "event disputes", "alert", "red"], // Phase 3b: students' reports on paid organizer events
+      ["event_refunds", "open refunds", "wallet", "orange"], // Phase 3b: cancelled paid events with refunds owed
       ["traveling", "travel", "plane", "sky"],
       ["booking", "AI travel plans", "compass", "blue"], // the travel plans students made, and their revenue
       ["engagement_rewards", "rewards", "gift", "purple"],

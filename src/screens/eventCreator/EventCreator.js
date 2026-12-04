@@ -10,6 +10,8 @@
 // Phase 3a (flag eventTeamV1): the switcher also lists workspaces this account joined as a manager or check-in staff.
 // The menu follows the role: check-in staff see only check-in; a manager has no settings or team; the owner has
 // everything plus the team page. /event-creator/invite/:token is the invitation link (also signed out: AppNavigator).
+// Phase 3b (flag eventPaidV1 for the workspace's owner: membership.paid): "payments" for the owner and managers, never
+// for check-in staff.
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { AuthContext } from "../../context/AuthContext";
@@ -23,6 +25,7 @@ import { Dashboard, MyEvents, Registrations, ReviewInbox, Settings } from "./ecS
 import EventEditor from "./EventEditor";
 import CheckIn from "./CheckIn";
 import { Team, InvitePage } from "./Team";
+import Payments from "./Payments";
 
 const KEY = "tdc.eventCreator.workspace";
 const HOME_FOR_ROLE = { brand: ["/home", "brand portal"], employee: ["/employee-dashboard", "employer portal"] };
@@ -34,14 +37,16 @@ const navFor = (path) => {
   if (path.startsWith("/event-creator/settings")) return "settings";
   if (path.startsWith("/event-creator/check-in")) return "checkin";
   if (path.startsWith("/event-creator/team")) return "team";
+  if (path.startsWith("/event-creator/payments")) return "payments";
   return "dashboard";
 };
-const LABELS = { dashboard: "dashboard", events: "my events", create: "create event", registrations: "registrations", inbox: "review inbox", settings: "settings", checkin: "check-in", team: "team" };
+const LABELS = { dashboard: "dashboard", events: "my events", create: "create event", registrations: "registrations", inbox: "review inbox", settings: "settings", checkin: "check-in", team: "team", payments: "payments" };
 const CHECKIN_ITEM = ["checkin", "check-in", "qr", "green", "/event-creator/check-in"];
 const TEAM_ITEM = ["team", "team", "users", "sky", "/event-creator/team"];
-/** the menu items for a role (Phase 3a); without the team flag: Phase 1's menu */
-export function menuFor(role, team) {
-  const base = EVENTS_MENU[0].items;
+const PAYMENTS_ITEM = ["payments", "payments", "wallet", "green", "/event-creator/payments"];
+/** the menu items for a role (Phase 3a); without the team flag: Phase 1's menu. paid (Phase 3b): + payments */
+export function menuFor(role, team, paid = false) {
+  const base = paid ? [...EVENTS_MENU[0].items, PAYMENTS_ITEM] : EVENTS_MENU[0].items;
   if (!team) return base;
   if (role === "checkin") return [CHECKIN_ITEM];
   if (role === "manager") return [...base, CHECKIN_ITEM];
@@ -72,7 +77,7 @@ export default function EventCreator() {
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  const active = useMemo(() => (state.memberships || []).filter((m) => m.workspace.status === "active").map((m) => ({ ...m.workspace, role: m.role || "owner", draftIds: m.draftIds || [] })), [state.memberships]);
+  const active = useMemo(() => (state.memberships || []).filter((m) => m.workspace.status === "active").map((m) => ({ ...m.workspace, role: m.role || "owner", draftIds: m.draftIds || [], paid: !!m.paid })), [state.memberships]);
   const current = active.find((w) => w.id === wid) || active[0] || null;
   useEffect(() => { if (current) { try { localStorage.setItem(KEY, current.id); } catch { /* private mode */ } } }, [current]);
 
@@ -96,7 +101,8 @@ export default function EventCreator() {
 
   const nav = navFor(location.pathname);
   const role = state.team ? current.role : "owner";
-  const items = menuFor(role, state.team);
+  const paid = current.paid && role !== "checkin";
+  const items = menuFor(role, state.team, paid);
   const menu = [{ ...EVENTS_MENU[0], items: back ? [...items, ["back", back[1], "home", "sand", back[0]]] : items }];
   const owner = role === "owner";
   return (
@@ -150,6 +156,7 @@ export default function EventCreator() {
               {owner && <Route path="settings" element={<Settings wid={current.id} onSaved={load} team={state.team} />} />}
               {state.team && <Route path="check-in" element={<CheckIn wid={current.id} />} />}
               {state.team && owner && <Route path="team" element={<Team wid={current.id} />} />}
+              {paid && <Route path="payments" element={<Payments wid={current.id} />} />}
               <Route path="*" element={<Navigate to="/event-creator" replace />} />
             </Routes>
           )}
