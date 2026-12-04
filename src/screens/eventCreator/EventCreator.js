@@ -7,6 +7,9 @@
 //   flag off for this account    "not open yet" (the server answers 404)
 // A brand or employer with an approved workspace switches between workspaces in the topbar and goes back to its own
 // portal from the menu.
+// Phase 3a (flag eventTeamV1): the switcher also lists workspaces this account joined as a manager or check-in staff.
+// The menu follows the role: check-in staff see only check-in; a manager has no settings or team; the owner has
+// everything plus the team page. /event-creator/invite/:token is the invitation link (also signed out: AppNavigator).
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { AuthContext } from "../../context/AuthContext";
@@ -18,6 +21,8 @@ import OrganizerFields, { EMPTY_ORGANIZER, organizerErrors, organizerBody } from
 import * as ec from "./ecApi";
 import { Dashboard, MyEvents, Registrations, ReviewInbox, Settings } from "./ecScreens";
 import EventEditor from "./EventEditor";
+import CheckIn from "./CheckIn";
+import { Team, InvitePage } from "./Team";
 
 const KEY = "tdc.eventCreator.workspace";
 const HOME_FOR_ROLE = { brand: ["/home", "brand portal"], employee: ["/employee-dashboard", "employer portal"] };
@@ -27,9 +32,27 @@ const navFor = (path) => {
   if (path.startsWith("/event-creator/registrations")) return "registrations";
   if (path.startsWith("/event-creator/inbox")) return "inbox";
   if (path.startsWith("/event-creator/settings")) return "settings";
+  if (path.startsWith("/event-creator/check-in")) return "checkin";
+  if (path.startsWith("/event-creator/team")) return "team";
   return "dashboard";
 };
-const LABELS = { dashboard: "dashboard", events: "my events", create: "create event", registrations: "registrations", inbox: "review inbox", settings: "settings" };
+const LABELS = { dashboard: "dashboard", events: "my events", create: "create event", registrations: "registrations", inbox: "review inbox", settings: "settings", checkin: "check-in", team: "team" };
+const CHECKIN_ITEM = ["checkin", "check-in", "qr", "green", "/event-creator/check-in"];
+const TEAM_ITEM = ["team", "team", "users", "sky", "/event-creator/team"];
+/** the menu items for a role (Phase 3a); without the team flag: Phase 1's menu */
+export function menuFor(role, team) {
+  const base = EVENTS_MENU[0].items;
+  if (!team) return base;
+  if (role === "checkin") return [CHECKIN_ITEM];
+  if (role === "manager") return [...base, CHECKIN_ITEM];
+  return [...base, CHECKIN_ITEM, TEAM_ITEM];
+}
+const inviteToken = (path) => (/^\/event-creator\/invite\/([^/?#]+)/.exec(path) || [])[1] || "";
+
+// signed out: the invitation link's page in the plain events frame (AppNavigator)
+export function PublicInvite() {
+  return <Frame><Routes><Route path=":token" element={<InvitePage />} /></Routes></Frame>;
+}
 
 export default function EventCreator() {
   const { user, logout } = useContext(AuthContext);
@@ -42,27 +65,40 @@ export default function EventCreator() {
   const load = useCallback(async () => {
     try {
       const r = await ec.me();
-      setState({ loading: false, memberships: r?.memberships || [], canApply: !!r?.canApply });
+      setState({ loading: false, memberships: r?.memberships || [], canApply: !!r?.canApply, team: !!r?.team });
     } catch (e) {
       setState({ loading: false, closed: e?.response?.status === 404, error: e?.response?.status === 404 ? null : ec.errorText(e) });
     }
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  const active = useMemo(() => (state.memberships || []).filter((m) => m.workspace.status === "active").map((m) => m.workspace), [state.memberships]);
+  const active = useMemo(() => (state.memberships || []).filter((m) => m.workspace.status === "active").map((m) => ({ ...m.workspace, role: m.role || "owner", draftIds: m.draftIds || [] })), [state.memberships]);
   const current = active.find((w) => w.id === wid) || active[0] || null;
   useEffect(() => { if (current) { try { localStorage.setItem(KEY, current.id); } catch { /* private mode */ } } }, [current]);
+
+  // an invitation link opened before logging in: back to it once signed in
+  const invitePath = inviteToken(location.pathname);
+  useEffect(() => {
+    if (invitePath) return;
+    let pending = "";
+    try { pending = localStorage.getItem(ec.PENDING_INVITE_KEY) || ""; } catch { /* private mode */ }
+    if (pending) navigate(`/event-creator/invite/${pending}`, { replace: true });
+  }, [invitePath, navigate]);
 
   const back = HOME_FOR_ROLE[user?.role];
   const handleLogout = () => { logout(); navigate("/login?portal=events", { replace: true }); };
 
+  if (invitePath) return <Frame back={back} onLogout={handleLogout}><Routes><Route path="invite/:token" element={<InvitePage onJoined={load} />} /></Routes></Frame>;
   if (state.loading) return <Frame><PageLoading label="opening the events portal…" /></Frame>;
   if (state.closed) return <Frame><Closed back={back} /></Frame>;
   if (state.error) return <Frame><EmptyState icon="alert" tone="red" title="couldn't open the events portal" text={state.error} action={<Button onClick={load}>try again</Button>} /></Frame>;
   if (!current) return <Frame back={back} onLogout={handleLogout}><Status memberships={state.memberships} canApply={state.canApply} onDone={load} /></Frame>;
 
   const nav = navFor(location.pathname);
-  const menu = back ? [{ ...EVENTS_MENU[0], items: [...EVENTS_MENU[0].items, ["back", back[1], "home", "sand", back[0]]] }] : EVENTS_MENU;
+  const role = state.team ? current.role : "owner";
+  const items = menuFor(role, state.team);
+  const menu = [{ ...EVENTS_MENU[0], items: back ? [...items, ["back", back[1], "home", "sand", back[0]]] : items }];
+  const owner = role === "owner";
   return (
     <div className={`tdcp tdcp-shell${menuOpen ? " nav-open" : ""}`} data-portal="events">
       <PortalNav
@@ -70,11 +106,11 @@ export default function EventCreator() {
         active={nav}
         onSelect={() => setMenuOpen(false)}
         userName={current.name}
-        userRole="event organizer"
+        userRole={owner ? "event organizer" : ec.ROLE_LABEL[role]}
         portalLabel="events portal"
         onLogout={handleLogout}
         onClose={menuOpen ? () => setMenuOpen(false) : undefined}
-        settingsHref="/event-creator/settings"
+        settingsHref={owner ? "/event-creator/settings" : undefined}
       />
       <div className="tdcp-scrim" onClick={() => setMenuOpen(false)} aria-hidden="true" />
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
@@ -92,22 +128,31 @@ export default function EventCreator() {
                 <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 14 }}>
                   <span>workspace</span>
                   <select className="k-select" value={current.id} onChange={(e) => { setWid(e.target.value); navigate("/event-creator"); }} aria-label="switch workspace">
-                    {active.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+                    {active.map((w) => <option key={w.id} value={w.id}>{w.name}{state.team && w.role !== "owner" ? ` (${ec.ROLE_LABEL[w.role]})` : ""}</option>)}
                   </select>
                 </label>
               )}
             </div>
           )}
-          <Routes>
-            <Route index element={<Dashboard wid={current.id} />} />
-            <Route path="events" element={<MyEvents wid={current.id} />} />
-            <Route path="events/new" element={<EventEditor wid={current.id} key="new" />} />
-            <Route path="events/:id" element={<EventEditor wid={current.id} />} />
-            <Route path="registrations" element={<Registrations wid={current.id} />} />
-            <Route path="inbox" element={<ReviewInbox wid={current.id} />} />
-            <Route path="settings" element={<Settings wid={current.id} onSaved={load} />} />
-            <Route path="*" element={<Navigate to="/event-creator" replace />} />
-          </Routes>
+          {role === "checkin" ? (
+            <Routes key={current.id}>
+              <Route path="check-in" element={<CheckIn wid={current.id} />} />
+              <Route path="*" element={<Navigate to="/event-creator/check-in" replace />} />
+            </Routes>
+          ) : (
+            <Routes key={current.id}>
+              <Route index element={<Dashboard wid={current.id} />} />
+              <Route path="events" element={<MyEvents wid={current.id} />} />
+              <Route path="events/new" element={<EventEditor wid={current.id} key="new" />} />
+              <Route path="events/:id" element={<EventEditor wid={current.id} />} />
+              <Route path="registrations" element={<Registrations wid={current.id} canExport={state.team} />} />
+              <Route path="inbox" element={<ReviewInbox wid={current.id} />} />
+              {owner && <Route path="settings" element={<Settings wid={current.id} onSaved={load} team={state.team} />} />}
+              {state.team && <Route path="check-in" element={<CheckIn wid={current.id} />} />}
+              {state.team && owner && <Route path="team" element={<Team wid={current.id} />} />}
+              <Route path="*" element={<Navigate to="/event-creator" replace />} />
+            </Routes>
+          )}
         </main>
       </div>
     </div>

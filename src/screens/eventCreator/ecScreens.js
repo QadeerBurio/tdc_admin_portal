@@ -135,7 +135,7 @@ function PreviewModal({ wid, id, onClose }) {
   );
 }
 
-export function Registrations({ wid }) {
+export function Registrations({ wid, canExport = false }) {
   const [{ data: list }] = useLoad(() => ec.listEvents(wid, { status: "live" }), [wid]);
   const events = (list?.items || []).filter((d) => d.published);
   const [eventId, setEventId] = useState(() => new URLSearchParams(window.location.search).get("event") || "");
@@ -152,6 +152,22 @@ export function Registrations({ wid }) {
     ec.stats(wid, chosen).then(setStat).catch(() => setStat(null));
   }, [wid, chosen, filters]);
   const qs = state.data?.questions || [];
+  const [exporting, setExporting] = useState(false);
+  // Phase 3a: the CSV (owner, manager; phone and e-mail only for students who agreed to share them; 10 an hour)
+  const download = async () => {
+    setExporting(true);
+    try {
+      const blob = await ec.exportCsv(wid, chosen);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${(events.find((d) => d.id === chosen)?.title || "event").replace(/[^\w -]/g, "").trim().replace(/\s+/g, "-") || "event"}-registrations.csv`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      toast(e?.response?.status === 429 ? "you can download 10 exports an hour. try again later." : "couldn't download the export", "error");
+    } finally { setExporting(false); }
+  };
   const columns = [
     { key: "name", label: "name" },
     { key: "university", label: "university" },
@@ -162,7 +178,8 @@ export function Registrations({ wid }) {
   ];
   return (
     <>
-      <PageHeader title="registrations" sub="names, universities and ticket status. contact details stay with tdc." />
+      <PageHeader title="registrations" sub={canExport ? "names, universities and ticket status. phone and e-mail only for students who chose to share them." : "names, universities and ticket status. contact details stay with tdc."}
+        actions={canExport && chosen ? <Button variant="secondary" icon="download" loading={exporting} onClick={download}>export CSV</Button> : null} />
       {!events.length ? <EmptyState icon="users" tone="blue" title="no published events yet" text="registrations show here once an event is live." /> : (
         <>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
@@ -224,7 +241,7 @@ export function ReviewInbox({ wid }) {
   );
 }
 
-export function Settings({ wid, onSaved }) {
+export function Settings({ wid, onSaved, team = false }) {
   const [{ loading, data, error }] = useLoad(() => ec.workspace(wid), [wid]);
   const [v, setV] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -234,7 +251,7 @@ export function Settings({ wid, onSaved }) {
   const save = async (e) => {
     e.preventDefault();
     setBusy(true);
-    try { await ec.saveWorkspace(wid, { name: v.name, city: v.city, phone: v.phone, publicContact: v.publicContact, notificationPrefs: { reviewEmails: !!v.reviewEmails, registrationDigest: !!v.registrationDigest } }); toast("saved"); onSaved?.(); } catch (err) { toast(ec.errorText(err), "error"); } finally { setBusy(false); }
+    try { await ec.saveWorkspace(wid, { name: v.name, city: v.city, phone: v.phone, publicContact: v.publicContact, notificationPrefs: { reviewEmails: !!v.reviewEmails, ...(team ? { dailySummary: !!v.dailySummary } : { registrationDigest: !!v.registrationDigest }) } }); toast("saved"); onSaved?.(); } catch (err) { toast(ec.errorText(err), "error"); } finally { setBusy(false); }
   };
   const set = (k) => (e) => setV((x) => ({ ...x, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
   return (
@@ -251,8 +268,18 @@ export function Settings({ wid, onSaved }) {
       </Card>
       <Card title="notifications" icon="bell" tone="yellow">
         <Checkbox label="e-mail me when tdc reviews an event" checked={!!v.reviewEmails} onChange={set("reviewEmails")} />
-        <Checkbox label="a daily registrations summary" checked={!!v.registrationDigest} onChange={set("registrationDigest")} />
-        <p className="muted" style={{ fontSize: 13 }}>saved with your profile; tdc starts sending these e-mails in a later update. organizers can't send pushes to students: tdc decides event pushes.</p>
+        {team ? (
+          <>
+            <Checkbox label="a daily registrations summary (8 pm, only on days with new registrations)" checked={!!v.dailySummary} onChange={set("dailySummary")} />
+            <p className="muted" style={{ fontSize: 13 }}>sent to your account e-mail. organizers can't send pushes to students: tdc decides event pushes.</p>
+            <Link to="/event-creator/team" className="tdcp-btn tdcp-btn-secondary" style={{ display: "inline-block" }}>manage your team</Link>
+          </>
+        ) : (
+          <>
+            <Checkbox label="a daily registrations summary" checked={!!v.registrationDigest} onChange={set("registrationDigest")} />
+            <p className="muted" style={{ fontSize: 13 }}>saved with your profile; tdc starts sending these e-mails in a later update. organizers can't send pushes to students: tdc decides event pushes.</p>
+          </>
+        )}
       </Card>
       <Button type="submit" loading={busy}>save</Button>
     </form>
