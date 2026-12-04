@@ -67,7 +67,7 @@ import DropsSchedule from "./DropsSchedule";
 import RewardsAdmin from "./RewardsAdmin";
 import TestPush from "./TestPush";
 import { API_ORIGIN } from "../config/api";
-import { AdminAccessContext, useAdminAccess } from "../portal/adminAccess";
+import { AdminAccessContext, useAdminAccess, PAGE_PERMISSIONS } from "../portal/adminAccess";
 import NoAccess from "../portal/NoAccess";
 import AdminTeam from "./AdminTeam";
 import AdminResumeMetrics from "./AdminResumeMetrics"; // P3d
@@ -129,6 +129,12 @@ export default function AdminDashboard() {
   // API Base URL
   const API_BASE = `${API_ORIGIN}/api`;
 
+  // Phase A: background calls only for what this admin may use (no 403s once adminRbacEnforce is on); until the
+  // access has loaded nothing is asked. Legacy and super admins (and an older server) have every permission.
+  // (a string, not the access object: that is new on every render and would re-run the calls)
+  const accessReady = access.loaded || (!!user && user.role !== "admin");
+  const permKey = access.loaded ? (access.level === "super" ? "*" : (access.permissions || []).join(",")) : "";
+  const mayCall = useCallback((permission) => !permission || !access.loaded || permKey === "*" || permKey.split(",").includes(permission), [access.loaded, permKey]);
   const fetchDashboardStats = useCallback(async () => {
     if (!token) return;
     setIsFetching(true);
@@ -137,30 +143,31 @@ export default function AdminDashboard() {
       const headers = { "Authorization": `Bearer ${token}` };
       const adminAPI = `${API_BASE}/admin`;
 
+      // [url, the permission its server route needs] (positions matter: responses[i] below)
       const endpoints = [
         // live offers from the shared metrics calculation (this used to be /admin/all, which lists home sliders, not offers)
-        `${API_BASE}/analytics/admin/metrics?preset=today`,
-        `${adminAPI}/jobs/all`,
-        `${adminAPI}/users/student`,
-        `${adminAPI}/users/brand`,
-        `${adminAPI}/users/employee`,
-        `${adminAPI}/users/traveler`,
-        `${adminAPI}/exchange/all`,
-        `${adminAPI}/packages/all`,
-        `${adminAPI}/card-stats`,
-        `${adminAPI}/bookings/stats`,
+        [`${API_BASE}/analytics/admin/metrics?preset=today`, "analytics.view"],
+        [`${adminAPI}/jobs/all`, "jobs.manage"],
+        [`${adminAPI}/users/student`, "students.view"],
+        [`${adminAPI}/users/brand`, "students.view"],
+        [`${adminAPI}/users/employee`, "students.view"],
+        [`${adminAPI}/users/traveler`, "students.view"],
+        [`${adminAPI}/exchange/all`, null],
+        [`${adminAPI}/packages/all`, "travel.manage"],
+        [`${adminAPI}/card-stats`, "cards.manage"],
+        [`${adminAPI}/bookings/stats`, "travel.manage"],
       ];
 
       const responses = await Promise.all(
-        endpoints.map(url =>
+        endpoints.map(([url, permission]) => (!mayCall(permission) ? Promise.resolve([]) :
           fetch(url, { headers })
             .then(res => res.ok ? res.json() : [])
             .catch(() => [])
-        )
+        ))
       );
 
       let totalRevenue = 0;
-      try {
+      if (mayCall("revenue.view")) try {
         const revenueRes = await fetch(`${API_BASE}/offers/admin/brands-revenue`, { headers });
         const revenueData = await revenueRes.json();
         if (revenueData.success && revenueData.summary) {
@@ -172,7 +179,7 @@ export default function AdminDashboard() {
 
       let eventsCount = 0;
       let eventsRegistrations = 0;
-      try {
+      if (mayCall("events.manage")) try {
         const eventsRes = await fetch(`${API_BASE}/events/my-events`, { headers });
         const eventsData = await eventsRes.json();
         if (Array.isArray(eventsData)) {
@@ -221,10 +228,10 @@ export default function AdminDashboard() {
     } finally {
       setTimeout(() => setIsFetching(false), 500);
     }
-  }, [token]);
+  }, [token, mayCall]);
 
   const fetchRecentEvents = useCallback(async () => {
-    if (!token) return;
+    if (!token || !mayCall("events.manage")) return;
     try {
       const headers = { "Authorization": `Bearer ${token}` };
       const eventsAPI = `${API_BASE}/events`;
@@ -250,16 +257,16 @@ export default function AdminDashboard() {
       console.error("Error fetching recent events:", err);
       setRecentEvents([]);
     }
-  }, [token]);
+  }, [token, mayCall]);
 
   useEffect(() => {
     if (!loading && !token) {
       navigate("/login");
-    } else if (token) {
+    } else if (token && accessReady) {
       fetchDashboardStats();
       fetchRecentEvents();
     }
-  }, [token, loading, navigate, fetchDashboardStats, fetchRecentEvents]);
+  }, [token, loading, navigate, fetchDashboardStats, fetchRecentEvents, accessReady]);
 
   // Needs your attention: brands waiting for approval (read only)
   const [pendingApprovals, setPendingApprovals] = useState(null);
@@ -288,49 +295,51 @@ export default function AdminDashboard() {
     return () => { live = false; };
   }, [activePage]); // refreshed when the admin moves between pages (after deciding one, the count drops)
 
+  // a menu probe runs once the access has loaded, and only for a page this admin may open (Phase A)
+  const probe = useCallback((...pages) => accessReady && pages.some((p) => mayCall(PAGE_PERMISSIONS[p] ?? null)), [accessReady, mayCall]);
   // Today's drop and its votes (read only)
   const [todayDrop, setTodayDrop] = useState(undefined);
   // "surprise boxes" shows only once the pilot is set up on the server (FLAG_SURPLUS_BOXES)
   const [surplusMenu, setSurplusMenu] = useState(false);
-  useEffect(() => { surplusApi.adminAvailable().then(setSurplusMenu); }, []);
+  useEffect(() => { if (probe("surplus_ops")) surplusApi.adminAvailable().then(setSurplusMenu); }, [probe]);
   const [fhfMenu, setFhfMenu] = useState(false);
-  useEffect(() => { trialApi.adminAvailable().then(setFhfMenu); }, []);
+  useEffect(() => { if (probe("free_hire_trials")) trialApi.adminAvailable().then(setFhfMenu); }, [probe]);
   // "hire disputes" shows only when the hiring timeline is set up (FLAG_CAREER_TIMELINE)
   const [disputesMenu, setDisputesMenu] = useState(false);
-  useEffect(() => { careerApi.adminDisputesAvailable().then(setDisputesMenu); }, []);
+  useEffect(() => { if (probe("hire_disputes")) careerApi.adminDisputesAvailable().then(setDisputesMenu); }, [probe]);
   // "ratings reports" shows only when ratings are set up (FLAG_CAREER_RATINGS)
   const [ratingsMenu, setRatingsMenu] = useState(false);
-  useEffect(() => { ratingsApi.adminAvailable().then(setRatingsMenu); }, []);
+  useEffect(() => { if (probe("ratings_reports")) ratingsApi.adminAvailable().then(setRatingsMenu); }, [probe]);
   // "universities" shows once the shared university list is on the server
   const [universitiesMenu, setUniversitiesMenu] = useState(false);
-  useEffect(() => { universitiesApi.available().then(setUniversitiesMenu); }, []);
+  useEffect(() => { if (probe("universities")) universitiesApi.available().then(setUniversitiesMenu); }, [probe]);
   // "admissions" shows once the admissions tracker is on the server (feat/admissions)
   const [admissionsMenu, setAdmissionsMenu] = useState(false);
-  useEffect(() => { admissionsApi.available().then(setAdmissionsMenu); }, []);
+  useEffect(() => { if (probe("admissions")) admissionsApi.available().then(setAdmissionsMenu); }, [probe]);
   // "event organizers" / "event reviews" show once the Event Creator is on for this admin (eventCreatorV1)
   const [eventCreatorMenu, setEventCreatorMenu] = useState(false);
-  useEffect(() => { eventCreatorAvailable().then(setEventCreatorMenu); }, []);
+  useEffect(() => { if (probe("event_reviews", "organizer_applications")) eventCreatorAvailable().then(setEventCreatorMenu); }, [probe]);
   // "store connections" shows once Store Connect is on the server (feat/store-connect)
   const [storeConnectionsMenu, setStoreConnectionsMenu] = useState(false);
-  useEffect(() => { adminStoreApi.available().then(setStoreConnectionsMenu); }, []);
+  useEffect(() => { if (probe("store_connections")) adminStoreApi.available().then(setStoreConnectionsMenu); }, [probe]);
   // "admin actions" shows once the unified admin action log is on the server
   const [actionsMenu, setActionsMenu] = useState(false);
-  useEffect(() => { adminActionsApi.available().then(setActionsMenu); }, []);
+  useEffect(() => { if (probe("admin_actions")) adminActionsApi.available().then(setActionsMenu); }, [probe]);
   // "features" shows once the admin feature access routes are on the server
   const [featuresMenu, setFeaturesMenu] = useState(false);
-  useEffect(() => { featuresApi.available().then(setFeaturesMenu); }, []);
+  useEffect(() => { if (probe("features")) featuresApi.available().then(setFeaturesMenu); }, [probe]);
   // "loyalty programs" shows once the admin loyalty routes are on the server
   const [loyaltyProgramsMenu, setLoyaltyProgramsMenu] = useState(false);
-  useEffect(() => { loyaltyApi.adminProgramsAvailable().then(setLoyaltyProgramsMenu); }, []);
+  useEffect(() => { if (probe("loyalty_programs", "loyalty_exceptions")) loyaltyApi.adminProgramsAvailable().then(setLoyaltyProgramsMenu); }, [probe]);
   // "hiring overview" shows once the admin hiring views answer (the hiring timeline is set up)
   const [hiringMenu, setHiringMenu] = useState(false);
-  useEffect(() => { careerApi.adminOverviewAvailable().then(setHiringMenu); }, []);
+  useEffect(() => { if (probe("hiring_overview", "hiring_funnel")) careerApi.adminOverviewAvailable().then(setHiringMenu); }, [probe]);
   // "hiring plans" (free trials and plans for every employer) shows once the server answers
   const [plansMenu, setPlansMenu] = useState(false);
-  useEffect(() => { hiringAccessApi.adminAvailable().then(setPlansMenu); }, []);
+  useEffect(() => { if (probe("hiring_plans", "free_hire_trials")) hiringAccessApi.adminAvailable().then(setPlansMenu); }, [probe]);
   // "company verifications": every employer's company (their jobs go live once it's verified)
   const [companyMenu, setCompanyMenu] = useState(false);
-  useEffect(() => { hiringAccessApi.companyAvailable().then(setCompanyMenu); }, []);
+  useEffect(() => { if (probe("company_verifications")) hiringAccessApi.companyAvailable().then(setCompanyMenu); }, [probe]);
   const fetchTodayDrop = useCallback(async () => {
     if (!token) return;
     const key = karachiDayKey(new Date());

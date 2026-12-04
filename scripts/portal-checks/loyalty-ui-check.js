@@ -87,7 +87,7 @@ http.createServer((q, s) => {
   // the members tab: totals, one row per student ("tdc verified user · university"), visits / needed, filters
   {
     const mp = await visit(brand, "/loyalty", ["members", "program", "max visits counted per day"]);
-    await mp.clickWhen(`[...document.querySelectorAll("[role=tab]")].find((e) => e.innerText.trim() === "members")`, { label: "the members tab" });
+    await mp.clickWhen(`[...document.querySelectorAll("[role=tab]")].find((e) => e.innerText.trim().toLowerCase() === "members")`, { label: "the members tab" });
     const mt = await mp.waitForText(["visits this month", "export csv"], { scope: '[data-testid="loyalty-members"]', timeout: 20000 }).catch(() => "");
     await mp.idle();
     const wantM = ["visits this month", "rewards earned", "rewards used", "tdc verified user · NED University", "1 / 2", "reward ready", "export csv"];
@@ -95,7 +95,7 @@ http.createServer((q, s) => {
     const leak = /sana|@|0300/i.test(mt);
     if (missM.length || leak) bad = 1;
     console.log(`brand members tab: ${missM.length ? "MISSING " + missM.join(" | ") : "totals, rows and export shown"}${leak ? "; LEAK: a name or contact detail" : "; no name or contact detail"}`);
-    await mp.clickWhen(`[...document.querySelectorAll('[data-testid="loyalty-members"] button')].find((e) => e.innerText.trim() === "reward ready")`, { label: "the 'reward ready' filter" });
+    await mp.clickWhen(`[...document.querySelectorAll('[data-testid="loyalty-members"] button')].find((e) => e.innerText.trim().toLowerCase() === "reward ready")`, { label: "the 'reward ready' filter" });
     // the filtered request reaches the mock server (waited for, up to 15 s)
     const askedNow = () => urls.some((u) => u.startsWith("/api/loyalty/brands/me/members") && u.includes("filter=reward-ready"));
     for (let i = 0; i < 150 && !askedNow(); i++) await sleep(100);
@@ -115,9 +115,9 @@ http.createServer((q, s) => {
   if (miss.length) bad = 1;
   console.log(`admin loyalty exceptions page: ${miss.length ? "MISSING " + miss.join(" | ") : "all expected text present"}`);
   // the reverse dialog: the button stays disabled without a reason
-  await pg.clickWhen(`[...document.querySelectorAll("button")].find((e) => e.innerText.trim() === "reverse")`, { label: "a 'reverse' button" });
-  await pg.waitFor(`[...document.querySelectorAll("button")].some((e) => e.innerText.trim() === "reverse visit")`, { timeout: 15000, label: "the reverse dialog" }).catch(() => {});
-  const dlg = await pg.evaluate(`(() => { const btn = [...document.querySelectorAll("button")].find((e) => e.innerText.trim() === "reverse visit"); return { open: !!btn, disabled: btn ? btn.disabled : null }; })()`);
+  await pg.clickWhen(`[...document.querySelectorAll("button")].find((e) => e.innerText.trim().toLowerCase() === "reverse")`, { label: "a 'reverse' button" });
+  await pg.waitFor(`[...document.querySelectorAll("button")].some((e) => e.innerText.trim().toLowerCase() === "reverse visit")`, { timeout: 15000, label: "the reverse dialog" }).catch(() => {});
+  const dlg = await pg.evaluate(`(() => { const btn = [...document.querySelectorAll("button")].find((e) => e.innerText.trim().toLowerCase() === "reverse visit"); return { open: !!btn, disabled: btn ? btn.disabled : null }; })()`);
   if (!dlg.open || dlg.disabled !== true) bad = 1;
   console.log(`reverse dialog: open ${dlg.open}, "reverse visit" disabled without a reason: ${dlg.disabled}`);
   console.log("API calls: " + [...new Set(calls)].filter((c) => /loyalty|flags/.test(c)).join(", "));
