@@ -49,6 +49,25 @@ export const confirmCancel = (wid, id, title) => data(api.post(W(wid, `/events/$
 export const registrations = (wid, id, params = {}) => data(api.get(W(wid, `/events/${id}/registrations`), { params }));
 export const stats = (wid, id) => data(api.get(W(wid, `/events/${id}/stats`)));
 
+// Phase 3a (flag eventTeamV1): the team, invitations, check-in and the registrations CSV
+export const team = (wid) => data(api.get(W(wid, "/team")));
+export const invite = (wid, body) => data(api.post(W(wid, "/team/invites"), body));
+export const revokeInvite = (wid, id) => data(api.delete(W(wid, `/team/invites/${id}`)));
+export const changeMember = (wid, id, body) => data(api.patch(W(wid, `/team/members/${id}`), body));
+export const removeMember = (wid, id) => data(api.delete(W(wid, `/team/members/${id}`)));
+// the invitation link: public (plain axios, no token), sign-up from it (no token yet), accept (signed in)
+export const invitePreview = (token) => data(axios.get(`${API_BASE}/organizer/invites/${encodeURIComponent(token)}`));
+export const inviteSignup = (token, body) => data(axios.post(`${API_BASE}/organizer/invites/${encodeURIComponent(token)}/signup`, body, { headers: { "Content-Type": "application/json" } }));
+export const acceptInvite = (token) => data(api.post(`/organizer/invites/${encodeURIComponent(token)}/accept`));
+export const checkinEvents = (wid) => data(api.get(W(wid, "/checkin/events")));
+export const checkinEvent = (wid, id) => data(api.get(W(wid, `/checkin/events/${id}`)));
+export const scan = (wid, id, code, override = false) => data(api.post(W(wid, `/checkin/events/${id}/scan`), { code, ...(override ? { override: true } : {}) }));
+export const undoCheckin = (wid, id, code) => data(api.post(W(wid, `/checkin/events/${id}/undo`), { code }));
+export const exportCsv = (wid, id) => api.get(W(wid, `/events/${id}/registrations.csv`), { responseType: "blob" }).then((r) => r.data);
+// a pending invitation link, kept across log-in / sign-up so the portal can come back to it
+export const PENDING_INVITE_KEY = "tdc.eventCreator.invite";
+export const ROLE_LABEL = { owner: "owner", manager: "manager", checkin: "check-in staff" };
+
 // admin queues (organizers.review / events.review)
 export const adminApplications = (status) => data(api.get("/organizer/admin/applications", { params: { status } }));
 export const adminDecideApplication = (id, action, reason) => data(api.post(`/organizer/admin/applications/${id}/decide`, { action, reason }));

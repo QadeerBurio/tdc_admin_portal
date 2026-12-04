@@ -96,6 +96,7 @@ const StoreConnect = lazy(() => import("./screens/StoreConnect")); // feat/store
 const BrandDashboard = lazy(() => import("./screens/Home").then((m) => ({ default: m.BrandDashboard })));
 // Event Creator portal (flag eventCreatorV1): Events accounts, and brands / employers with an Events workspace
 const EventCreator = lazy(() => import("./screens/eventCreator/EventCreator"));
+const PublicInvite = lazy(() => import("./screens/eventCreator/EventCreator").then((m) => ({ default: m.PublicInvite })));
 
 export default function AppNavigator() {
   const { user } = useContext(AuthContext);
@@ -125,6 +126,8 @@ export default function AppNavigator() {
         <Route path="/founder" element={<Founder />} />
         {/* Phase A: an admin invitation e-mail's link */}
         <Route path="/admin/accept-invite" element={<AcceptInvite />} />
+        {/* Phase 3a: an Event Creator team invitation (log in or sign up from it) */}
+        <Route path="/event-creator/invite/*" element={<PortalShell><PublicInvite /></PortalShell>} />
         <Route path="/verify/:id" element={<VerifyCredential />} />
         <Route path="/r/:slug" element={<ResumePageRedirect />} />
         <Route path="/c/:id" element={<ConfessionPageRedirect />} />
