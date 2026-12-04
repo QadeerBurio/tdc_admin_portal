@@ -149,8 +149,8 @@ export default function EventCreator() {
             <Routes key={current.id}>
               <Route index element={<Dashboard wid={current.id} />} />
               <Route path="events" element={<MyEvents wid={current.id} />} />
-              <Route path="events/new" element={<EventEditor wid={current.id} key="new" />} />
-              <Route path="events/:id" element={<EventEditor wid={current.id} />} />
+              <Route path="events/new" element={<EventEditor wid={current.id} owner={owner} workspaceName={current.name} key="new" />} />
+              <Route path="events/:id" element={<EventEditor wid={current.id} owner={owner} workspaceName={current.name} />} />
               <Route path="registrations" element={<Registrations wid={current.id} canExport={state.team} />} />
               <Route path="inbox" element={<ReviewInbox wid={current.id} />} />
               {owner && <Route path="settings" element={<Settings wid={current.id} onSaved={load} team={state.team} />} />}

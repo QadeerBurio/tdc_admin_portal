@@ -59,6 +59,7 @@ export function OrganizerApplications() {
         }>
           <Facts rows={[["status", open.status], ["university", open.universityName], ["city", open.city], ["phone", open.contact?.phone], ["account e-mail", open.owner?.email], ["account", open.owner ? `${open.owner.name} (${open.owner.accountType})` : ""], ["university e-mail", open.verification?.universityEmail], ["domain check", open.verification?.method === "university_email" ? (open.verification.domainMatches ? "matches the university's domain" : "not one of the university's domains on file") : "–"], ["reason", open.reason]]} />
           {open.status === "active" && <PaidCap app={open} onDone={() => { setOpen(null); reload(); }} />}
+          {open.agreement && <Facts rows={[["organizer agreement", agreementText(open.agreement)]]} />}
           <h4>documents</h4>
           {open.documents.length ? open.documents.map((d) => <div key={d.id} style={{ display: "flex", gap: 8, alignItems: "center", padding: "4px 0" }}><span>{d.kind.replace(/_/g, " ")} · {d.fileName} · {Math.round(d.size / 1024)} KB</span><Button size="sm" variant="secondary" onClick={() => viewDoc(open, d)}>open</Button></div>) : <p className="muted">no documents uploaded.</p>}
         </Drawer>
@@ -81,6 +82,9 @@ export const paidFacts = (c) => [
   ["refund policy", c?.refundPolicy || "missing"],
   ["refund contact", c?.refundContact || "missing"],
 ];
+
+// the Organizer Agreement for paid events: the current version, accepted or not, and when
+export const agreementText = (a) => (!a ? "–" : !a.published ? `${a.version}: not published yet` : a.accepted ? `${a.version} accepted${a.acceptedAt ? ` on ${ec.karachi(a.acceptedAt)}` : ""}` : `${a.version} not accepted`);
 
 // Phase 3b: the new-organizer cap (PKR 3,000 a ticket, 100 paid seats an event until 3 completed events with no
 // upheld dispute); lifting or restoring it is logged with the reason
