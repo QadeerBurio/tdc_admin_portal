@@ -7,8 +7,9 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Button, Card, Checkbox, EmptyState, Facts, Field, Input, PageHeader, PageLoading, Select, Textarea, toast } from "../../portal/kit";
 import * as ec from "./ecApi";
+import AudienceFields, { audienceError } from "../../portal/AudienceFields";
 
-const EMPTY = { category: "General", title: "", description: "", image: "", venue: "", onlineLink: "", city: "", startAt: null, endAt: null, registrationCloses: null, capacity: null, questions: [], details: {} };
+const EMPTY = { category: "General", title: "", description: "", image: "", venue: "", onlineLink: "", city: "", startAt: null, endAt: null, registrationCloses: null, capacity: null, questions: [], details: {}, audience: "public", audienceUniversity: null, audienceUniversityName: "" };
 const QUESTION_LABEL = { text: "short answer", textarea: "long answer", number: "number", select: "one choice", multiselect: "several choices", date: "date", time: "time", url: "link" };
 const keyFor = (label, taken) => {
   const base = (label || "question").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 4).map((w, i) => (i ? w[0].toUpperCase() + w.slice(1) : w)).join("") || "question";
@@ -28,6 +29,7 @@ export function EventPreview({ content: c = EMPTY, organizer }) {
         <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", color: "var(--ink-soft)" }}>{c.category || "General"}</div>
         <div style={{ fontFamily: "var(--heading)", fontWeight: 800, fontSize: 20, margin: "4px 0" }}>{c.title || "your event title"}</div>
         {organizer && <div style={{ fontSize: 14 }}>by {organizer}</div>}
+        <div style={{ fontSize: 13, marginTop: 4 }}>{c.audience === "university" ? `🎓 My Campus: only ${c.audienceUniversityName || "one university"}'s students` : "🌍 All Events: every student"}</div>
         <div style={{ fontSize: 14, marginTop: 8 }}>📅 {c.startAt ? `${ec.karachi(c.startAt)}${c.endAt ? ` – ${ec.karachi(c.endAt, { weekday: undefined, day: undefined, month: undefined, year: undefined })}` : ""}` : "date and time"}</div>
         <div style={{ fontSize: 14 }}>📍 {c.venue || (c.onlineLink ? "Online" : "venue")}{c.city ? `, ${c.city}` : ""}</div>
         <div style={{ fontSize: 14 }}>🎟 free{c.capacity ? ` · ${c.capacity} seats` : ""}{c.registrationCloses ? ` · register by ${ec.karachi(c.registrationCloses, { hour: undefined, minute: undefined, weekday: undefined })}` : ""}</div>
@@ -79,9 +81,14 @@ export default function EventEditor({ wid }) {
     startAt: c.startAt, endAt: c.endAt, registrationCloses: c.registrationCloses, capacity: c.capacity === "" ? null : c.capacity,
     questions: (c.questions || []).map((q) => ({ key: q.key, label: q.label, type: q.type, required: !!q.required, options: q.options || [], helpText: q.helpText || "" })),
     details: Object.fromEntries(Object.entries(c.details || {}).filter(([, v]) => v !== undefined && v !== "")),
+    // Phase 2: the audience (not sent once students registered: it's locked)
+    ...(draft?.audienceLocked ? {} : { audience: c.audience === "university" ? "university" : "public", universityId: c.audience === "university" ? c.audienceUniversity || "" : "" }),
   });
+  const audience = { audience: c.audience || "public", universityId: c.audienceUniversity ? String(c.audienceUniversity) : "", universityName: c.audienceUniversityName || "" };
+  const audErr = audienceError(audience);
   const save = async () => {
     setErrors([]);
+    if (audErr && !draft?.audienceLocked) throw Object.assign(new Error(audErr), { response: { data: { errors: [audErr] } } });
     const r = isNew ? await ec.createEvent(wid, body()) : await ec.saveEvent(wid, id, body());
     setDraft(r.draft);
     return r.draft;
@@ -115,7 +122,7 @@ export default function EventEditor({ wid }) {
   const types = meta.questionTypes || [];
   return (
     <>
-      <PageHeader title={isNew ? "create event" : c.title || "edit event"} sub="free, public events only. tdc reviews every event and every change before students see it." />
+      <PageHeader title={isNew ? "create event" : c.title || "edit event"} sub="free events only, for every student or one university's. tdc reviews every event and every change before students see it." />
       {draft?.status === "changes_requested" && draft.reviewerNotes && <div className="alert alert-error" role="alert" style={{ marginBottom: 12 }}><b>tdc asked for changes:</b> {draft.reviewerNotes}</div>}
       {draft?.status === "submitted" && <div className="alert alert-info" role="status" style={{ marginBottom: 12 }}>in review: you can edit again after tdc's review.{draft.published ? " students still see the live version." : ""}</div>}
       {status === "cancelled" && <div className="alert alert-error" role="status" style={{ marginBottom: 12 }}>this event was cancelled. registered students were told; their registrations and tickets are kept.</div>}
@@ -129,6 +136,7 @@ export default function EventEditor({ wid }) {
           <Card title="the event" icon="calendar" tone="purple">
             <fieldset disabled={locked} style={{ border: 0, padding: 0, margin: 0 }}>
               <Field label="category template" htmlFor="e-cat"><Select id="e-cat" value={c.category} onChange={(e) => setC((x) => ({ ...x, category: e.target.value, details: {} }))}>{(meta.categories || []).map((t) => <option key={t.name} value={t.name}>{t.name}</option>)}</Select></Field>
+              <AudienceFields idPrefix="e" value={audience} locked={!!draft?.audienceLocked} onChange={(v) => setC((x) => ({ ...x, audience: v.audience, audienceUniversity: v.universityId || null, audienceUniversityName: v.universityName || "" }))} />
               <Field label="title" htmlFor="e-title"><Input id="e-title" value={c.title} maxLength={120} onChange={(e) => set("title", e.target.value)} /></Field>
               <Field label="description" hint="what students will do and get. no phone numbers, e-mails or payment details." htmlFor="e-desc"><Textarea id="e-desc" rows={6} value={c.description} maxLength={5000} onChange={(e) => set("description", e.target.value)} /></Field>
               <Field label="cover image (JPEG, PNG or WebP, up to 5 MB)" htmlFor="e-cover">

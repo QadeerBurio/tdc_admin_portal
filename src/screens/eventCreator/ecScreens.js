@@ -78,6 +78,7 @@ export function MyEvents({ wid }) {
     { key: "title", label: "event", render: (d) => <Link to={`/event-creator/events/${d.id}`} style={{ fontWeight: 600 }}>{d.title || "untitled"}</Link> },
     { key: "status", label: "status", render: (d) => <StatusPill draft={d} /> },
     { key: "category", label: "category" },
+    { key: "audience", label: "audience", render: (d) => (d.audience === "university" ? `My Campus: ${d.audienceUniversityName || "one university"}` : "everyone") },
     { key: "startAt", label: "starts (Karachi)", render: (d) => ec.karachi(d.startAt) },
     { key: "seats", label: "seats", render: (d) => (d.registrations ? `${d.registrations.seatsTaken}${d.registrations.capacity != null ? ` / ${d.registrations.capacity}` : ""}` : "–") },
     { key: "actions", label: "", render: (d) => (

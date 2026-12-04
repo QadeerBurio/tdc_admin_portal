@@ -4,6 +4,7 @@ import React from "react";
 import Ico from "../../portal/Ico";
 import { Field, Input, Select, DateInput, Checkbox, Button, IconButton, Pill, Progress } from "../../portal/kit";
 import FieldInput, { fieldLabel } from "./FieldInput";
+import AudienceFields from "../../portal/AudienceFields";
 import {
   findTemplate,
   commonFields,
@@ -97,6 +98,11 @@ export default function EventFormV2({
               )}
             </div>
           )}
+        </div>
+
+        {/* Phase 2: audience */}
+        <div className="full-width">
+          <AudienceFields idPrefix="ev2" value={form.audience} locked={!!form.audienceLocked} error={errors.audience} onChange={(audience) => set({ audience })} />
         </div>
 
         {/* common fields */}

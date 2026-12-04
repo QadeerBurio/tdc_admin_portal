@@ -20,7 +20,7 @@ jest.mock("react-router-dom", () => {
 }, { virtual: true });
 jest.mock("../../services/api", () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn(), put: jest.fn() } }));
 jest.mock("axios", () => ({ __esModule: true, default: { post: jest.fn(), get: jest.fn(), defaults: { headers: { common: {} } } } }));
-jest.mock("../../portal/UniversitySelect", () => ({ __esModule: true, default: () => null }));
+jest.mock("../../portal/UniversitySelect", () => ({ __esModule: true, default: ({ id, value, onChange }) => require("react").createElement("button", { type: "button", id, onClick: () => onChange("Institute of Business Administration", { id: "64b000000000000000000001" }) }, value || "pick university") }));
 jest.mock("../../portal/assets/tdc-logo-ink.png", () => "logo.png", { virtual: true });
 
 const wrap = (role = "organizer") => render(<AuthContext.Provider value={{ user: { role }, logout: jest.fn() }}><EventCreator /></AuthContext.Provider>);
@@ -102,4 +102,26 @@ test("stats: the saves card appears once the server counts saves", async () => {
   });
   render(<Registrations wid="w1" />);
   expect(await screen.findByText("saves")).toBeInTheDocument();
+});
+
+test("create event: the audience (Phase 2): University needs a directory university and sends its id", async () => {
+  mockPath = "events/new";
+  api.get.mockImplementation((url) => Promise.resolve({ data: url === "/organizer/me"
+    ? { memberships: [{ role: "owner", workspace: ws("active") }], canApply: true }
+    : { categories: [{ name: "General", detailFields: [] }], questionTypes: ["text"], contentRules: ["free events only"], checklist: [] } }));
+  api.post.mockResolvedValue({ data: { draft: { id: "d9", status: "draft", content: {} } } });
+  wrap();
+  expect(await screen.findByRole("radio", { name: "public" })).toBeChecked();
+  expect(screen.getByText(/All Events: every student/)).toBeInTheDocument(); // the preview
+  fireEvent.change(screen.getByLabelText("title"), { target: { value: "Debate Night" } });
+  fireEvent.click(screen.getByRole("radio", { name: "university" }));
+  fireEvent.click(screen.getByRole("button", { name: "save draft" }));
+  expect(await screen.findByText("Choose the university from the list", { selector: ".alert div" })).toBeInTheDocument();
+  expect(api.post).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("pick university"));
+  expect(screen.getByText(/My Campus: only Institute of Business Administration's students/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "save draft" }));
+  await waitFor(() => expect(api.post).toHaveBeenCalled());
+  expect(api.post.mock.calls[0][0]).toBe("/organizer/workspaces/w1/events");
+  expect(api.post.mock.calls[0][1]).toMatchObject({ title: "Debate Night", audience: "university", universityId: "64b000000000000000000001" });
 });

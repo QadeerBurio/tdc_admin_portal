@@ -92,6 +92,9 @@ export function emptyForm(templates, type) {
     registrationCloses: "",
     accounts: [],
     regForm: copyFields(tpl?.registrationFields),
+    // Phase 2: who sees it (public, or one directory university: My Campus)
+    audience: { audience: "public", universityId: "", universityName: "" },
+    audienceLocked: false,
   };
 }
 
@@ -146,6 +149,11 @@ export function formFromEvent(templates, event, paymentInfo) {
     BASE_KEYS.includes(f.key) || tplKeys.has(f.key) || f.store === "ticket" ? f : { ...f, custom: true }
   );
   form.paymentInfoLoaded = !!paymentInfo;
+  // Phase 2: older events have no audience: public
+  form.audience = event.audience === "university" && event.audienceUniversity
+    ? { audience: "university", universityId: String(event.audienceUniversity), universityName: event.audienceUniversityName || "" }
+    : { audience: "public", universityId: "", universityName: "" };
+  form.audienceLocked = (event.registeredCount || 0) > 0;
   return form;
 }
 
@@ -246,6 +254,7 @@ export function validateForm(templates, form) {
   const errors = {};
   const tpl = form.legacy ? templates.generic : findTemplate(templates, form.type);
   if (!tpl) return { _form: "Category templates are not loaded" };
+  if (!form.audienceLocked && form.audience?.audience === "university" && !form.audience.universityId) errors.audience = "Choose the university from the list";
 
   for (const f of commonFields(tpl)) {
     const e = checkValue(f, form.values[f.key]);
@@ -409,6 +418,11 @@ export function buildPayload(templates, form, imageUrl, { isCreate }) {
     : [];
   body.capacity = str(form.capacity) ? Number(str(form.capacity)) : null;
   body.registrationCloses = str(form.registrationCloses) ? new Date(form.registrationCloses).toISOString() : null;
+  // Phase 2: the audience (left out while locked: the server keeps it)
+  if (!form.audienceLocked && form.audience) {
+    body.audience = form.audience.audience === "university" ? "university" : "public";
+    if (body.audience === "university") body.audienceUniversityId = form.audience.universityId;
+  }
   if (isCreate) delete body._id;
   return body;
 }
