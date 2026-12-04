@@ -94,6 +94,8 @@ const MyOffers = lazy(() => import("./screens/MyOffers"));
 const BrandSettings = lazy(() => import("./screens/BrandSettings"));
 const StoreConnect = lazy(() => import("./screens/StoreConnect")); // feat/store-connect (flag storeConnectV1)
 const BrandDashboard = lazy(() => import("./screens/Home").then((m) => ({ default: m.BrandDashboard })));
+// Event Creator portal (flag eventCreatorV1): Events accounts, and brands / employers with an Events workspace
+const EventCreator = lazy(() => import("./screens/eventCreator/EventCreator"));
 
 export default function AppNavigator() {
   const { user } = useContext(AuthContext);
@@ -233,6 +235,7 @@ export default function AppNavigator() {
           <Route path="/company-verification" element={<CompanyVerificationPage />} />
           <Route path="/hiring-results" element={<HiringResults />} />
         </Route>
+        <Route path="/event-creator/*" element={<EventCreator />} />
         <Route path="/" element={<Navigate to="/employee-dashboard" replace />} />
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/child-safety" element={<ChildSafetyStandards />} />
@@ -241,6 +244,24 @@ export default function AppNavigator() {
         <Route path="/r/:slug" element={<ResumePageRedirect />} />
         <Route path="/c/:id" element={<ConfessionPageRedirect />} />
         <Route path="*" element={<Navigate to="/employee-dashboard" replace />} />
+      </Routes>
+      </PortalShell>
+    );
+  }
+
+  // ────────────────────────────────────────────────────────────────────────
+  // EVENTS (an Events account: the Event Creator portal only)
+  // ────────────────────────────────────────────────────────────────────────
+  if (user.role === "organizer") {
+    return (
+      <PortalShell>
+      <Routes>
+        <Route path="/event-creator/*" element={<EventCreator />} />
+        <Route path="/privacy" element={<PrivacyPolicy />} />
+        <Route path="/child-safety" element={<ChildSafetyStandards />} />
+        <Route path="/founder" element={<Founder />} />
+        <Route path="/verify/:id" element={<VerifyCredential />} />
+        <Route path="*" element={<Navigate to="/event-creator" replace />} />
       </Routes>
       </PortalShell>
     );
@@ -270,6 +291,7 @@ export default function AppNavigator() {
         <Route path="/settings" element={<BrandSettings />} />
         <Route path="/store-connect" element={<StoreConnect />} />
       </Route>
+      <Route path="/event-creator/*" element={<EventCreator />} />
 
       <Route path="/" element={<Navigate to="/home" replace />} />
       <Route path="/privacy" element={<PrivacyPolicy />} />

@@ -40,6 +40,8 @@ export const ADMIN_MENU = [
       ["exchange_program", "scholarships", "grad", "blue"],
       ["admissions", "admissions", "calendar", "green"], // feat/admissions: admission calls, review queue, import
       ["events", "events", "calendar", "purple"],
+      ["organizer_applications", "event organizers", "shield", "purple"], // Event Creator (eventCreatorV1): applications
+      ["event_reviews", "event reviews", "calendar", "purple"], // Event Creator: organizers' events to review
       ["traveling", "travel", "plane", "sky"],
       ["booking", "AI travel plans", "compass", "blue"], // the travel plans students made, and their revenue
       ["engagement_rewards", "rewards", "gift", "purple"],
@@ -120,6 +122,7 @@ export const BRAND_MENU = [
       ["redemptions", "redemptions", "receipt", "blue", "/savinghistory"],
       ["insights", "insights", "chart", "green", "/insights"],
       ["store", "store connect", "store", "sky", "/store-connect"], // shown only when storeConnectV1 is on for the brand (Home.js)
+      ["events_portal", "events portal", "calendar", "purple", "/event-creator"], // Event Creator: only with eventCreatorV1 (Home.js)
     ],
   },
 ];
@@ -135,6 +138,20 @@ export const EMPLOYER_MENU = [
       ["reports", "reports", "chart", "green", "/reports"],
       ["results", "hiring results", "trophy", "green", "/hiring-results"],
       ["company", "company verification", "shield", "blue", "/company-verification"], // always shown, with its status chip
+      ["events_portal", "events portal", "calendar", "purple", "/event-creator"], // Event Creator: only with eventCreatorV1 (CompanyDashboard.js)
+    ],
+  },
+];
+// Event Creator portal (Phase 1, flag eventCreatorV1): an organizer workspace's screens
+export const EVENTS_MENU = [
+  {
+    title: "",
+    items: [
+      ["dashboard", "dashboard", "home", "orange", "/event-creator"],
+      ["events", "my events", "calendar", "purple", "/event-creator/events"],
+      ["create", "create event", "plus", "green", "/event-creator/events/new"],
+      ["registrations", "registrations", "users", "blue", "/event-creator/registrations"],
+      ["inbox", "review inbox", "check", "sky", "/event-creator/inbox"],
     ],
   },
 ];
