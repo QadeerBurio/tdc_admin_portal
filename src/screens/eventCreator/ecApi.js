@@ -70,6 +70,9 @@ export const ROLE_LABEL = { owner: "owner", manager: "manager", checkin: "check-
 
 // Phase 3b (flag eventPaidV1): paid events. The organizer reviews payments; proofs open only through a short-lived link
 export const paidCaps = (wid) => data(api.get(W(wid, "/paid")));
+// the Organizer Agreement: the owner accepts the current version before paid events can be submitted
+export const agreement = (wid) => data(api.get(W(wid, "/agreement")));
+export const acceptAgreement = (wid, version) => data(api.post(W(wid, "/agreement/accept"), { version, accept: true }));
 export const payments = (wid, id, status) => data(api.get(W(wid, `/events/${id}/payments`), { params: status ? { status } : {} }));
 export const decidePayment = (wid, id, regId, action, reason) => data(api.post(W(wid, `/events/${id}/payments/${regId}/decide`), { action, reason }));
 export const proofLink = (wid, id, regId) => data(api.post(W(wid, `/events/${id}/payments/${regId}/proof-link`)));

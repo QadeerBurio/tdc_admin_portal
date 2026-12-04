@@ -8,6 +8,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Button, Card, Checkbox, EmptyState, Facts, Field, Input, PageHeader, PageLoading, Select, Textarea, toast } from "../../portal/kit";
 import * as ec from "./ecApi";
 import AudienceFields, { audienceError } from "../../portal/AudienceFields";
+import AgreementPanel from "./Agreement";
 
 const EMPTY = { category: "General", title: "", description: "", image: "", venue: "", onlineLink: "", city: "", startAt: null, endAt: null, registrationCloses: null, capacity: null, questions: [], details: {}, audience: "public", audienceUniversity: null, audienceUniversityName: "", fee: { amount: 0, currency: "PKR" }, paymentAccounts: [], refundPolicy: "", refundContact: "" };
 const NEW_ACCOUNT = { method: "easypaisa", accountTitle: "", accountNumber: "", bankName: "", iban: "" };
@@ -63,7 +64,7 @@ function DetailField({ f, value, onChange, disabled }) {
 
 // Phase 3b: a paid event. Students pay the organizer directly (no tdc fee); the accounts are reviewed by tdc with the
 // event and shown to a student only after they start registering, never in public event replies
-export function PaidCard({ c, set, setC, setAccount, caps, locked, priceLocked }) {
+export function PaidCard({ c, set, setC, setAccount, caps, locked, priceLocked, agreement = null }) {
   const price = priceOf(c);
   const accounts = c.paymentAccounts || [];
   return (
@@ -97,6 +98,7 @@ export function PaidCard({ c, set, setC, setAccount, caps, locked, priceLocked }
             <Field label="refund contact (required; a WhatsApp number or e-mail for refunds)" htmlFor="e-refund-contact">
               <Input id="e-refund-contact" value={c.refundContact || ""} maxLength={200} onChange={(e) => set("refundContact", e.target.value)} />
             </Field>
+            {agreement}
           </>
         )}
       </fieldset>
@@ -104,7 +106,7 @@ export function PaidCard({ c, set, setC, setAccount, caps, locked, priceLocked }
   );
 }
 
-export default function EventEditor({ wid }) {
+export default function EventEditor({ wid, owner = true, workspaceName = "" }) {
   const { id } = useParams();
   const navigate = useNavigate();
   const isNew = !id;
@@ -217,7 +219,8 @@ export default function EventEditor({ wid }) {
               {(template?.detailFields || []).map((f) => <DetailField key={f.key} f={f} value={c.details?.[f.key]} onChange={(v) => setDetail(f.key, v)} disabled={locked} />)}
             </fieldset>
           </Card>
-          {paid && <PaidCard c={c} set={set} setC={setC} setAccount={setAccount} caps={paid.caps} locked={locked} priceLocked={!!draft?.registrations?.seatsTaken} />}
+          {paid && <PaidCard c={c} set={set} setC={setC} setAccount={setAccount} caps={paid.caps} locked={locked} priceLocked={!!draft?.registrations?.seatsTaken}
+            agreement={<AgreementPanel wid={wid} status={paid.agreement} owner={owner} workspaceName={workspaceName} onAccepted={(a) => setPaid((p) => ({ ...p, agreement: a || { ...p.agreement, accepted: true } }))} />} />}
           <Card title="registration questions" icon="file" tone="blue">
             <p className="muted" style={{ marginTop: 0, fontSize: 14 }}>tdc already asks every student for their name, university e-mail, WhatsApp and university. you'll see names and universities, never contact details.</p>
             <fieldset disabled={locked} style={{ border: 0, padding: 0, margin: 0 }}>
