@@ -90,4 +90,16 @@ test("registrations: name, university, time, seats, ticket; no contact columns",
   expect(headers.join(" ")).not.toMatch(/mail|phone|whatsapp|student id|payment/i);
   fireEvent.click(screen.getByRole("button", { name: "view" }));
   expect(await screen.findByText("to speak")).toBeInTheDocument();
+  expect(screen.getByText("views")).toBeInTheDocument();
+  expect(screen.queryByText("saves")).toBeNull(); // not stored on the server yet: hidden
+});
+
+test("stats: the saves card appears once the server counts saves", async () => {
+  api.get.mockImplementation((url) => {
+    if (url.endsWith("/events")) return Promise.resolve({ data: { items: [{ id: "d1", title: "Intro to Public Speaking", published: { eventId: "e1" }, cancel: { status: "none" } }] } });
+    if (url.endsWith("/registrations")) return Promise.resolve({ data: { items: [], total: 0, page: 1, pages: 1, limit: 25, questions: [] } });
+    return Promise.resolve({ data: { views: 12, saves: 4, registrations: 0, seatsLeft: 10 } });
+  });
+  render(<Registrations wid="w1" />);
+  expect(await screen.findByText("saves")).toBeInTheDocument();
 });

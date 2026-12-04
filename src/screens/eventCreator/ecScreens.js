@@ -172,7 +172,8 @@ export function Registrations({ wid }) {
           {stat && (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12, marginBottom: 12 }}>
               <StatCard label="views" value={stat.views || 0} icon="eye" tone="sky" />
-              <StatCard label="saves" value={stat.saves == null ? "–" : stat.saves} sub={stat.saves == null ? "not tracked yet" : ""} icon="star" tone="yellow" />
+              {/* saves live only on the student's phone for now: the card appears once the server counts them */}
+              {typeof stat.saves === "number" && <StatCard label="saves" value={stat.saves} icon="star" tone="yellow" />}
               <StatCard label="registrations" value={stat.registrations || 0} icon="users" tone="blue" />
               <StatCard label="seats left" value={stat.seatsLeft == null ? "∞" : stat.seatsLeft} icon="ticket" tone="green" />
             </div>
