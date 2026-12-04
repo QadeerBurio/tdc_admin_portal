@@ -68,12 +68,12 @@ const AXE = fs.readFileSync(require.resolve("axe-core/axe.min.js", { paths: [pat
   await pg.evaluate(`localStorage.setItem("token","mock-token"); localStorage.setItem("user", JSON.stringify(${JSON.stringify({ _id: A, id: A, role: "brand", name: "Alpha", brandName: "Alpha Bakery" })})); true`);
   await go(pg, `http://127.0.0.1:${WEB}/surprise-boxes`);
   await sleep(3000);
-  await pg.evaluate(`[...document.querySelectorAll("[role=tab]")].find((x) => x.innerText.trim() === "listings")?.click(); true`);
+  await pg.evaluate(`[...document.querySelectorAll("[role=tab]")].find((x) => x.innerText.trim().toLowerCase() === "listings")?.click(); true`);
   await sleep(1500);
   const cardText = (title) => pg.evaluate(`document.querySelector('[data-listing="${title}"]')?.innerText || ""`);
   check("no photo: no image, 'add photo'", (await cardText("Plain box")).includes("add photo") && (await pg.evaluate(`!document.querySelector('[data-listing="Plain box"] img')`)));
   check("with a photo: the image (alt = title), change and remove", (await pg.evaluate(`document.querySelector('[data-listing="Pretty box"] img')?.alt`)) === "Pretty box" && (await cardText("Pretty box")).includes("change photo") && (await cardText("Pretty box")).includes("remove photo"));
-  check("an ordered box: no photo buttons, says why", !(await cardText("Ordered box")).includes("add photo") && (await cardText("Ordered box")).includes("students have ordered"));
+  check("an ordered box: no photo buttons, says why", !(await cardText("Ordered box")).includes("add photo") && (await cardText("Ordered box")).includes("locked after the first order")); // wording since a311d68 (3 Dec 2026)
   await pg.evaluate(AXE + "; true");
   const v = await pg.evaluate(`(async () => { const r = await axe.run(document.querySelector("main") || document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } }); return r.violations.map((v) => ({ id: v.id, nodes: v.nodes.length, targets: v.nodes.slice(0, 3).map((n) => n.target.join(" ")) })); })()`);
   check("axe WCAG 2 A/AA: listings with photos", v.length === 0, v.length ? JSON.stringify(v) : "no violations");

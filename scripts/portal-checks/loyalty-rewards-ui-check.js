@@ -81,9 +81,10 @@ const AXE = fs.readFileSync(require.resolve("axe-core/axe.min.js", { paths: [pat
 
   await go(pg, `http://127.0.0.1:${WEB}/loyalty`);
   await sleep(3500);
-  check("editor: 'how it works' with the two kinds, tiers by default", (await text()).includes("how it works") && (await text()).includes("stamp card: a reward every few visits") && (await text()).includes("visits 1–5: 15%"));
+  // labels since the redesign 178bdae (3 Dec 2026): "Choose a program type", "Tiered discounts" / "Stamp card"
+  check("editor: 'choose a program type' with the two kinds, tiers by default", (await text()).toLowerCase().includes("choose a program type") && (await btn("tiered discounts")).pressed === "true" && (await btn("stamp card")).pressed === "false" && (await text()).includes("each visit's discount depends on how many verified visits") && (await text()).includes("visits 1–5: 15%"));
   check("brand numbers: rewards earned / used / waiting", (await text()).includes("rewards") && (await text()).includes("2 used · 1 waiting"));
-  await click("stamp card: a reward every few visits");
+  await click("stamp card");
   await sleep(500);
   let t = await text();
   check("stamp card mode: quick picks 1, 2, 3, 5, 10; no tiers; no brand 'maximum discount' field", t.includes("visits for a reward") && ["1 visit", "2 visits", "3 visits", "5 visits", "10 visits"].every((w) => t.includes(w)) && !t.includes("visits 1–5: 15%") && !t.includes("maximum discount %"));

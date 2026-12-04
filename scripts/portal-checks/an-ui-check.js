@@ -105,7 +105,14 @@ http.createServer((q, s) => {
   const bmenu = await pg.evaluate(`[...document.querySelectorAll("aside a, aside button")].map((a) => a.innerText.trim().toLowerCase()).join("|")`);
   if (!/insights/.test(bmenu)) bad = 1;
   console.log(`brand menu: ${/insights/.test(bmenu) ? "has 'insights'" : "MISSING insights"}`);
-  expect("brand insights: own figures, small cohort hidden", await text(pg), ["insights", "redemptions you confirmed", "hidden", "fewer than 5 students", "surprise boxes", "verified pickups"]);
+  // redesign 37070f8 / a3dbb23 (3 Dec 2026): "confirmed redemptions", and small-cohort figures read "Private"
+  expect("brand insights: own figures, small cohort hidden", await text(pg), ["insights", "confirmed redemptions", "private", "fewer than 5 students", "surprise boxes", "verified pickups"]);
+  // the hidden figures themselves (not just the note): students who redeemed, repeat customers, repeat rate
+  const priv = await pg.evaluate(`JSON.stringify(Object.fromEntries([...document.querySelectorAll("dt")].map((dt) => [dt.innerText.trim().toLowerCase(), dt.nextElementSibling?.innerText.trim() || ""])))`);
+  const pv = JSON.parse(priv);
+  const hiddenOk = ["students who redeemed", "repeat customers", "repeat rate"].every((k) => pv[k] === "Private") && pv["confirmed redemptions"] === "3";
+  if (!hiddenOk) bad = 1;
+  console.log(`brand insights: small-cohort figures shown as Private, own count shown: ${hiddenOk ? "yes" : "NO " + priv}`);
   pg.errs.forEach((e) => console.log("    " + e));
   if (pg.errs.length) bad = 1; else console.log("    brand insights: no page errors, no console errors");
 
