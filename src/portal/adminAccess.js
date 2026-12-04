@@ -32,6 +32,8 @@ export const PAGE_PERMISSIONS = {
   events: "events.manage",
   organizer_applications: "organizers.review", // Event Creator (eventCreatorV1)
   event_reviews: "events.review", // Event Creator: review and publish organizers' events
+  event_disputes: "events.review", // Phase 3b: paid-event disputes (the payment screenshot opens only from here)
+  event_refunds: "events.review", // Phase 3b: open refunds on cancelled paid events
   traveling: "travel.manage",
   booking: "travel.manage",
   engagement_rewards: "rewards.manage",

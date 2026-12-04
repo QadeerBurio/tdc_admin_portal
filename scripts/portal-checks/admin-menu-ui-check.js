@@ -64,7 +64,7 @@ const AXE = fs.readFileSync(require.resolve("axe-core/axe.min.js", { paths: [pat
 const MENU = [
   ["general", ["dashboard", "overview", "metrics", "app growth", "resume metrics", "admin actions"]], // P3d: resume metrics; feat/app-growth: app growth
   ["users", ["all students", "all brands", "all employers", "all travelers", "student verifications", "universities", "student cards"]],
-  ["student app", ["jobs & internships", "scholarships", "admissions", "events", "event organizers", "event reviews", "travel", "AI travel plans", "rewards"]], // feat/admissions
+  ["student app", ["jobs & internships", "scholarships", "admissions", "events", "event organizers", "event reviews", "event disputes", "open refunds", "travel", "AI travel plans", "rewards"]], // feat/admissions; Event Creator 3b: disputes, open refunds
   ["brands", ["brand approvals", "offers", "loyalty programs", "loyalty exceptions", "surprise boxes", "brand revenue", "store connections"]], // feat/store-connect
   ["employers", ["company verifications", "hiring overview", "hiring funnel", "hire disputes", "ratings reports", "first hire free", "hiring plans"]],
   ["engagement", ["daily drops", "push test"]],

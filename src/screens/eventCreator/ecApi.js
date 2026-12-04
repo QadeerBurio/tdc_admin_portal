@@ -68,6 +68,24 @@ export const exportCsv = (wid, id) => api.get(W(wid, `/events/${id}/registration
 export const PENDING_INVITE_KEY = "tdc.eventCreator.invite";
 export const ROLE_LABEL = { owner: "owner", manager: "manager", checkin: "check-in staff" };
 
+// Phase 3b (flag eventPaidV1): paid events. The organizer reviews payments; proofs open only through a short-lived link
+export const paidCaps = (wid) => data(api.get(W(wid, "/paid")));
+export const payments = (wid, id, status) => data(api.get(W(wid, `/events/${id}/payments`), { params: status ? { status } : {} }));
+export const decidePayment = (wid, id, regId, action, reason) => data(api.post(W(wid, `/events/${id}/payments/${regId}/decide`), { action, reason }));
+export const proofLink = (wid, id, regId) => data(api.post(W(wid, `/events/${id}/payments/${regId}/proof-link`)));
+export const markRefund = (wid, id, regId, status, note) => data(api.post(W(wid, `/events/${id}/payments/${regId}/refund`), { status, note }));
+// the signed link is relative to the API's origin (/api/organizer/proofs/<token>)
+export const proofUrl = (url) => `${API_BASE.replace(/\/api$/, "")}${url}`;
+export const PAYMENT_LABEL = { pending: "to check", verified: "verified", rejected: "rejected", refund_pending: "refund owed", refunded: "refunded" };
+export const PAYMENT_TONE = { pending: "orange", verified: "green", rejected: "red", refund_pending: "orange", refunded: "blue" };
+export const METHOD_LABEL = { easypaisa: "Easypaisa", jazzcash: "JazzCash", bank: "bank transfer" };
+export const adminRefunds = () => data(api.get("/organizer/admin/refunds"));
+export const adminDisputes = (status) => data(api.get("/organizer/admin/disputes", { params: { status } }));
+export const adminDispute = (id) => data(api.get(`/organizer/admin/disputes/${id}`));
+export const adminDisputeProof = (id) => data(api.post(`/organizer/admin/disputes/${id}/proof-link`));
+export const adminDecideDispute = (id, body) => data(api.post(`/organizer/admin/disputes/${id}/decide`, body));
+export const adminPaidCap = (wid, lifted, reason) => data(api.post(`/organizer/admin/workspaces/${wid}/paid-cap`, { lifted, reason }));
+
 // admin queues (organizers.review / events.review)
 export const adminApplications = (status) => data(api.get("/organizer/admin/applications", { params: { status } }));
 export const adminDecideApplication = (id, action, reason) => data(api.post(`/organizer/admin/applications/${id}/decide`, { action, reason }));
