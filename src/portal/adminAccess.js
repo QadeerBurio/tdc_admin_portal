@@ -30,6 +30,8 @@ export const PAGE_PERMISSIONS = {
   admissions: "scholarships.manage", // feat/admissions: publishing / approving inside the page needs admissions.review
   store_connections: "brands.view", // feat/store-connect: force disconnect inside the page needs brands.approve
   events: "events.manage",
+  organizer_applications: "organizers.review", // Event Creator (eventCreatorV1)
+  event_reviews: "events.review", // Event Creator: review and publish organizers' events
   traveling: "travel.manage",
   booking: "travel.manage",
   engagement_rewards: "rewards.manage",

@@ -1,0 +1,191 @@
+// eventCreator/EventEditor.js — create or edit an event (a private draft until tdc approves it). The content rules
+// sit on the form; the preview shows the event as the tdc app shows it. Times are entered and shown in Asia/Karachi.
+//   save draft   POST / PUT the draft (partial is fine)
+//   submit       save, then send for review (the server says what's still missing)
+// A published event being edited stays live as it was until tdc approves the edit.
+import React, { useEffect, useMemo, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { Button, Card, Checkbox, EmptyState, Facts, Field, Input, PageHeader, PageLoading, Select, Textarea, toast } from "../../portal/kit";
+import * as ec from "./ecApi";
+
+const EMPTY = { category: "General", title: "", description: "", image: "", venue: "", onlineLink: "", city: "", startAt: null, endAt: null, registrationCloses: null, capacity: null, questions: [], details: {} };
+const QUESTION_LABEL = { text: "short answer", textarea: "long answer", number: "number", select: "one choice", multiselect: "several choices", date: "date", time: "time", url: "link" };
+const keyFor = (label, taken) => {
+  const base = (label || "question").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 4).map((w, i) => (i ? w[0].toUpperCase() + w.slice(1) : w)).join("") || "question";
+  let k = /^[a-z]/.test(base) ? base.slice(0, 36) : `q${base}`.slice(0, 36);
+  let n = 2;
+  while (taken.includes(k)) k = `${base.slice(0, 33)}${n++}`;
+  return k;
+};
+
+// the student app's event card + details, from the draft's content
+export function EventPreview({ content: c = EMPTY, organizer }) {
+  const cover = c.image || "https://images.unsplash.com/photo-1523240715632-d984bb4b970e?w=800";
+  return (
+    <div aria-label="student app preview" style={{ maxWidth: 380, margin: "0 auto", border: "1px solid var(--line)", borderRadius: 24, overflow: "hidden", background: "var(--card)" }}>
+      <img src={cover} alt="" style={{ width: "100%", height: 180, objectFit: "cover", display: "block" }} />
+      <div style={{ padding: 16 }}>
+        <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", color: "var(--ink-soft)" }}>{c.category || "General"}</div>
+        <div style={{ fontFamily: "var(--heading)", fontWeight: 800, fontSize: 20, margin: "4px 0" }}>{c.title || "your event title"}</div>
+        {organizer && <div style={{ fontSize: 14 }}>by {organizer}</div>}
+        <div style={{ fontSize: 14, marginTop: 8 }}>📅 {c.startAt ? `${ec.karachi(c.startAt)}${c.endAt ? ` – ${ec.karachi(c.endAt, { weekday: undefined, day: undefined, month: undefined, year: undefined })}` : ""}` : "date and time"}</div>
+        <div style={{ fontSize: 14 }}>📍 {c.venue || (c.onlineLink ? "Online" : "venue")}{c.city ? `, ${c.city}` : ""}</div>
+        <div style={{ fontSize: 14 }}>🎟 free{c.capacity ? ` · ${c.capacity} seats` : ""}{c.registrationCloses ? ` · register by ${ec.karachi(c.registrationCloses, { hour: undefined, minute: undefined, weekday: undefined })}` : ""}</div>
+        <p style={{ fontSize: 14, whiteSpace: "pre-wrap" }}>{c.description || "your description"}</p>
+        <div style={{ fontSize: 13, color: "var(--ink-soft)" }}>students register with their name, university e-mail, WhatsApp and university{c.questions?.length ? `, and answer: ${c.questions.map((q) => q.label).join("; ")}` : ""}.</div>
+        <div className="tdcp-btn tdcp-btn-primary" style={{ marginTop: 12, textAlign: "center" }} aria-hidden="true">register</div>
+      </div>
+    </div>
+  );
+}
+
+function DetailField({ f, value, onChange, disabled }) {
+  const id = `d-${f.key}`;
+  const label = `${f.label}${f.required ? "" : " (optional)"}`;
+  if (f.type === "select") return <Field label={label} htmlFor={id} hint={f.helpText}><Select id={id} value={value ?? ""} disabled={disabled} onChange={(e) => onChange(e.target.value || undefined)}><option value="">choose…</option>{(f.options || []).map((o) => <option key={o}>{o}</option>)}</Select></Field>;
+  if (f.type === "textarea") return <Field label={label} htmlFor={id} hint={f.helpText}><Textarea id={id} value={value ?? ""} disabled={disabled} onChange={(e) => onChange(e.target.value)} /></Field>;
+  if (f.type === "list") return <Field label={label} htmlFor={id} hint={f.helpText || "one per line"}><Textarea id={id} value={(value || []).join("\n")} disabled={disabled} onChange={(e) => onChange(e.target.value.split("\n").map((x) => x.trim()).filter(Boolean))} /></Field>;
+  if (f.type === "number") return <Field label={label} htmlFor={id} hint={f.helpText}><Input id={id} type="number" min={0} value={value ?? ""} disabled={disabled} onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))} /></Field>;
+  return <Field label={label} htmlFor={id} hint={f.helpText}><Input id={id} type={f.type === "url" ? "url" : f.type === "time" ? "time" : "text"} value={value ?? ""} disabled={disabled} onChange={(e) => onChange(e.target.value)} /></Field>;
+}
+
+export default function EventEditor({ wid }) {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const isNew = !id;
+  const [meta, setMeta] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const [c, setC] = useState(EMPTY);
+  const [busy, setBusy] = useState("");
+  const [errors, setErrors] = useState([]);
+  const [loading, setLoading] = useState(!isNew);
+  const [loadError, setLoadError] = useState("");
+
+  useEffect(() => { ec.meta().then(setMeta).catch(() => setMeta({ categories: [], questionTypes: [], contentRules: [] })); }, []);
+  useEffect(() => {
+    if (isNew) { setDraft(null); setC(EMPTY); setLoading(false); return; }
+    setLoading(true);
+    ec.getEvent(wid, id).then((r) => { setDraft(r.draft); setC({ ...EMPTY, ...r.draft.content, questions: (r.draft.content.questions || []).map((q) => ({ ...q, keyLocked: true })) }); setLoading(false); }).catch((e) => { setLoadError(ec.errorText(e)); setLoading(false); });
+  }, [wid, id, isNew]);
+
+  const template = useMemo(() => (meta?.categories || []).find((t) => t.name === c.category), [meta, c.category]);
+  const status = draft ? ec.statusOf(draft) : "draft";
+  const locked = !!draft && (draft.status === "submitted" || status === "cancelled");
+  const set = (k, v) => setC((x) => ({ ...x, [k]: v }));
+  const setDetail = (k, v) => setC((x) => ({ ...x, details: { ...(x.details || {}), [k]: v } }));
+
+  const body = () => ({
+    category: c.category, title: c.title, description: c.description, image: c.image || "", venue: c.venue, onlineLink: c.onlineLink, city: c.city,
+    startAt: c.startAt, endAt: c.endAt, registrationCloses: c.registrationCloses, capacity: c.capacity === "" ? null : c.capacity,
+    questions: (c.questions || []).map((q) => ({ key: q.key, label: q.label, type: q.type, required: !!q.required, options: q.options || [], helpText: q.helpText || "" })),
+    details: Object.fromEntries(Object.entries(c.details || {}).filter(([, v]) => v !== undefined && v !== "")),
+  });
+  const save = async () => {
+    setErrors([]);
+    const r = isNew ? await ec.createEvent(wid, body()) : await ec.saveEvent(wid, id, body());
+    setDraft(r.draft);
+    return r.draft;
+  };
+  const onSave = async () => {
+    setBusy("save");
+    try { const d = await save(); toast("draft saved"); if (isNew) navigate(`/event-creator/events/${d.id}`, { replace: true }); } catch (e) { setErrors(e?.response?.data?.errors || [ec.errorText(e)]); } finally { setBusy(""); }
+  };
+  const onSubmit = async () => {
+    setBusy("submit");
+    try {
+      const d = await save();
+      const r = await ec.submitEvent(wid, d.id);
+      setDraft(r.draft);
+      toast("sent for review");
+      navigate(`/event-creator/events/${d.id}`, { replace: true });
+    } catch (e) { setErrors(e?.response?.data?.errors || [ec.errorText(e)]); } finally { setBusy(""); }
+  };
+  const onCover = async (file) => {
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) { toast("the image is over 5 MB", "error"); return; }
+    setBusy("cover");
+    try { const r = await ec.uploadCover(wid, file); set("image", r.url); toast("cover uploaded: save to keep it"); } catch (e) { toast(ec.errorText(e), "error"); } finally { setBusy(""); }
+  };
+  const addQuestion = () => setC((x) => ({ ...x, questions: [...(x.questions || []), { key: keyFor("question", (x.questions || []).map((q) => q.key)), label: "", type: "text", required: false, options: [] }] }));
+  const setQuestion = (i, patch) => setC((x) => ({ ...x, questions: x.questions.map((q, j) => (j === i ? { ...q, ...patch, ...(patch.label !== undefined && !q.keyLocked ? { key: keyFor(patch.label, x.questions.filter((_, k) => k !== i).map((y) => y.key)) } : {}) } : q)) }));
+  const removeQuestion = (i) => setC((x) => ({ ...x, questions: x.questions.filter((_, j) => j !== i) }));
+
+  if (loading || !meta) return <PageLoading />;
+  if (loadError) return <EmptyState icon="alert" tone="red" title="couldn't open this event" text={loadError} />;
+  const types = meta.questionTypes || [];
+  return (
+    <>
+      <PageHeader title={isNew ? "create event" : c.title || "edit event"} sub="free, public events only. tdc reviews every event and every change before students see it." />
+      {draft?.status === "changes_requested" && draft.reviewerNotes && <div className="alert alert-error" role="alert" style={{ marginBottom: 12 }}><b>tdc asked for changes:</b> {draft.reviewerNotes}</div>}
+      {draft?.status === "submitted" && <div className="alert alert-info" role="status" style={{ marginBottom: 12 }}>in review: you can edit again after tdc's review.{draft.published ? " students still see the live version." : ""}</div>}
+      {status === "cancelled" && <div className="alert alert-error" role="status" style={{ marginBottom: 12 }}>this event was cancelled. registered students were told; their registrations and tickets are kept.</div>}
+      {draft?.cancel?.status === "requested" && status !== "cancelled" && <div className="alert" role="status" style={{ marginBottom: 12 }}>cancellation requested: confirm it from my events, or tdc confirms it.</div>}
+      {errors.length > 0 && <div className="alert alert-error" role="alert" style={{ marginBottom: 12 }}>{errors.map((e) => <div key={e}>{e}</div>)}</div>}
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.4fr) minmax(300px, 1fr)", gap: 16, alignItems: "start" }} className="ec-editor">
+        <div>
+          <Card title="content rules" icon="shield" tone="orange">
+            <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14 }}>{(meta.contentRules || []).map((r) => <li key={r}>{r}</li>)}</ul>
+          </Card>
+          <Card title="the event" icon="calendar" tone="purple">
+            <fieldset disabled={locked} style={{ border: 0, padding: 0, margin: 0 }}>
+              <Field label="category template" htmlFor="e-cat"><Select id="e-cat" value={c.category} onChange={(e) => setC((x) => ({ ...x, category: e.target.value, details: {} }))}>{(meta.categories || []).map((t) => <option key={t.name} value={t.name}>{t.name}</option>)}</Select></Field>
+              <Field label="title" htmlFor="e-title"><Input id="e-title" value={c.title} maxLength={120} onChange={(e) => set("title", e.target.value)} /></Field>
+              <Field label="description" hint="what students will do and get. no phone numbers, e-mails or payment details." htmlFor="e-desc"><Textarea id="e-desc" rows={6} value={c.description} maxLength={5000} onChange={(e) => set("description", e.target.value)} /></Field>
+              <Field label="cover image (JPEG, PNG or WebP, up to 5 MB)" htmlFor="e-cover">
+                <input id="e-cover" type="file" accept="image/jpeg,image/png,image/webp" disabled={locked || busy === "cover"} onChange={(e) => onCover(e.target.files?.[0])} />
+              </Field>
+              {c.image && <Button size="sm" variant="secondary" onClick={() => set("image", "")}>remove cover</Button>}
+              <Field label="venue" hint="building and room, as students should find it" htmlFor="e-venue"><Input id="e-venue" value={c.venue} maxLength={200} onChange={(e) => set("venue", e.target.value)} /></Field>
+              <Field label="online link (for online events)" htmlFor="e-online"><Input id="e-online" type="url" value={c.onlineLink} placeholder="https://" onChange={(e) => set("onlineLink", e.target.value)} /></Field>
+              <Field label="city" htmlFor="e-city"><Input id="e-city" value={c.city} maxLength={80} onChange={(e) => set("city", e.target.value)} /></Field>
+              <Field label="starts (Asia/Karachi)" htmlFor="e-start"><Input id="e-start" type="datetime-local" value={ec.toKarachiInput(c.startAt)} onChange={(e) => set("startAt", ec.fromKarachiInput(e.target.value))} /></Field>
+              <Field label="ends (Asia/Karachi)" htmlFor="e-end"><Input id="e-end" type="datetime-local" value={ec.toKarachiInput(c.endAt)} onChange={(e) => set("endAt", ec.fromKarachiInput(e.target.value))} /></Field>
+              <Field label="registration closes (Asia/Karachi, optional)" htmlFor="e-close"><Input id="e-close" type="datetime-local" value={ec.toKarachiInput(c.registrationCloses)} onChange={(e) => set("registrationCloses", ec.fromKarachiInput(e.target.value))} /></Field>
+              <Field label="capacity (seats; empty = no limit)" hint={draft?.registrations ? `${draft.registrations.seatsTaken} already booked: capacity can't go lower` : ""} htmlFor="e-cap"><Input id="e-cap" type="number" min={1} value={c.capacity ?? ""} onChange={(e) => set("capacity", e.target.value === "" ? null : Number(e.target.value))} /></Field>
+              {(template?.detailFields || []).map((f) => <DetailField key={f.key} f={f} value={c.details?.[f.key]} onChange={(v) => setDetail(f.key, v)} disabled={locked} />)}
+            </fieldset>
+          </Card>
+          <Card title="registration questions" icon="file" tone="blue">
+            <p className="muted" style={{ marginTop: 0, fontSize: 14 }}>tdc already asks every student for their name, university e-mail, WhatsApp and university. you'll see names and universities, never contact details.</p>
+            <fieldset disabled={locked} style={{ border: 0, padding: 0, margin: 0 }}>
+              {(c.questions || []).map((q, i) => (
+                <div key={i} style={{ border: "1px solid var(--line)", borderRadius: 12, padding: 12, marginBottom: 8 }}>
+                  <Field label={`question ${i + 1}`} htmlFor={`q-${i}`}><Input id={`q-${i}`} value={q.label} maxLength={80} onChange={(e) => setQuestion(i, { label: e.target.value })} /></Field>
+                  <Field label="answer type" htmlFor={`qt-${i}`}><Select id={`qt-${i}`} value={q.type} onChange={(e) => setQuestion(i, { type: e.target.value })}>{types.map((t) => <option key={t} value={t}>{QUESTION_LABEL[t] || t}</option>)}</Select></Field>
+                  {["select", "multiselect"].includes(q.type) && <Field label="choices (one per line)" htmlFor={`qo-${i}`}><Textarea id={`qo-${i}`} value={(q.options || []).join("\n")} onChange={(e) => setQuestion(i, { options: e.target.value.split("\n").map((x) => x.trim()).filter(Boolean) })} /></Field>}
+                  <Checkbox label="required" checked={!!q.required} onChange={(e) => setQuestion(i, { required: e.target.checked })} />
+                  <Button size="sm" variant="secondary" onClick={() => removeQuestion(i)}>remove question</Button>
+                </div>
+              ))}
+              {(c.questions || []).length < 10 && <Button size="sm" variant="secondary" onClick={addQuestion}>add a question</Button>}
+              {template?.suggestedQuestions?.length > 0 && (c.questions || []).length === 0 && (
+                <Button size="sm" variant="secondary" style={{ marginLeft: 8 }} onClick={() => setC((x) => ({ ...x, questions: template.suggestedQuestions.slice(0, 10).map((q) => ({ key: q.key, label: q.label, type: q.type, required: !!q.required, options: q.options || [], keyLocked: true })) }))}>use the {template.name.toLowerCase()} questions</Button>
+              )}
+            </fieldset>
+          </Card>
+          {!locked && (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "12px 0" }}>
+              <Button variant="secondary" loading={busy === "save"} onClick={onSave}>save draft</Button>
+              <Button loading={busy === "submit"} onClick={onSubmit}>{draft?.published ? "submit changes for review" : "submit for review"}</Button>
+            </div>
+          )}
+          {draft?.revisions?.length > 0 && (
+            <Card title="history" icon="clock" tone="sand">
+              {draft.revisions.slice().reverse().map((r) => <div key={r.n} style={{ fontSize: 13, padding: "4px 0" }}>{ec.karachi(r.at)} · {r.byKind === "admin" ? "tdc" : "you"}: {r.action.replace(/_/g, " ")}{r.changed?.length ? ` (${r.changed.join(", ")})` : ""}{r.note ? `: ${r.note}` : ""}</div>)}
+            </Card>
+          )}
+        </div>
+        <div style={{ position: "sticky", top: 12 }}>
+          <Card title="preview" icon="eye" tone="sky"><EventPreview content={c} /></Card>
+          {draft?.published && draft.publishedContent && (draft.editUnderReview || draft.hasUnpublishedChanges) && (
+            <Card title="live now" icon="check" tone="green">
+              <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>students see this version until tdc approves your changes.</p>
+              <EventPreview content={draft.publishedContent} />
+            </Card>
+          )}
+          {draft?.published && <Card title="status" icon="chart" tone="green"><Facts rows={[["published", ec.karachi(draft.published.at)], ["seats booked", draft.registrations?.seatsTaken], ["seats left", draft.registrations?.seatsLeft == null ? "no limit" : draft.registrations.seatsLeft]]} /></Card>}
+        </div>
+      </div>
+    </>
+  );
+}

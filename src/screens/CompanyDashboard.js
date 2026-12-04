@@ -43,6 +43,7 @@ const LABEL_FOR_NAV = { dashboard: "dashboard", jobs: "jobs", candidates: "candi
 
 const CompanyDashboard = () => {
   const { user, token, logout } = useContext(AuthContext);
+  const shellFlags = useFlagsMe(); // the Events portal link (eventCreatorV1)
   const navigate = useNavigate();
   const location = useLocation();
   const mainRef = useRef(null);
@@ -244,6 +245,8 @@ const CompanyDashboard = () => {
   };
 
   const companyName = getCompanyName();
+  // the Events portal link: only while eventCreatorV1 is on for this employer
+  const employerMenu = EMPLOYER_MENU.map((s) => ({ ...s, items: s.items.filter((i) => i[0] !== "events_portal" || !!shellFlags?.eventCreatorV1) }));
   const displayName = getDisplayName();
   const logoUrl = getLogoUrl();
   const active = NAV_FOR_PATH[location.pathname];
@@ -251,7 +254,7 @@ const CompanyDashboard = () => {
   return (
     <div className={`tdcp tdcp-shell${isMobileMenuOpen ? " nav-open" : ""}`} data-portal="employer">
       <PortalNav
-        menu={EMPLOYER_MENU}
+        menu={employerMenu}
         active={active}
         chips={companyChip ? { company: { label: CHIP_LABEL[companyChip], tone: CHIP_TONE[companyChip] } } : {}}
         onSelect={() => setIsMobileMenuOpen(false)}

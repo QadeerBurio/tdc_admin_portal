@@ -33,6 +33,6 @@ test("each role router has a standards route and Vercel serves the SPA on direct
   const root = path.join(__dirname, "..", "..", "..");
   const navigation = fs.readFileSync(path.join(root, "src", "AppNavigator.js"), "utf8");
   const hosting = JSON.parse(fs.readFileSync(path.join(root, "vercel.json"), "utf8"));
-  expect(navigation.match(/path="\/child-safety" element=\{<ChildSafetyStandards \/>\}/g)).toHaveLength(5);
+  expect(navigation.match(/path="\/child-safety" element=\{<ChildSafetyStandards \/>\}/g)).toHaveLength(6); // + the Events (organizer) router
   expect(hosting.rewrites.some(({ source, destination }) => new RegExp(`^${source}$`).test("/child-safety") && destination === "/index.html")).toBe(true);
 });
