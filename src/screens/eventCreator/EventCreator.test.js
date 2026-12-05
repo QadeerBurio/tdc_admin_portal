@@ -125,3 +125,19 @@ test("create event: the audience (Phase 2): University needs a directory univers
   expect(api.post.mock.calls[0][0]).toBe("/organizer/workspaces/w1/events");
   expect(api.post.mock.calls[0][1]).toMatchObject({ title: "Debate Night", audience: "university", universityId: "64b000000000000000000001" });
 });
+
+test("create event: the preview and the questions card say what is collected and shared (fix/university-match-contact)", async () => {
+  mockPath = "events/new";
+  api.get.mockImplementation((url) => Promise.resolve({ data: url === "/organizer/me"
+    ? { memberships: [{ role: "owner", workspace: ws("active") }], canApply: true }
+    : { categories: [{ name: "General", detailFields: [] }], questionTypes: ["text"], contentRules: ["free events only"], checklist: [] } }));
+  wrap();
+  // the preview: the tdc account's name and university; contact only when the student ticks the box
+  expect(await screen.findByText(/students register with their tdc account: name and university\. their phone and e-mail reach you only if they tick "share my contact details with the organizer"\./)).toBeInTheDocument();
+  // the questions card: the same, and no contact questions
+  expect(screen.getByText(/tdc asks for their name and university \(and an optional student ID only tdc sees\)\. you see names and universities\. a student's phone and e-mail \(the ones on their tdc account\) reach you only if they tick/)).toBeInTheDocument();
+  expect(screen.getByText(/don't ask for phone numbers or e-mails in your questions\./)).toBeInTheDocument();
+  // the old wording (it said tdc asks for a university e-mail and WhatsApp, and that contact details are never shared) is gone
+  expect(screen.queryByText(/university e-mail, WhatsApp/)).toBeNull();
+  expect(screen.queryByText(/never contact details/)).toBeNull();
+});
