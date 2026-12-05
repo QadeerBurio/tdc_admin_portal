@@ -42,7 +42,10 @@ test("the search box filters as you type: name, short name, alias, city", async 
   expect(options().some((o) => o.textContent.includes("National University of Computer & Emerging Sciences"))).toBe(true);
   fireEvent.change(search, { target: { value: "jamshoro" } });
   expect(options().length).toBeGreaterThan(0);
-  expect(options().every((o) => o.textContent.includes("Jamshoro"))).toBe(true);
+  // a hit is in Jamshoro, or has it in a name: an alias such as "Sindh University Jamshoro" (fix/university-match-contact)
+  const inJamshoro = (o) => o.textContent.includes("Jamshoro") || BUNDLED.universities.some((u) => o.textContent.includes(u.name) && [u.name, ...(u.aliases || [])].some((n) => /jamshoro/i.test(n)));
+  expect(options().every(inJamshoro)).toBe(true);
+  expect(options().some((o) => o.textContent.includes("Jamshoro"))).toBe(true);
   fireEvent.change(search, { target: { value: "zzz nothing" } });
   expect(options().length).toBe(0);
   expect(screen.getByText("no match")).toBeInTheDocument();

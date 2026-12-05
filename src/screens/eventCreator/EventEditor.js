@@ -37,7 +37,7 @@ export function EventPreview({ content: c = EMPTY, organizer }) {
         <div style={{ fontSize: 14 }}>📍 {c.venue || (c.onlineLink ? "Online" : "venue")}{c.city ? `, ${c.city}` : ""}</div>
         <div style={{ fontSize: 14 }}>🎟 {priceOf(c) > 0 ? `PKR ${priceOf(c).toLocaleString("en-PK")}` : "free"}{c.capacity ? ` · ${c.capacity} seats` : ""}{c.registrationCloses ? ` · register by ${ec.karachi(c.registrationCloses, { hour: undefined, minute: undefined, weekday: undefined })}` : ""}</div>
         <p style={{ fontSize: 14, whiteSpace: "pre-wrap" }}>{c.description || "your description"}</p>
-        <div style={{ fontSize: 13, color: "var(--ink-soft)" }}>students register with their name, university e-mail, WhatsApp and university{c.questions?.length ? `, and answer: ${c.questions.map((q) => q.label).join("; ")}` : ""}.</div>
+        <div style={{ fontSize: 13, color: "var(--ink-soft)" }}>students register with their tdc account: name and university{c.questions?.length ? `, and they answer: ${c.questions.map((q) => q.label).join("; ")}` : ""}. their phone and e-mail reach you only if they tick "share my contact details with the organizer".</div>
         {priceOf(c) > 0 && (
           <div style={{ fontSize: 13, marginTop: 8, padding: 10, borderRadius: 12, background: "var(--sand, #f6f1e7)" }}>
             <strong>refund policy</strong> (students read this before paying)
@@ -222,7 +222,7 @@ export default function EventEditor({ wid, owner = true, workspaceName = "" }) {
           {paid && <PaidCard c={c} set={set} setC={setC} setAccount={setAccount} caps={paid.caps} locked={locked} priceLocked={!!draft?.registrations?.seatsTaken}
             agreement={<AgreementPanel wid={wid} status={paid.agreement} owner={owner} workspaceName={workspaceName} onAccepted={(a) => setPaid((p) => ({ ...p, agreement: a || { ...p.agreement, accepted: true } }))} />} />}
           <Card title="registration questions" icon="file" tone="blue">
-            <p className="muted" style={{ marginTop: 0, fontSize: 14 }}>tdc already asks every student for their name, university e-mail, WhatsApp and university. you'll see names and universities, never contact details.</p>
+            <p className="muted" style={{ marginTop: 0, fontSize: 14 }}>students register with their tdc account: tdc asks for their name and university (and an optional student ID only tdc sees). you see names and universities. a student's phone and e-mail (the ones on their tdc account) reach you only if they tick "share my contact details with the organizer". don't ask for phone numbers or e-mails in your questions.</p>
             <fieldset disabled={locked} style={{ border: 0, padding: 0, margin: 0 }}>
               {(c.questions || []).map((q, i) => (
                 <div key={i} style={{ border: "1px solid var(--line)", borderRadius: 12, padding: 12, marginBottom: 8 }}>
