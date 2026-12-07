@@ -11,21 +11,25 @@ export default function PartnerPortalAccess({ portal, targetId, name, size = "sm
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
 
-  if (access?.level !== "super" || !targetId) return null;
-  const label = { employee: "Employer", traveler: "Traveler", organizer: "Events" }[portal];
+  const isBrand = portal === "brand";
+  const allowed = isBrand ? access?.can("brands.approve") : access?.level === "super";
+  if (!allowed || !targetId) return null;
+  const label = { brand: "Brand", employee: "Employer", traveler: "Traveler", organizer: "Events" }[portal];
 
   const open = async () => {
     const confirmed = await confirmDialog(
-      `Open the ${label} Portal as ${name || "this partner"}? This replaces your current session and expires in 15 minutes.`,
+      `Open the ${label} Portal as ${name || "this partner"}? This replaces your current session.${isBrand ? "" : " Partner access expires in 15 minutes."}`,
       { title: "Open partner portal", confirmLabel: "Open portal" }
     );
     if (!confirmed) return;
     setBusy(true);
     try {
-      const { data } = await api.post("/auth/admin-login-as-partner", { portal, targetId });
+      const { data } = isBrand
+        ? await api.post("/auth/admin-login-as-brand", { brandId: targetId })
+        : await api.post("/auth/admin-login-as-partner", { portal, targetId });
       if (data.workspaceId) localStorage.setItem("tdc.eventCreator.workspace", data.workspaceId);
       if (!await login(data.token, data.user)) throw new Error("Could not switch sessions.");
-      navigate(data.redirect, { replace: true });
+      navigate(isBrand ? "/discount" : data.redirect, { replace: true });
     } catch (error) {
       toast(error.response?.data?.message || error.message || "Could not open the partner portal.", "bad");
     } finally {

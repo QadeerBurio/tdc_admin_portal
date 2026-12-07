@@ -77,7 +77,16 @@ export function OrganizerApplications() {
             {open.status === "active" && <Button variant="danger" onClick={() => setDecide({ app: open, action: "suspend" })}>pause</Button>}
           </>
         }>
-          <Facts rows={[["status", open.status], ["university", open.universityName], ["city", open.city], ["phone", open.contact?.phone], ["account e-mail", open.owner?.email], ["account", open.owner ? `${open.owner.name} (${open.owner.accountType})` : ""], ["university e-mail", open.verification?.universityEmail], ["domain check", open.verification?.method === "university_email" ? (open.verification.domainMatches ? "matches the university's domain" : "not one of the university's domains on file") : "–"], ["reason", open.reason]]} />
+          <div className="aul-modal">
+            <div className="aul-grid">
+              <Card title="Organizer workspace" icon="calendar" tone="purple">
+                <Facts rows={[["Status", open.status], ["University", open.universityName], ["City", open.city], ["Phone", open.contact?.phone]]} />
+              </Card>
+              <Card title="Account and verification" icon="shield" tone="sky">
+                <Facts rows={[["Account", open.owner ? `${open.owner.name} (${open.owner.accountType})` : ""], ["Account e-mail", open.owner?.email], ["University e-mail", open.verification?.universityEmail], ["Domain check", open.verification?.method === "university_email" ? (open.verification.domainMatches ? "Matches the university domain" : "Domain not on file") : ""], ["Review reason", open.reason]]} />
+              </Card>
+            </div>
+          </div>
           {open.status === "active" && <PaidCap app={open} onDone={() => { setOpen(null); reload(); }} />}
           {open.agreement && <Facts rows={[["organizer agreement", agreementText(open.agreement)]]} />}
           <h4>documents</h4>

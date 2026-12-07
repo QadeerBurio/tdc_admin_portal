@@ -66,3 +66,15 @@
 .tdcp .aul .aul-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; }
 .tdcp .aul .k-table td { overflow-wrap: anywhere; }
 .tdcp .aul-creators .k-seg { justify-self: start; }
+
+.tdcp .aul-details-header {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+}
+.tdcp .aul-details-header .aul-quick {
+  min-width: min(100%, 220px);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 108px), 1fr));
+}
+.tdcp .aul-modal .k-fact { overflow-wrap: anywhere; }

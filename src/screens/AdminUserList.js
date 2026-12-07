@@ -668,7 +668,7 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
 
       {/* stats: verified, pending, VIP and referrals filter the list */}
       <div className="k-stats aul-stats" style={isTablet ? { gridTemplateColumns: "repeat(3, minmax(0, 1fr))" } : undefined}>
-        {statCards.map((s) => (
+        {statCards.filter((s) => role === 'student' || !['vip', 'referrals'].includes(s.filter)).map((s) => (
           <StatCard
             key={s.filter}
             label={s.label}
@@ -710,17 +710,19 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
             }}
             options={[{ value: "all", label: "All" }, { value: "verified", label: "Verified" }, { value: "pending", label: "Pending" }]}
           />
-          <span className="aul-filter-label">Referrals</span>
-          <Segmented
-            label="referrals"
-            value={filterReferral}
-            onChange={(v) => {
-              if (v === "all") { setFilterReferral("all"); setActiveStatFilter(null); setCurrentPage(1); }
-              else if (v === "high") { setFilterReferral("high"); setActiveStatFilter('referrals'); setCurrentPage(1); }
-              else { setFilterReferral("medium"); setActiveStatFilter(null); setCurrentPage(1); }
-            }}
-            options={[{ value: "all", label: "All" }, { value: "high", label: "10+" }, { value: "medium", label: "5-9" }]}
-          />
+          {role === "student" && <>
+            <span className="aul-filter-label">Referrals</span>
+            <Segmented
+              label="referrals"
+              value={filterReferral}
+              onChange={(v) => {
+                if (v === "all") { setFilterReferral("all"); setActiveStatFilter(null); setCurrentPage(1); }
+                else if (v === "high") { setFilterReferral("high"); setActiveStatFilter('referrals'); setCurrentPage(1); }
+                else { setFilterReferral("medium"); setActiveStatFilter(null); setCurrentPage(1); }
+              }}
+              options={[{ value: "all", label: "All" }, { value: "high", label: "10+" }, { value: "medium", label: "5-9" }]}
+            />
+          </>}
         </div>
         {role === "student" && (
           <div className="aul-location-filters">
@@ -778,7 +780,7 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
                 <th>{sortHead('email', 'contact')}</th>
                 {(role === "brand" || role === "employee") && <th>{sortHead('brandName', 'company')}</th>}
                 {role === "student" && <th>{sortHead('university', 'university / city')}</th>}
-                <th>{sortHead('referralCount', 'referral')}</th>
+                {role === "student" && <th>{sortHead('referralCount', 'referral')}</th>}
                 <th>{sortHead('status', 'status')}</th>
                 <th style={{ textAlign: 'center' }}>logo</th>
                 <th style={{ textAlign: 'center' }}>role</th>
@@ -789,7 +791,7 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
               <tbody>
                 {currentUsers.map((u) => {
                   const referralLevel = getReferralLevel(u.referralCount);
-                  const isTop = u.referralCount >= 10;
+                  const isTop = role === "student" && u.referralCount >= 10;
                   const verified = u.status === "Verified";
                   return (
                     <tr key={u._id} className={`clickable${isTop ? " aul-top" : ""}`} onClick={() => openUserModal(u)}>
@@ -830,13 +832,15 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
                           {u.rollNo && <div className="aul-line aul-sub">#{u.rollNo}</div>}
                         </td>
                       )}
-                      <td>
-                        <div className="aul-line"><Ico kind="link" tone="plain" size={13} /><code className="aul-code">{u.referralCode || 'N/A'}</code></div>
-                        <div className="aul-line" style={{ marginTop: 6 }}>
-                          <Pill tone={referralLevel.tone}><b>{u.referralCount || 0}</b><Ico kind={referralLevel.icon} tone="plain" size={12} />{referralLevel.level}</Pill>
-                          {isTop && <Pill tone="purple"><Ico kind="flame" tone="plain" size={12} />Top</Pill>}
-                        </div>
-                      </td>
+                      {role === "student" && (
+                        <td>
+                          <div className="aul-line"><Ico kind="link" tone="plain" size={13} /><code className="aul-code">{u.referralCode || 'N/A'}</code></div>
+                          <div className="aul-line" style={{ marginTop: 6 }}>
+                            <Pill tone={referralLevel.tone}><b>{u.referralCount || 0}</b><Ico kind={referralLevel.icon} tone="plain" size={12} />{referralLevel.level}</Pill>
+                            {isTop && <Pill tone="purple"><Ico kind="flame" tone="plain" size={12} />Top</Pill>}
+                          </div>
+                        </td>
+                      )}
                       <td>
                         <Pill tone={verified ? "green" : "orange"} dot>{verified ? "Verified" : "Pending"}</Pill>
                       </td>
@@ -857,9 +861,6 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
                       </td>
                       <td style={{ textAlign: 'center' }}>
                         <div className="aul-actions">
-                          {(role === "employee" || role === "traveler") && (!u.accountStatus || u.accountStatus === "active") && (
-                            <PartnerPortalAccess portal={role} targetId={u._id} name={u.companyName || u.name} />
-                          )}
                           <IconButton
                             icon="eye"
                             label="View Full Profile"
@@ -940,6 +941,10 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
         sub={selectedUser ? `${selectedUser.role} • ${selectedUser.email}` : undefined}
         footer={<>
           <Button variant="secondary" onClick={closeModal}>Close</Button>
+          {selectedUser && ["brand", "employee", "traveler"].includes(selectedUser.role)
+            && (!selectedUser.accountStatus || selectedUser.accountStatus === "active")
+            && (selectedUser.role !== "brand" || selectedUser.brandApprovalStatus === "approved")
+            && <PartnerPortalAccess portal={selectedUser.role} targetId={selectedUser._id} name={selectedUser.brandName || selectedUser.companyName || selectedUser.name} />}
           <Button iconRight="chevronRight" onClick={() => viewUserDetails(selectedUser._id)}>View Full Profile</Button>
         </>}
       >
@@ -950,7 +955,7 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
               <PageLoading label="Loading user details..." minHeight={220} />
             ) : (
               <>
-                <div className="aul-who">
+                <div className="aul-who aul-details-header">
                   <span className="aul-avatar lg">
                     {selectedUser.logo ? (
                       <img
@@ -966,29 +971,32 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
                     )}
                   </span>
                   <div className="aul-quick">
-                    <div><b>{selectedUser.referralCount || 0}</b><span>Referrals</span></div>
+                    {selectedUser.role === "student" && <div><b>{selectedUser.referralCount || 0}</b><span>Referrals</span></div>}
                     <div><Pill tone={selectedUser.status === 'Verified' ? 'green' : 'orange'} dot>{selectedUser.status}</Pill><span>Status</span></div>
-                    <div><b>{selectedUser.isVip ? <Ico kind="star" tone="yellow" size={26} /> : '–'}</b><span>VIP</span></div>
+                    {selectedUser.role === "student" && <div><b>{selectedUser.isVip ? <Ico kind="star" tone="yellow" size={26} /> : '–'}</b><span>VIP</span></div>}
                     <div><b>{selectedUser.role}</b><span>Role</span></div>
                   </div>
                 </div>
 
                 <div className="aul-grid">
-                  <Card title="Personal Information" icon="user" tone="blue">
+                  <Card title={selectedUser.role === "student" ? "Student contact" : "Account contact"} icon="user" tone="blue">
                     <Facts rows={[
                       ["Full Name", selectedUser.name],
                       ["Email", selectedUser.email],
                       ["Phone", selectedUser.phone || 'N/A'],
                       ["Address", selectedUser.address || 'N/A'],
+                      ["City", selectedUser.city],
                       ["Location", selectedUser.location || 'N/A'],
                       ...(selectedUser.logo ? [["Logo", <img key="logo" src={selectedUser.logo} alt="Logo" className="aul-logo lg" onError={(e) => { e.target.style.display = 'none'; }} />]] : []),
                     ]} />
                   </Card>
 
                   {(selectedUser.role === "brand" || selectedUser.role === "employee") && (
-                    <Card title="Company Details" icon="store" tone="purple">
+                    <Card title={selectedUser.role === "brand" ? "Brand details" : "Employer details"} icon="store" tone="purple">
                       <Facts rows={[
-                        ["Name", selectedUser.brandName || selectedUser.companyName || 'N/A'],
+                        ["Name", selectedUser.brandName || selectedUser.companyName || selectedUser.name],
+                        ...(selectedUser.role === "brand" ? [["Brand approval", selectedUser.brandApprovalStatus]] : [["Company verification", companyStatus?.[selectedUser._id]?.status]]),
+                        ["Website", selectedUser.websiteUrl],
                         ...(selectedUser.role === "brand" && selectedUser.category ? [["Category", selectedUser.category]] : []),
                         ["Role", <Pill key="role" tone={getRoleColor(selectedUser.role)}>{getRoleIcon(selectedUser.role)}{selectedUser.role}</Pill>],
                       ]} />
@@ -1005,14 +1013,16 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
                     </Card>
                   )}
 
-                  <Card title="Referral Information" icon="link" tone="orange">
-                    <Facts rows={[
-                      ["Referral Code", <code key="code" className="aul-code">{selectedUser.referralCode || 'N/A'}</code>],
-                      ["Referral Count", <span key="count" className="aul-line" style={{ justifyContent: "flex-end" }}>{selectedUser.referralCount || 0}{selectedUser.referralCount >= 10 && <Ico kind="flame" tone="red" size={22} />}</span>],
-                      ["Referral Level", <Pill key="level" tone={getReferralLevel(selectedUser.referralCount).tone}><Ico kind={getReferralLevel(selectedUser.referralCount).icon} tone="plain" size={12} />{getReferralLevel(selectedUser.referralCount).level}</Pill>],
-                      ["Referred By", selectedUser.referredBy?.name || 'None'],
-                    ]} />
-                  </Card>
+                  {selectedUser.role === "student" && (
+                    <Card title="Referral Information" icon="link" tone="orange">
+                      <Facts rows={[
+                        ["Referral Code", <code key="code" className="aul-code">{selectedUser.referralCode || 'N/A'}</code>],
+                        ["Referral Count", <span key="count" className="aul-line" style={{ justifyContent: "flex-end" }}>{selectedUser.referralCount || 0}{selectedUser.referralCount >= 10 && <Ico kind="flame" tone="red" size={22} />}</span>],
+                        ["Referral Level", <Pill key="level" tone={getReferralLevel(selectedUser.referralCount).tone}><Ico kind={getReferralLevel(selectedUser.referralCount).icon} tone="plain" size={12} />{getReferralLevel(selectedUser.referralCount).level}</Pill>],
+                        ["Referred By", selectedUser.referredBy?.name || 'None'],
+                      ]} />
+                    </Card>
+                  )}
 
                   {selectedUser.role === "brand" && (
                     <Card title="Revenue & Redemptions" icon="chart" tone="green" style={{ gridColumn: "1 / -1" }}>
@@ -1101,7 +1111,7 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
                     </Card>
                   )}
 
-                  <Card title="Timestamps" icon="calendar" tone="sand" style={{ gridColumn: "1 / -1" }}>
+                  <Card title={selectedUser.role === "traveler" ? "Traveler account" : "Account history"} icon="calendar" tone="sand" style={{ gridColumn: "1 / -1" }}>
                     <Facts rows={[
                       ["Joined", new Date(selectedUser.createdAt).toLocaleString()],
                       ["Last Updated", new Date(selectedUser.updatedAt).toLocaleString()],
