@@ -11,6 +11,7 @@
 // The server checks every permission again; menu items show only once the Event Creator is on (AdminDashboard.js).
 import React, { useCallback, useEffect, useState } from "react";
 import { Button, Card, Drawer, EmptyState, Facts, Field, Modal, PageHeader, Pill, Segmented, Table, Textarea, Checkbox, toast } from "../portal/kit";
+import PartnerPortalAccess from "../portal/PartnerPortalAccess";
 import * as ec from "./eventCreator/ecApi";
 import { EventPreview } from "./eventCreator/EventEditor";
 
@@ -52,6 +53,7 @@ export function OrganizerApplications() {
       {open && (
         <Drawer title={open.name} sub={TYPE[open.type]} onClose={() => setOpen(null)} footer={
           <>
+            {open.status === "active" && open.owner && <PartnerPortalAccess portal="organizer" targetId={open.id} name={open.owner.name || open.name} />}
             {open.status !== "active" && <Button onClick={() => setDecide({ app: open, action: "approve" })}>approve</Button>}
             {open.status === "pending" && <Button variant="danger" onClick={() => setDecide({ app: open, action: "reject" })}>reject</Button>}
             {open.status === "active" && <Button variant="danger" onClick={() => setDecide({ app: open, action: "suspend" })}>pause</Button>}

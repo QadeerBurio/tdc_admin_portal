@@ -1,0 +1,21 @@
+.tdcw .events-public-preview {
+  padding: clamp(18px, 3vw, 30px);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--card);
+}
+.tdcw .events-preview-heading { display: flex; align-items: center; gap: 14px; }
+.tdcw .events-preview-heading strong { display: block; font: 800 clamp(21px, 3vw, 30px) var(--heading); }
+.tdcw .events-preview-heading span { color: var(--muted); font-size: 14px; }
+.tdcw .events-preview-facts { margin: 20px 0 0; }
+.tdcw .events-preview-facts > div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.tdcw .events-preview-facts dt { color: var(--muted); }
+.tdcw .events-preview-facts dd { margin: 0; font-weight: 700; }
+.tdcw .events-public-cta { display: flex; flex-wrap: wrap; gap: 12px; }

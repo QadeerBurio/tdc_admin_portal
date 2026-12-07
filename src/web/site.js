@@ -227,6 +227,7 @@ const NAV = [
   { href: "/#app", label: "the app" },
   { href: "/brands", label: "for brands" },
   { href: "/company_profile", label: "for employers" },
+  { href: "/for-events", label: "for events" },
   { href: "/OfferImagesGallery", label: "deals" },
   { href: "/ambassador", label: "campus ambassadors" },
   { href: "/#contact", label: "contact" },
@@ -333,6 +334,7 @@ export function WebFooter() {
           <b>partners</b>
           <Link to="/brands">for brands</Link>
           <Link to="/company_profile">for employers</Link>
+          <Link to="/for-events">for events</Link>
           <Link to="/signup">become a partner</Link>
           <Link to="/login">partner log in</Link>
         </div>

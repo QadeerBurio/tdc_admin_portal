@@ -21,6 +21,7 @@ import ResumePageRedirect from "./screens/ResumePageRedirect"; // P3d: /r/<link>
 import ConfessionPageRedirect from "./screens/ConfessionPageRedirect"; // P4c: /c/<id> fallback (normally forwarded)
 import BrandsProfile from "./screens/roles/BrandsProfile";
 import CompanyProfile from "./screens/roles/CompanyProfile";
+import EventsProfile from "./screens/roles/EventsProfile";
 import OfferImagesGallery from "./screens/OfferImagesGallery";
 import AppStoreReviews from "./screens/roles/AppStoreReviews";
 import UniversitiesSection from "./screens/roles/UniversitiesSection";
@@ -118,6 +119,7 @@ export default function AppNavigator() {
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/brands" element={<BrandsProfile />} />
         <Route path="/company_profile" element={<CompanyProfile />} />
+        <Route path="/for-events" element={<EventsProfile />} />
         <Route path="/OfferImagesGallery" element={<OfferImagesGallery />} />
         <Route path="/AppStoreReviews" element={<AppStoreReviews />} />
         <Route path="/universities" element={<UniversitiesSection />} />

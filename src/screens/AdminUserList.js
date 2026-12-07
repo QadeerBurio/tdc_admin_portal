@@ -15,6 +15,7 @@ import { redemptionPlace } from "../portal/storeBadge";
 import { API_ORIGIN } from "../config/api";
 import trialApi from "../services/trialApi";
 import { formatIds, universityOptions, matchesUniversity, cityOptions, matchesCity, copyText } from "../portal/idSelection";
+import PartnerPortalAccess from "../portal/PartnerPortalAccess";
 import { useAdminCan } from "../portal/adminAccess";
 
 // Header copy from the design boards; the number is the count of loaded accounts.
@@ -858,6 +859,9 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
                       </td>
                       <td style={{ textAlign: 'center' }}>
                         <div className="aul-actions">
+                          {(role === "employee" || role === "traveler") && (!u.accountStatus || u.accountStatus === "active") && (
+                            <PartnerPortalAccess portal={role} targetId={u._id} name={u.companyName || u.name} />
+                          )}
                           <IconButton
                             icon="eye"
                             label="View Full Profile"
