@@ -6,7 +6,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import api from "../services/api";
 import P from "../portal/adminPermissions";
-import { PageHeader, Card, Table, Button, Field, Input, Select, Checkbox, Modal, Tabs, Pill, EmptyState } from "../portal/kit";
+import { PageHeader, Card, StatCard, Table, Button, Field, Input, Select, Checkbox, Modal, Tabs, Pill, EmptyState } from "../portal/kit";
+import "./styles/AdminTeam.css";
 
 const err = (e) => e?.response?.data?.message || "that didn't work. try again.";
 const day = (d) => (d ? new Date(d).toLocaleDateString() : "–");
@@ -15,20 +16,20 @@ const LEVEL = { super: ["super admin", "ink"], legacy: ["full access (before rol
 function PermissionPicker({ value, onChange }) {
   const set = new Set(value);
   return (
-    <div style={{ display: "grid", gap: 12 }}>
+    <div className="admin-team-permissions">
       {P.GROUPS.map((g) => {
         const items = P.PERMISSIONS.filter((p) => p.group === g.id && p.key !== "team.manage");
         if (!items.length) return null;
         return (
-          <fieldset key={g.id} style={{ border: "1px solid var(--line)", borderRadius: 12, padding: "8px 12px" }}>
-            <legend style={{ fontWeight: 700, fontSize: 13 }}>{g.label}</legend>
+          <fieldset key={g.id}>
+            <legend>{g.label}</legend>
             {items.map((p) => (
               <Checkbox key={p.key} label={`${p.label}`} checked={set.has(p.key)} onChange={(e) => { const n = new Set(set); e.target.checked ? n.add(p.key) : n.delete(p.key); onChange(P.KEYS.filter((k) => n.has(k))); }} />
             ))}
           </fieldset>
         );
       })}
-      <p className="k-hint" aria-live="polite">{P.describe(value)}</p>
+      <p className="k-note admin-team-permission-summary" aria-live="polite">{P.describe(value)}</p>
     </div>
   );
 }
@@ -61,14 +62,24 @@ export default function AdminTeam() {
   const ask = (label) => { const v = window.prompt(label); return v == null ? null : v.trim(); };
   const byId = useMemo(() => new Map((members || []).map((m) => [m.id, m])), [members]);
   const memberTemplates = templates.filter((t) => t.level !== "super");
+  const currentMembers = (members || []).filter((m) => !m.removed);
 
   const columns = [
-    { key: "name", label: "member", render: (m) => (<div><b>{m.name}</b><div className="k-hint">{m.email}{m.note ? ` · ${m.note}` : ""}</div></div>) },
+    { key: "name", label: "member", render: (m) => (
+      <div className="admin-team-person">
+        <span className="admin-team-avatar" aria-hidden="true">{(m.name || m.email || "?").trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</span>
+        <div>
+          <b>{m.name}</b>
+          <div className="k-hint">{m.email}</div>
+          {m.note && <div className="k-hint">{m.note}</div>}
+        </div>
+      </div>
+    ) },
     { key: "level", label: "access", render: (m) => { const [t, tone] = LEVEL[m.status === "suspended" ? "suspended" : m.level] || ["–", "sand"]; return <span><Pill tone={tone}>{m.removed ? "removed" : t}</Pill>{m.template ? <span className="k-hint"> {m.template.replace(/_/g, " ")}</span> : null}</span>; } },
-    { key: "summary", label: "can", render: (m) => <span className="k-hint">{m.summary}</span> },
+    { key: "summary", label: "permissions", render: (m) => <span className="k-hint">{m.summary}</span> },
     { key: "last", label: "last active", render: (m) => day(m.lastActiveAt) },
     { key: "actions", label: "", render: (m) => (
-      <div className="k-row" style={{ gap: 6, flexWrap: "wrap" }}>
+      <div className="admin-team-actions">
         {m.level !== "super" && <Button size="sm" variant="secondary" onClick={() => setEdit({ member: m, permissions: m.permissions.filter((k) => k !== "team.manage") })}>edit access</Button>}
         <Button size="sm" variant="secondary" onClick={async () => { const [a, s] = await Promise.all([api.get(`/admin/team/${m.id}/activity`), api.get(`/admin/team/${m.id}/sessions`)]); setDetail({ member: m, activity: a.data.data, sessions: s.data.data }); }}>activity</Button>
         {m.level === "super"
@@ -85,14 +96,24 @@ export default function AdminTeam() {
   ];
 
   return (
-    <div className="k-stack">
-      <PageHeader title="team & access" sub="who can open what in the admin portal. changes act on their next click." actions={<Button onClick={() => setInvite({ name: "", email: "", note: "", template: memberTemplates[0]?.key || "", permissions: memberTemplates[0]?.permissions || [] })}>invite member</Button>} />
+    <div className="k-stack admin-team">
+      <div className="admin-team-header">
+        <PageHeader title="team & access" sub="who can open what in the admin portal. changes act on their next click." actions={<Button icon="plus" onClick={() => setInvite({ name: "", email: "", note: "", template: memberTemplates[0]?.key || "", permissions: memberTemplates[0]?.permissions || [] })}>invite member</Button>} />
+      </div>
+      {members !== null && !error && (
+        <div className="k-stats admin-team-stats">
+          <StatCard label="Team members" value={currentMembers.length} icon="users" tone="yellow" />
+          <StatCard label="Active super admins" value={currentMembers.filter((m) => m.level === "super" && m.status === "active").length} icon="shield" tone="sky" />
+          <StatCard label="Paused accounts" value={currentMembers.filter((m) => m.status === "suspended").length} icon="pause" tone="orange" />
+          <StatCard label="Pending access changes" value={changes.length} icon="clock" tone="sand" />
+        </div>
+      )}
       {error && <div className="k-note bad" role="alert">{error}</div>}
       {notice && <div className="k-note" role="status">{notice}</div>}
       {changes.length > 0 && (
         <Card title="waiting for a second super admin" icon="shield" tone="orange">
           {changes.map((c) => (
-            <div key={c.id} className="k-row" style={{ justifyContent: "space-between", gap: 8 }}>
+            <div key={c.id} className="admin-team-approval">
               <span>{byId.get(c.target)?.name || "someone"} → {c.change.level === "super" ? "super admin" : "member"} <span className="k-hint">asked by {byId.get(c.requestedBy)?.name || "a super admin"}{c.reason ? `: ${c.reason}` : ""}</span></span>
               <span className="k-row" style={{ gap: 6 }}>
                 <Button size="sm" onClick={() => act(() => api.post(`/admin/team/changes/${c.id}/confirm`), "confirmed.")}>confirm</Button>
@@ -102,8 +123,10 @@ export default function AdminTeam() {
           ))}
         </Card>
       )}
-      <Tabs label="team sections" value={tab} onChange={setTab} tabs={[{ id: "members", label: "members", count: (members || []).length }, { id: "templates", label: "role templates", count: templates.length }, { id: "shadow", label: "would deny" }]} />
-      {tab === "members" && (members === null ? <p className="k-hint">loading…</p> : <Table label="team members" rows={members} rowKey={(m) => m.id} columns={columns} minWidth={860} />)}
+      <div className="admin-team-tabs">
+        <Tabs label="team sections" value={tab} onChange={setTab} tabs={[{ id: "members", label: "members", icon: "users", count: (members || []).length }, { id: "templates", label: "role templates", icon: "shield", count: templates.length }, { id: "shadow", label: "would deny", icon: "eye" }]} />
+      </div>
+      {tab === "members" && (members === null ? <p className="k-hint">loading…</p> : <Table label="team members" rows={members} rowKey={(m) => m.id} columns={columns} minWidth={860} empty={<EmptyState icon="users" title="No team members" />} />)}
       {tab === "templates" && (
         <Table label="role templates" rows={templates} rowKey={(t) => t.key} minWidth={640} columns={[
           { key: "label", label: "template", render: (t) => <span><b>{t.label}</b>{t.builtIn ? <span className="k-hint"> built in{t.changed ? ", changed" : ""}</span> : null}</span> },
@@ -122,7 +145,7 @@ export default function AdminTeam() {
           ]} />)}
 
       {edit && (
-        <Modal title={`access: ${edit.member.name}`} onClose={() => setEdit(null)} footer={<Button onClick={async () => { if (await act(() => api.put(`/admin/team/${edit.member.id}/access`, { permissions: edit.permissions }), "access saved.")) setEdit(null); }}>save</Button>}>
+        <Modal size="lg" icon="shield" tone="sky" title={`access: ${edit.member.name}`} onClose={() => setEdit(null)} footer={<Button onClick={async () => { if (await act(() => api.put(`/admin/team/${edit.member.id}/access`, { permissions: edit.permissions }), "access saved.")) setEdit(null); }}>save</Button>}>
           <Field label="start from a template">
             <Select aria-label="template" value="" onChange={(e) => { const t = templates.find((x) => x.key === e.target.value); if (t) setEdit({ ...edit, permissions: t.permissions.filter((k) => k !== "team.manage") }); }}>
               <option value="">choose…</option>
@@ -133,20 +156,22 @@ export default function AdminTeam() {
         </Modal>
       )}
       {invite && (
-        <Modal title="invite a team member" sub="they get an e-mail to set their password (the link works for 72 hours)." onClose={() => setInvite(null)} footer={<Button onClick={async () => { if (await act(() => api.post("/admin/team/invite", invite), "invitation sent.")) setInvite(null); }}>send invitation</Button>}>
-          <Field label="name" htmlFor="inv-name"><Input id="inv-name" value={invite.name} onChange={(e) => setInvite({ ...invite, name: e.target.value })} /></Field>
-          <Field label="e-mail" htmlFor="inv-email"><Input id="inv-email" type="email" value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} /></Field>
-          <Field label="job title" htmlFor="inv-note"><Input id="inv-note" value={invite.note} onChange={(e) => setInvite({ ...invite, note: e.target.value })} /></Field>
-          <Field label="role template">
-            <Select aria-label="role template" value={invite.template} onChange={(e) => { const t = templates.find((x) => x.key === e.target.value); setInvite({ ...invite, template: e.target.value, permissions: t ? t.permissions.filter((k) => k !== "team.manage") : [] }); }}>
-              {memberTemplates.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
-            </Select>
-          </Field>
+        <Modal size="lg" icon="users" tone="yellow" title="invite a team member" sub="they get an e-mail to set their password (the link works for 72 hours)." onClose={() => setInvite(null)} footer={<Button onClick={async () => { if (await act(() => api.post("/admin/team/invite", invite), "invitation sent.")) setInvite(null); }}>send invitation</Button>}>
+          <div className="admin-team-invite">
+            <Field label="name" htmlFor="inv-name"><Input id="inv-name" value={invite.name} onChange={(e) => setInvite({ ...invite, name: e.target.value })} /></Field>
+            <Field label="e-mail" htmlFor="inv-email"><Input id="inv-email" type="email" value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} /></Field>
+            <Field label="job title" htmlFor="inv-note"><Input id="inv-note" value={invite.note} onChange={(e) => setInvite({ ...invite, note: e.target.value })} /></Field>
+            <Field label="role template">
+              <Select aria-label="role template" value={invite.template} onChange={(e) => { const t = templates.find((x) => x.key === e.target.value); setInvite({ ...invite, template: e.target.value, permissions: t ? t.permissions.filter((k) => k !== "team.manage") : [] }); }}>
+                {memberTemplates.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
+              </Select>
+            </Field>
+          </div>
           <PermissionPicker value={invite.permissions} onChange={(permissions) => setInvite({ ...invite, permissions })} />
         </Modal>
       )}
       {detail && (
-        <Modal title={detail.member.name} sub="activity and sign-ins" onClose={() => setDetail(null)} footer={<Button variant="secondary" onClick={() => act(() => api.post(`/admin/team/${detail.member.id}/sessions/end`), "signed out everywhere.").then(() => setDetail(null))}>sign them out everywhere</Button>}>
+        <Modal size="lg" icon="clock" tone="sky" title={detail.member.name} sub="activity and sign-ins" onClose={() => setDetail(null)} footer={<Button variant="secondary" onClick={() => act(() => api.post(`/admin/team/${detail.member.id}/sessions/end`), "signed out everywhere.").then(() => setDetail(null))}>sign them out everywhere</Button>}>
           <h3 style={{ fontSize: 14 }}>recent actions</h3>
           {detail.activity.length === 0 ? <p className="k-hint">no actions yet.</p> : <ul>{detail.activity.slice(0, 20).map((a) => <li key={a.id || a._id}>{a.action} <span className="k-hint">{day(a.at)}</span></li>)}</ul>}
           <h3 style={{ fontSize: 14 }}>sign-ins</h3>

@@ -1,0 +1,49 @@
+﻿.admin-team-header {
+  padding: clamp(16px, 3vw, 28px);
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  background: linear-gradient(110deg, var(--card) 40%, color-mix(in srgb, var(--yellow) 18%, var(--card)));
+}
+.admin-team-header .k-head { align-items: center; }
+.tdcp .admin-team-stats {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+}
+.admin-team-tabs {
+  padding: 4px 8px 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+.tdcp .admin-team-tabs .k-tabs { border-bottom: 0; }
+.admin-team-person { display: flex; align-items: flex-start; gap: 10px; overflow-wrap: anywhere; }
+.admin-team-avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 12px;
+  background: var(--yellow-soft);
+  color: #111;
+  font: 700 13px var(--heading);
+}
+.admin-team-actions, .admin-team-approval { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.admin-team-actions { min-width: 185px; }
+.admin-team-approval { justify-content: space-between; padding: 10px 0; overflow-wrap: anywhere; }
+.admin-team-approval + .admin-team-approval { border-top: 1px solid var(--line); }
+.admin-team-permissions, .admin-team-invite {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 12px;
+}
+.admin-team-permissions { margin-top: 14px; }
+.admin-team-permissions fieldset {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+.admin-team-permissions legend { padding-inline: 6px; font: 700 14px var(--heading); }
+.admin-team-permission-summary { grid-column: 1 / -1; margin: 0; }
