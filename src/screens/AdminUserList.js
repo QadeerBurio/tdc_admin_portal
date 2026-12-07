@@ -14,7 +14,7 @@ import "./styles/AdminUserList.css";
 import { redemptionPlace } from "../portal/storeBadge";
 import { API_ORIGIN } from "../config/api";
 import trialApi from "../services/trialApi";
-import { formatIds, universityOptions, matchesUniversity, copyText } from "../portal/idSelection";
+import { formatIds, universityOptions, matchesUniversity, cityOptions, matchesCity, copyText } from "../portal/idSelection";
 import { useAdminCan } from "../portal/adminAccess";
 
 // Header copy from the design boards; the number is the count of loaded accounts.
@@ -41,6 +41,7 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
   const [filterStatus, setFilterStatus] = useState(initialStatus);
   const [filterReferral, setFilterReferral] = useState("all");
   const [filterUniversity, setFilterUniversity] = useState("all");
+  const [filterCity, setFilterCity] = useState("all");
   // rows picked for "copy ids" (kept across pages and filters until cleared)
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [copyFallback, setCopyFallback] = useState("");
@@ -132,7 +133,7 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, filterStatus, filterReferral, filterUniversity, sortField, sortDirection]);
+  }, [searchTerm, filterStatus, filterReferral, filterUniversity, filterCity, sortField, sortDirection]);
 
   useEffect(() => {
     if (showModal && modalBodyRef.current) {
@@ -542,7 +543,7 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
 
       const matchesUni = role !== "student" || matchesUniversity(user, filterUniversity);
 
-      return matchesSearch && matchesStatus && matchesReferral && matchesUni;
+      return matchesSearch && matchesStatus && matchesReferral && matchesUni && (role !== "student" || matchesCity(user, filterCity));
     })
     .sort((a, b) => {
       let aVal = a[sortField] || '';
@@ -584,6 +585,16 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
     else { setCopyFallback(text); toast("could not copy automatically: select the text below and copy it"); }
   };
   const uniOptions = role === "student" ? universityOptions(users) : [];
+  const cities = role === "student" ? cityOptions(users) : [];
+  const clearFilters = () => {
+    setSearchTerm("");
+    setFilterStatus(initialStatus);
+    setFilterReferral("all");
+    setFilterUniversity("all");
+    setFilterCity("all");
+    setActiveStatFilter(null);
+    setCurrentPage(1);
+  };
 
   const indexOfLastItem = currentPage * itemsPerPage;
   const indexOfFirstItem = indexOfLastItem - itemsPerPage;
@@ -670,45 +681,65 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
       </div>
 
       {/* search and filters */}
-      <div className="k-toolbar">
-        <SearchInput
-          className="k-grow"
-          style={{ maxWidth: 420 }}
-          placeholder={isMobile ? "Search..." : `Search by name, email, ${role === 'brand' || role === 'employee' ? 'company or ' : ''}referral code...`}
-          aria-label="search users"
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-        />
-        <span className="aul-filter-label">Status</span>
-        <Segmented
-          label="status"
-          value={filterStatus}
-          onChange={(v) => {
-            if (v === "all") { setFilterStatus("all"); setActiveStatFilter(null); setCurrentPage(1); }
-            else if (v === "verified") { setFilterStatus("verified"); setActiveStatFilter('verified'); setCurrentPage(1); }
-            else { setFilterStatus("pending"); setActiveStatFilter('pending'); setCurrentPage(1); }
-          }}
-          options={[{ value: "all", label: "All" }, { value: "verified", label: "Verified" }, { value: "pending", label: "Pending" }]}
-        />
-        <span className="aul-filter-label">Referrals</span>
-        <Segmented
-          label="referrals"
-          value={filterReferral}
-          onChange={(v) => {
-            if (v === "all") { setFilterReferral("all"); setActiveStatFilter(null); setCurrentPage(1); }
-            else if (v === "high") { setFilterReferral("high"); setActiveStatFilter('referrals'); setCurrentPage(1); }
-            else { setFilterReferral("medium"); setActiveStatFilter(null); setCurrentPage(1); }
-          }}
-          options={[{ value: "all", label: "All" }, { value: "high", label: "10+" }, { value: "medium", label: "5-9" }]}
-        />
+      <div className={role === "student" ? "k-card aul-student-filters" : "aul-filter-wrapper"}>
         {role === "student" && (
-          <>
-            <label className="aul-filter-label" htmlFor="aul-university">University</label>
-            <Select id="aul-university" size="sm" value={filterUniversity} onChange={(e) => setFilterUniversity(e.target.value)} style={{ maxWidth: 260 }}>
-              <option value="all">All universities</option>
-              {uniOptions.map((o) => <option key={o.value} value={o.value}>{o.label} ({o.count})</option>)}
-            </Select>
-          </>
+          <div className="aul-filter-heading">
+            <div>
+              <h2>Filter students</h2>
+              {!loading && <p aria-live="polite">{fmtCount(filteredAndSortedUsers.length)} of {fmtCount(users.length)} students</p>}
+            </div>
+            <Button size="sm" variant="secondary" onClick={clearFilters} disabled={!searchTerm && filterStatus === initialStatus && filterReferral === "all" && filterUniversity === "all" && filterCity === "all" && !activeStatFilter}>Clear filters</Button>
+          </div>
+        )}
+        <div className="k-toolbar">
+          <SearchInput
+            className="k-grow"
+            style={{ maxWidth: 420 }}
+            placeholder={isMobile ? "Search..." : `Search by name, email, ${role === 'brand' || role === 'employee' ? 'company or ' : ''}referral code...`}
+            aria-label="search users"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+          <span className="aul-filter-label">Status</span>
+          <Segmented
+            label="status"
+            value={filterStatus}
+            onChange={(v) => {
+              if (v === "all") { setFilterStatus("all"); setActiveStatFilter(null); setCurrentPage(1); }
+              else if (v === "verified") { setFilterStatus("verified"); setActiveStatFilter('verified'); setCurrentPage(1); }
+              else { setFilterStatus("pending"); setActiveStatFilter('pending'); setCurrentPage(1); }
+            }}
+            options={[{ value: "all", label: "All" }, { value: "verified", label: "Verified" }, { value: "pending", label: "Pending" }]}
+          />
+          <span className="aul-filter-label">Referrals</span>
+          <Segmented
+            label="referrals"
+            value={filterReferral}
+            onChange={(v) => {
+              if (v === "all") { setFilterReferral("all"); setActiveStatFilter(null); setCurrentPage(1); }
+              else if (v === "high") { setFilterReferral("high"); setActiveStatFilter('referrals'); setCurrentPage(1); }
+              else { setFilterReferral("medium"); setActiveStatFilter(null); setCurrentPage(1); }
+            }}
+            options={[{ value: "all", label: "All" }, { value: "high", label: "10+" }, { value: "medium", label: "5-9" }]}
+          />
+        </div>
+        {role === "student" && (
+          <div className="aul-location-filters">
+            <div className="k-field">
+              <label className="aul-filter-label" htmlFor="aul-city">City</label>
+              <Select id="aul-city" value={filterCity} onChange={(e) => setFilterCity(e.target.value)}>
+                <option value="all">All cities</option>
+                {cities.map((o) => <option key={o.value} value={o.value}>{o.label} ({o.count})</option>)}
+              </Select>
+            </div>
+            <div className="k-field">
+              <label className="aul-filter-label" htmlFor="aul-university">University</label>
+              <Select id="aul-university" value={filterUniversity} onChange={(e) => setFilterUniversity(e.target.value)}>
+                <option value="all">All universities</option>
+                {uniOptions.map((o) => <option key={o.value} value={o.value}>{o.label} ({o.count})</option>)}
+              </Select>
+            </div>
+          </div>
         )}
       </div>
 
@@ -747,7 +778,7 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
                 <th>{sortHead('name', 'user')}</th>
                 <th>{sortHead('email', 'contact')}</th>
                 {(role === "brand" || role === "employee") && <th>{sortHead('brandName', 'company')}</th>}
-                {role === "student" && <th>{sortHead('university', 'university')}</th>}
+                {role === "student" && <th>{sortHead('university', 'university / city')}</th>}
                 <th>{sortHead('referralCount', 'referral')}</th>
                 <th>{sortHead('status', 'status')}</th>
                 <th style={{ textAlign: 'center' }}>logo</th>
@@ -796,6 +827,7 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
                       {role === "student" && (
                         <td>
                           <Pill tone="sand"><Ico kind="grad" tone="plain" size={13} />{(u.university?.name || u.universityName || "N/A")}</Pill>
+                          {u.city?.trim() && <div className="aul-line aul-sub aul-student-city"><Ico kind="pin" tone="plain" size={13} />{u.city.trim()}</div>}
                           {u.rollNo && <div className="aul-line aul-sub">#{u.rollNo}</div>}
                         </td>
                       )}

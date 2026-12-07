@@ -16,27 +16,45 @@ export function formatIds(ids) {
 
 // the universities present in a student list, for the filter: [{ value, label, count }], by name
 export const NO_UNIVERSITY = "__none__";
-export function universityOptions(users) {
-  const map = new Map();
-  let none = 0;
-  for (const u of users || []) {
-    const id = u?.university?._id || u?.university?.id;
-    if (!id) { none += 1; continue; }
-    const key = String(id);
-    const cur = map.get(key) || { value: key, label: u.university.name || "unnamed university", count: 0 };
-    cur.count += 1;
-    map.set(key, cur);
+const normalized = (value) => String(value || "").trim().replace(/\s+/g, " ").toLowerCase();
+
+function countedOptions(users, keyOf, labelOf, emptyKey, emptyLabel) {
+  const counts = new Map();
+  for (const user of users || []) {
+    const value = keyOf(user);
+    const entry = counts.get(value) || { value, label: value === emptyKey ? emptyLabel : labelOf(user), count: 0 };
+    entry.count += 1;
+    counts.set(value, entry);
   }
-  const list = [...map.values()].sort((a, b) => a.label.localeCompare(b.label));
-  if (none) list.push({ value: NO_UNIVERSITY, label: "no university", count: none });
-  return list;
+  return [...counts.values()].sort((a, b) => Number(a.value === emptyKey) - Number(b.value === emptyKey) || a.label.localeCompare(b.label));
+}
+
+function universityKey(user) {
+  const id = user?.university?._id || user?.university?.id;
+  const name = normalized(user?.universityName);
+  return id ? String(id) : name ? `name:${name}` : NO_UNIVERSITY;
+}
+
+export function universityOptions(users) {
+  return countedOptions(users, universityKey, (u) => (u.university?.name || u.universityName || "unnamed university").trim(), NO_UNIVERSITY, "no university");
 }
 
 export function matchesUniversity(user, filter) {
-  if (!filter || filter === "all") return true;
-  const id = user?.university?._id || user?.university?.id;
-  if (filter === NO_UNIVERSITY) return !id;
-  return String(id || "") === filter;
+  return !filter || filter === "all" || universityKey(user) === filter;
+}
+
+const NO_CITY = "__none__";
+const cityKey = (user) => {
+  const city = normalized(user?.city);
+  return city ? `city:${city}` : NO_CITY;
+};
+
+export function cityOptions(users) {
+  return countedOptions(users, cityKey, (u) => u.city.trim().replace(/\s+/g, " "), NO_CITY, "No city set");
+}
+
+export function matchesCity(user, filter) {
+  return !filter || filter === "all" || cityKey(user) === filter;
 }
 
 // copy text; falls back to a hidden textarea where the async clipboard API isn't available
