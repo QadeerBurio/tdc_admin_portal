@@ -24,7 +24,7 @@ test("the menu: groups in order, names, no duplicates", () => {
   expect(ADMIN_MENU.map((g) => g.title)).toEqual(["general", "users", "student app", "brands", "employers", "engagement", "crew", "safety", "settings"]);
   expect(ADMIN_MENU.map((g) => g.items.map((i) => i[1]))).toEqual([
     ["dashboard", "overview", "metrics", "app growth", "resume metrics", "admin actions"], // P3d: resume metrics (analytics.view)
-    ["all students", "all brands", "all employers", "all event creators", "all travelers", "student verifications", "universities", "student cards"],
+    ["all students", "all brands", "all employers", "all event creators", "all travelers", "universities", "student cards"],
     ["jobs & internships", "scholarships", "admissions", "events", "event reviews", "event disputes", "open refunds", "travel", "AI travel plans", "rewards"], // feat/admissions; Event Creator (+ 3b disputes, open refunds)
     ["brand approvals", "offers", "loyalty programs", "loyalty exceptions", "surprise boxes", "brand revenue", "store connections"], // feat/store-connect
     ["company verifications", "hiring overview", "hiring funnel", "hire disputes", "ratings reports", "first hire free", "hiring plans"],
@@ -89,7 +89,7 @@ test("search filters items by name; nothing matching says so", () => {
 test("badges show only when something is waiting", () => {
   renderNav({ badges: { brand_approval: 3, company_verifications: 0, hire_disputes: null, student_verifications: 12 } });
   expect(within(screen.getByRole("button", { name: /^brand approvals/ })).getByLabelText("3 waiting")).toHaveTextContent("3");
-  expect(within(screen.getByRole("button", { name: /^student verifications/ })).getByLabelText("12 waiting")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^student verifications/ })).not.toBeInTheDocument();
   expect(within(screen.getByRole("button", { name: /^company verifications/ })).queryByLabelText(/waiting/)).toBeNull();
   expect(within(screen.getByRole("button", { name: /^hire disputes/ })).queryByLabelText(/waiting/)).toBeNull();
   // a closed group shows the total waiting inside it

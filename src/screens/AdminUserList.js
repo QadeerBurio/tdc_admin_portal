@@ -7,7 +7,7 @@ import { useNavigate } from "react-router-dom";
 import QRCode from "qrcode";
 import Ico from "../portal/Ico";
 import { TOKEN } from "../portal/tokens";
-import { PageLoading, PageHeader, Button, IconButton, Spinner, StatCard, SearchInput, Segmented, Modal, EmptyState, Pill, Card, Facts, Select, Input, toast } from "../portal/kit";
+import { PageLoading, PageHeader, Button, IconButton, Spinner, StatCard, SearchInput, Segmented, Modal, EmptyState, Pill, Card, Facts, Select, Input, toast, confirmDialog } from "../portal/kit";
 import DeleteAccountDialog from "../portal/DeleteAccountDialog";
 import FeatureBulkDialog from "../portal/FeatureBulkDialog";
 import "./styles/AdminUserList.css";
@@ -52,6 +52,7 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
   const can = useAdminCan();
   const canFeatures = (role === "student" || role === "brand" || role === "employee") && can("features.manage");
   const [togglingId, setTogglingId] = useState(null);
+  const [bulkVerifying, setBulkVerifying] = useState(false);
   // permanent delete (students only here; brands are deleted from Brand Approvals)
   const [deleteId, setDeleteId] = useState(null);
   const [selectedUser, setSelectedUser] = useState(null);
@@ -576,6 +577,43 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
     list.forEach((u) => (on ? next.add(u._id) : next.delete(u._id)));
     return next;
   });
+  const pendingSelection = role === "student" && can("students.verify")
+    ? filteredAndSortedUsers.filter((u) => selectedIds.has(u._id) && u.status !== "Verified" && (!u.accountStatus || u.accountStatus === "active"))
+    : [];
+
+  const verifySelection = async () => {
+    const ids = pendingSelection.map((u) => u._id);
+    if (!ids.length || !await confirmDialog(`Verify ${fmtCount(ids.length)} selected pending students in the current results?`, {
+      title: "Verify selected students",
+      confirmLabel: "Verify students",
+      danger: false,
+    })) return;
+    setBulkVerifying(true);
+    let verified = 0, skipped = 0, failed = 0, processed = 0;
+    try {
+      for (let i = 0; i < ids.length; i += 100) {
+        const batch = ids.slice(i, i + 100);
+        const response = await fetch(`${API_ORIGIN}/api/admin/students/bulk-verify`, {
+          method: "POST",
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ ids: batch }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.message || "Verification request failed.");
+        verified += result.verified;
+        skipped += result.skipped;
+        failed += result.failed;
+        processed += batch.length;
+      }
+      toast(`${fmtCount(verified)} verified, ${fmtCount(skipped)} skipped, ${fmtCount(failed)} failed.`, failed ? "bad" : "ok");
+    } catch (error) {
+      toast(`${fmtCount(processed)} results received. ${error.message} Refresh before retrying.`, "bad");
+    } finally {
+      await fetchUsers();
+      setBulkVerifying(false);
+    }
+  };
+
   const allFilteredSelected = filteredAndSortedUsers.length > 0 && filteredAndSortedUsers.every((u) => selectedIds.has(u._id));
   const copySelectedIds = async () => {
     // keep the list's order, so the copied ids read like the table
@@ -752,6 +790,9 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
         </Button>
         <Button size="sm" variant="secondary" onClick={() => { setSelectedIds(new Set()); setCopyFallback(""); }} disabled={selectedIds.size === 0}>Clear</Button>
         <Button size="sm" icon="copy" onClick={copySelectedIds} disabled={selectedIds.size === 0}>Copy ids</Button>
+        {role === "student" && can("students.verify") && <Button size="sm" icon="check" loading={bulkVerifying} disabled={!pendingSelection.length || !!togglingId || loading} onClick={verifySelection}>
+          Verify selected{pendingSelection.length ? ` (${fmtCount(pendingSelection.length)})` : ""}
+        </Button>}
         {canFeatures && <Button size="sm" icon="settings" onClick={() => setBulkOpen(true)} disabled={selectedIds.size === 0}>Features…</Button>}
         {copyFallback && (
           <Input readOnly aria-label="selected ids" value={copyFallback} onFocus={(e) => e.target.select()} className="k-grow" style={{ maxWidth: 520 }} />
@@ -770,7 +811,16 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
       {/* table */}
       <div className="k-table-card" ref={tableContainerRef}>
         <div className="k-table-scroll" role="region" aria-label="Account directory" tabIndex={0}>
-          <table className="k-table" style={{ minWidth: 1040 }}>
+          <table className="k-table aul-directory-table" style={{ minWidth: role === "student" ? 875 : 760 }}>
+            <colgroup>
+              <col className="aul-col-select" />
+              <col className="aul-col-name" />
+              <col className="aul-col-contact" />
+              {["student", "brand", "employee"].includes(role) && <col />}
+              {role === "student" && <col className="aul-col-referral" />}
+              <col className="aul-col-status" />
+              <col className="aul-col-actions" />
+            </colgroup>
             <thead>
               <tr>
                 <th style={{ width: 40, textAlign: 'center' }}>
@@ -782,8 +832,6 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
                 {role === "student" && <th>{sortHead('university', 'university / city')}</th>}
                 {role === "student" && <th>{sortHead('referralCount', 'referral')}</th>}
                 <th>{sortHead('status', 'status')}</th>
-                <th style={{ textAlign: 'center' }}>logo</th>
-                <th style={{ textAlign: 'center' }}>role</th>
                 <th style={{ textAlign: 'center' }}>actions</th>
               </tr>
             </thead>
@@ -806,7 +854,7 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
                           </span>
                           <div style={{ minWidth: 0 }}>
                             <div className="aul-name">{u.name}</div>
-                            <div className="aul-sub">{u.role}{u.isAlumni ? ' • Alumni' : ''}</div>
+                            <div className="aul-sub">{role === "student" ? "" : u.role}{u.isAlumni ? ' • Alumni' : ''}</div>
                             {role === "employee" && companyStatus && (
                               <Pill tone={companyStatus[u._id]?.status === "approved" ? "green" : "sand"} title={companyStatus[u._id]?.companyName || ""}>
                                 {companyStatus[u._id]?.status === "approved" ? "company verified" : "company not verified"}
@@ -821,13 +869,15 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
                       </td>
                       {(role === "brand" || role === "employee") && (
                         <td>
-                          <Pill tone="sand"><Ico kind="store" tone="plain" size={13} />{u.brandName || u.companyName || "N/A"}</Pill>
-                          {u.logo && <div className="aul-line aul-sub aul-ok"><Ico kind="image" tone="plain" size={12} />Logo</div>}
+                          <div className="aul-user">
+                            {u.logo && <img className="aul-logo" src={u.logo} alt="" onError={(e) => { e.currentTarget.hidden = true; }} />}
+                            <span className="aul-name">{u.brandName || u.companyName || "Company not set"}</span>
+                          </div>
                         </td>
                       )}
                       {role === "student" && (
                         <td>
-                          <Pill tone="sand"><Ico kind="grad" tone="plain" size={13} />{(u.university?.name || u.universityName || "N/A")}</Pill>
+                          <div className="aul-university">{u.university?.name || u.universityName || "University not set"}</div>
                           {u.city?.trim() && <div className="aul-line aul-sub aul-student-city"><Ico kind="pin" tone="plain" size={13} />{u.city.trim()}</div>}
                           {u.rollNo && <div className="aul-line aul-sub">#{u.rollNo}</div>}
                         </td>
@@ -845,21 +895,6 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
                         <Pill tone={verified ? "green" : "orange"} dot>{verified ? "Verified" : "Pending"}</Pill>
                       </td>
                       <td style={{ textAlign: 'center' }}>
-                        {u.logo ? (
-                          <img
-                            src={u.logo}
-                            alt="Logo"
-                            className="aul-logo"
-                            onError={(e) => { e.target.replaceWith(document.createTextNode('–')); }}
-                          />
-                        ) : (
-                          <span className="aul-sub">–</span>
-                        )}
-                      </td>
-                      <td style={{ textAlign: 'center' }}>
-                        <Pill tone={getRoleColor(u.role)}>{getRoleIcon(u.role)}{isMobile ? "" : u.role}</Pill>
-                      </td>
-                      <td style={{ textAlign: 'center' }}>
                         <div className="aul-actions">
                           <IconButton
                             icon="eye"
@@ -874,7 +909,7 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
                             type="button"
                             className={`k-icon-btn sm ${verified ? "danger" : "success"}`}
                             onClick={(e) => toggleVerification(u._id, e)}
-                            disabled={togglingId === u._id}
+                            disabled={bulkVerifying || togglingId === u._id}
                             title={verified ? "Revoke Access" : "Approve User"}
                             aria-label={verified ? "Revoke Access" : "Approve User"}
                           >

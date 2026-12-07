@@ -78,3 +78,19 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 108px), 1fr));
 }
 .tdcp .aul-modal .k-fact { overflow-wrap: anywhere; }
+
+.tdcp .aul-directory-table { table-layout: fixed; }
+.tdcp .aul-col-select { width: 44px; }
+.tdcp .aul-col-name { width: 19%; }
+.tdcp .aul-col-contact { width: 22%; }
+.tdcp .aul-col-referral { width: 112px; }
+.tdcp .aul-col-status { width: 96px; }
+.tdcp .aul-col-actions { width: 120px; }
+.tdcp .aul-directory-table td { vertical-align: middle; }
+.tdcp .aul-directory-table .aul-line { display: block; }
+.tdcp .aul-directory-table .aul-line svg { vertical-align: middle; margin-inline-end: 5px; }
+.tdcp .aul-directory-table .aul-user { align-items: center; }
+.tdcp .aul-directory-table .aul-user .aul-sub:empty { display: none; }
+.tdcp .aul-directory-table .k-pill { max-width: 100%; height: auto; min-height: 26px; white-space: normal; }
+.tdcp .aul-university { font-weight: 600; line-height: 1.35; }
+.tdcp .aul-select-bar { padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }

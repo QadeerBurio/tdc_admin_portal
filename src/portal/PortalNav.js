@@ -29,7 +29,6 @@ export const ADMIN_MENU = [
       ["employees", "all employers", "hat", "sky"],
       ["organizer_applications", "all event creators", "shield", "purple"], // Event Creator (eventCreatorV1): applications
       ["travelers", "all travelers", "compass", "pink"],
-      ["student_verifications", "student verifications", "check", "green"], // all students, pending approval
       ["universities", "universities", "grad", "blue"], // the shared list: add / edit / hide / merge, unmatched names
       ["card_manager", "student cards", "card", "pink"], // physical card requests: payment, printing, shipping
     ],
