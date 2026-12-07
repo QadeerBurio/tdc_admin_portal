@@ -10,7 +10,8 @@
 //   the organizer drawer    lifts or restores the new-organizer cap (organizers.review, a reason is logged)
 // The server checks every permission again; menu items show only once the Event Creator is on (AdminDashboard.js).
 import React, { useCallback, useEffect, useState } from "react";
-import { Button, Card, Drawer, EmptyState, Facts, Field, Modal, PageHeader, Pill, Segmented, Table, Textarea, Checkbox, toast } from "../portal/kit";
+import { Button, Card, Drawer, EmptyState, Facts, Field, Modal, PageHeader, Pill, SearchInput, Segmented, Table, Textarea, Checkbox, toast } from "../portal/kit";
+import "./styles/AdminUserList.css";
 import PartnerPortalAccess from "../portal/PartnerPortalAccess";
 import * as ec from "./eventCreator/ecApi";
 import { EventPreview } from "./eventCreator/EventEditor";
@@ -24,8 +25,12 @@ const useList = (fn, deps) => {
 };
 
 export function OrganizerApplications() {
-  const [status, setStatus] = useState("pending");
+  const [status, setStatus] = useState("all");
+  const [search, setSearch] = useState("");
   const [{ loading, items, error }, reload] = useList(() => ec.adminApplications(status), [status]);
+  const term = search.trim().toLowerCase();
+  const shown = items.filter((app) => !term || [app.name, app.owner?.name, app.owner?.email, app.universityName, app.city]
+    .some((value) => value?.toLowerCase().includes(term)));
   const [open, setOpen] = useState(null);
   const [decide, setDecide] = useState(null); // { app, action }
   const [reason, setReason] = useState("");
@@ -40,6 +45,7 @@ export function OrganizerApplications() {
   const columns = [
     { key: "name", label: "organizer", render: (a) => <b>{a.name}</b> },
     { key: "type", label: "type", render: (a) => TYPE[a.type] || a.type },
+    { key: "status", label: "status", render: (a) => <Pill tone={{ active: "green", pending: "orange", rejected: "red", suspended: "sand" }[a.status]}>{a.status === "active" ? "Approved" : a.status === "suspended" ? "Paused" : a.status}</Pill> },
     { key: "universityName", label: "university" },
     { key: "verification", label: "verification", render: (a) => (a.verification?.method === "document" ? `${a.documents.length} document${a.documents.length === 1 ? "" : "s"}` : <span>{a.verification?.universityEmail} {a.verification?.domainMatches ? <Pill tone="green">matches the university</Pill> : <Pill tone="orange">domain not on file</Pill>}</span>) },
     { key: "owner", label: "account", render: (a) => (a.owner ? `${a.owner.accountType === "organizer" ? "new events account" : `existing ${a.owner.accountType}`}` : "–") },
@@ -47,9 +53,21 @@ export function OrganizerApplications() {
   ];
   return (
     <>
-      <PageHeader title="event organizers" sub="applications to run events on tdc. approve only organizers you could verify." />
-      <Segmented label="status" value={status} onChange={setStatus} options={[{ value: "pending", label: "pending" }, { value: "active", label: "approved" }, { value: "rejected", label: "rejected" }, { value: "suspended", label: "paused" }]} />
-      {error ? <EmptyState icon="alert" tone="red" title="couldn't load applications" text={error} /> : <Table label="organizer applications" columns={columns} rows={items} rowKey={(a) => a.id} loading={loading} onRowClick={setOpen} empty={<EmptyState icon="shield" tone="purple" title="no applications here" />} />}
+      <div className="k-page aul aul-creators">
+        <PageHeader title="all event creators" sub="Browse organizer accounts and review applications." />
+        <div className="k-card aul-directory-filters">
+          <div className="aul-filter-heading">
+            <div>
+              <h2>Filter event creators</h2>
+              {!loading && !error && <p aria-live="polite">{shown.length} of {items.length} loaded organizers</p>}
+            </div>
+            <Button size="sm" variant="secondary" disabled={status === "all" && !search} onClick={() => { setStatus("all"); setSearch(""); }}>Clear filters</Button>
+          </div>
+          <SearchInput aria-label="Search event creators" placeholder="Search by organizer, account, university, or city" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Segmented label="status" value={status} onChange={setStatus} options={[{ value: "all", label: "All" }, { value: "pending", label: "Pending" }, { value: "active", label: "Approved" }, { value: "rejected", label: "Rejected" }, { value: "suspended", label: "Paused" }]} />
+        </div>
+        {error ? <EmptyState icon="alert" tone="red" title="couldn't load applications" text={error} /> : <Table label="organizer applications" columns={columns} rows={shown} rowKey={(a) => a.id} loading={loading} onRowClick={setOpen} empty={<EmptyState icon="shield" tone="purple" title={term ? "No matching event creators" : "No applications here"} />} />}
+      </div>
       {open && (
         <Drawer title={open.name} sub={TYPE[open.type]} onClose={() => setOpen(null)} footer={
           <>

@@ -24,8 +24,8 @@ test("the menu: groups in order, names, no duplicates", () => {
   expect(ADMIN_MENU.map((g) => g.title)).toEqual(["general", "users", "student app", "brands", "employers", "engagement", "crew", "safety", "settings"]);
   expect(ADMIN_MENU.map((g) => g.items.map((i) => i[1]))).toEqual([
     ["dashboard", "overview", "metrics", "app growth", "resume metrics", "admin actions"], // P3d: resume metrics (analytics.view)
-    ["all students", "all brands", "all employers", "all travelers", "student verifications", "universities", "student cards"],
-    ["jobs & internships", "scholarships", "admissions", "events", "event organizers", "event reviews", "event disputes", "open refunds", "travel", "AI travel plans", "rewards"], // feat/admissions; Event Creator (+ 3b disputes, open refunds)
+    ["all students", "all brands", "all employers", "all event creators", "all travelers", "student verifications", "universities", "student cards"],
+    ["jobs & internships", "scholarships", "admissions", "events", "event reviews", "event disputes", "open refunds", "travel", "AI travel plans", "rewards"], // feat/admissions; Event Creator (+ 3b disputes, open refunds)
     ["brand approvals", "offers", "loyalty programs", "loyalty exceptions", "surprise boxes", "brand revenue", "store connections"], // feat/store-connect
     ["company verifications", "hiring overview", "hiring funnel", "hire disputes", "ratings reports", "first hire free", "hiring plans"],
     ["daily drops", "push test"],

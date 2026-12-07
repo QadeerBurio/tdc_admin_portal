@@ -36,8 +36,7 @@
   .tdcp .aul-quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-.tdcp .aul-filter-wrapper { display: contents; }
-.tdcp .aul-student-filters {
+.tdcp .aul-directory-filters {
   display: grid;
   gap: 14px;
   padding: clamp(14px, 2.5vw, 22px);
@@ -45,7 +44,7 @@
 .tdcp .aul-filter-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
 .tdcp .aul-filter-heading h2 { margin: 0; font-size: 20px; }
 .tdcp .aul-filter-heading p { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
-.tdcp .aul-student-filters .k-toolbar { margin: 0; }
+.tdcp .aul-directory-filters .k-toolbar { margin: 0; }
 .tdcp .aul-location-filters {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
@@ -55,3 +54,15 @@
 }
 .tdcp .aul-location-filters .k-select { min-width: 0; width: 100%; }
 .tdcp .aul-student-city { margin-top: 5px; }
+
+.tdcp .aul > .k-head {
+  align-items: center;
+  padding: clamp(16px, 3vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--card);
+  background: linear-gradient(110deg, var(--card) 45%, color-mix(in srgb, var(--yellow) 16%, var(--card)));
+}
+.tdcp .aul .aul-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; }
+.tdcp .aul .k-table td { overflow-wrap: anywhere; }
+.tdcp .aul-creators .k-seg { justify-self: start; }

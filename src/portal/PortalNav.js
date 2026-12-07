@@ -27,6 +27,7 @@ export const ADMIN_MENU = [
       ["students", "all students", "grad", "orange"],
       ["brands", "all brands", "store", "red"],
       ["employees", "all employers", "hat", "sky"],
+      ["organizer_applications", "all event creators", "shield", "purple"], // Event Creator (eventCreatorV1): applications
       ["travelers", "all travelers", "compass", "pink"],
       ["student_verifications", "student verifications", "check", "green"], // all students, pending approval
       ["universities", "universities", "grad", "blue"], // the shared list: add / edit / hide / merge, unmatched names
@@ -40,7 +41,6 @@ export const ADMIN_MENU = [
       ["exchange_program", "scholarships", "grad", "blue"],
       ["admissions", "admissions", "calendar", "green"], // feat/admissions: admission calls, review queue, import
       ["events", "events", "calendar", "purple"],
-      ["organizer_applications", "event organizers", "shield", "purple"], // Event Creator (eventCreatorV1): applications
       ["event_reviews", "event reviews", "calendar", "purple"], // Event Creator: organizers' events to review
       ["event_disputes", "event disputes", "alert", "red"], // Phase 3b: students' reports on paid organizer events
       ["event_refunds", "open refunds", "wallet", "orange"], // Phase 3b: cancelled paid events with refunds owed

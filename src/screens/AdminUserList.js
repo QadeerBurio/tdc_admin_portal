@@ -682,16 +682,14 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
       </div>
 
       {/* search and filters */}
-      <div className={role === "student" ? "k-card aul-student-filters" : "aul-filter-wrapper"}>
-        {role === "student" && (
-          <div className="aul-filter-heading">
-            <div>
-              <h2>Filter students</h2>
-              {!loading && <p aria-live="polite">{fmtCount(filteredAndSortedUsers.length)} of {fmtCount(users.length)} students</p>}
-            </div>
-            <Button size="sm" variant="secondary" onClick={clearFilters} disabled={!searchTerm && filterStatus === initialStatus && filterReferral === "all" && filterUniversity === "all" && filterCity === "all" && !activeStatFilter}>Clear filters</Button>
+      <div className="k-card aul-directory-filters">
+        <div className="aul-filter-heading">
+          <div>
+            <h2>Filter {role === "employee" ? "employers" : `${role}s`}</h2>
+            {!loading && <p aria-live="polite">{fmtCount(filteredAndSortedUsers.length)} of {fmtCount(users.length)} accounts</p>}
           </div>
-        )}
+          <Button size="sm" variant="secondary" onClick={clearFilters} disabled={!searchTerm && filterStatus === initialStatus && filterReferral === "all" && filterUniversity === "all" && filterCity === "all" && !activeStatFilter}>Clear filters</Button>
+        </div>
         <div className="k-toolbar">
           <SearchInput
             className="k-grow"
@@ -769,7 +767,7 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
 
       {/* table */}
       <div className="k-table-card" ref={tableContainerRef}>
-        <div className="k-table-scroll">
+        <div className="k-table-scroll" role="region" aria-label="Account directory" tabIndex={0}>
           <table className="k-table" style={{ minWidth: 1040 }}>
             <thead>
               <tr>
