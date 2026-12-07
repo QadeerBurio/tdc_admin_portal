@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import api from "../services/api";
 import { useAdminCan } from "../portal/adminAccess";
-import { Button, Card, Field, Pill, Select, Textarea } from "../portal/kit";
+import { Button, Card, Checkbox, Field, PageLoading, Pill, Select, Textarea } from "../portal/kit";
 
 const URL = "/admin/safety-reports";
 const STATUSES = { pending: "Pending", under_review: "Under review", resolved: "Resolved" };
@@ -60,20 +60,22 @@ export default function SafetyReportQueue() {
     finally { setBusy(false); }
   }
 
-  return <Card>
-    <h2>Safety concerns</h2>
-    <label><input type="checkbox" checked={child} disabled={busy} onChange={(event) => { setReport(null); setChild(event.target.checked); }} /> Child safety only</label>
+  return <Card title="Safety concerns" icon="shield" tone="orange">
+    <div className="safety-intake-filters">
+    <Checkbox label="Child safety only" checked={child} disabled={busy} onChange={(event) => { setReport(null); setChild(event.target.checked); }} />
     <Field label="Status" htmlFor="intake-status">
       <Select id="intake-status" disabled={busy} value={status} onChange={(event) => { setReport(null); setStatus(event.target.value); }}>
         {Object.entries(STATUSES).map(([value, label]) => <option key={value} value={value}>{label}{queue ? ` (${queue.counts[value]})` : ""}</option>)}
       </Select>
     </Field>
-    {queue && (queue.items.length ? <ul>{queue.items.map((row) => <li key={row._id}>
-      <Button disabled={busy} onClick={() => open(row._id)}>{REASONS[row.reason]} · {row.targetType}</Button>{" "}
+    </div>
+    {!queue && !error && <PageLoading label="Loading safety concerns" minHeight={120} />}
+    {queue && (queue.items.length ? <ul className="safety-concern-list">{queue.items.map((row) => <li key={row._id}>
+      <Button variant="secondary" disabled={busy} onClick={() => open(row._id)}>{REASONS[row.reason]} · {row.targetType}</Button>{" "}
       <Pill tone={row.priority ? "red" : "sand"}>{["Normal", "High", "Urgent"][row.priority]}</Pill>
     </li>)}</ul> : <p>No reports in this view.</p>)}
     {error && <p role="alert">{error} {!report && <Button onClick={() => setRevision((value) => value + 1)}>Retry</Button>}</p>}
-    {report && <section aria-label="Report details">
+    {report && <section aria-label="Report details" className="safety-intake-details">
       <h3>{REASONS[report.reason]}</h3>
       <p>Report {report._id} · {report.targetType} · {report.targetId}</p>
       <p style={{ overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>{report.description}</p>
@@ -83,7 +85,7 @@ export default function SafetyReportQueue() {
       <h4>Action history</h4>
       <ul>{report.history.map((entry, index) => <li key={index}>{new Date(entry.at).toLocaleString()} · {entry.action} · {entry.status} · {entry.escalation || "none"}{entry.note ? ` · ${entry.note}` : ""}</li>)}</ul>
       {can("safety.intake.act") && <form onSubmit={save}>
-        <fieldset disabled={busy}>
+        <fieldset disabled={busy} className="safety-fields safety-review-fields">
           <Field label="Status" htmlFor="intake-decision">
             <Select id="intake-decision" value={decision.status} onChange={(event) => change("status", event.target.value)}>
               {Object.entries(STATUSES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}

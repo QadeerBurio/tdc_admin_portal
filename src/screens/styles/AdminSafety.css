@@ -1,0 +1,37 @@
+﻿.admin-safety .safety-header {
+  padding: clamp(16px, 3vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--card);
+  background: linear-gradient(110deg, var(--card) 45%, color-mix(in srgb, var(--yellow) 17%, var(--card)));
+}
+.tdcp .safety-tabs { padding: 4px 8px 0; }
+.tdcp .safety-tabs .k-tabs { border-bottom: 0; }
+.tdcp .safety-filter { padding: 14px; }
+.safety-filter .k-field { max-width: 270px; }
+.safety-settings, .safety-fields { display: grid; gap: 14px; min-width: 0; }
+.safety-item-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 8px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+.safety-intake-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 20px; }
+.safety-intake-filters .k-field { flex-basis: 240px; }
+.safety-concern-list { display: grid; gap: 8px; margin: 14px 0; padding: 0; list-style: none; }
+.safety-concern-list li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.safety-intake-details, .safety-review-fields {
+  padding: clamp(12px, 2vw, 18px);
+  margin: 14px 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+.safety-intake-details h3 { margin-top: 0; }
+.safety-review-fields { min-inline-size: 0; background: var(--card); }
+.safety-review-fields > .k-btn { justify-self: start; }

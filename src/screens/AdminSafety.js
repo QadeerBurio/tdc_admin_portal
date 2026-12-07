@@ -6,19 +6,20 @@
 //   settings  report threshold, banned words, helplines, the single-report rule; P4a: post tags and prompt chips
 // Authors are anonymous references (the same as in the safety e-mails). "who wrote it" asks for a reason and is logged.
 // Every decision asks for a note and is written to the admin actions log.
-import React, { useCallback, useContext, useEffect, useState } from "react";
+import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
 import safetyApi from "../services/safetyApi";
 import SafetyReportQueue from "./SafetyReportQueue";
+import "./styles/AdminSafety.css";
 import { AdminAccessContext, useAdminCan } from "../portal/adminAccess";
 import { PageHeader, PageLoading, Tabs, Table, Button, Pill, EmptyState, Card, Drawer, Field, Input, Textarea, Select, Facts, toast } from "../portal/kit";
 
 const TABS = [
-  { id: "intake", label: "safety concerns" },
-  { id: "reported", label: "reported" },
-  { id: "held", label: "held" },
-  { id: "resolved", label: "resolved" },
-  { id: "observed", label: "would have blocked" },
-  { id: "settings", label: "settings" },
+  { id: "intake", label: "safety concerns", icon: "shield" },
+  { id: "reported", label: "reported", icon: "flag" },
+  { id: "held", label: "held", icon: "pause" },
+  { id: "resolved", label: "resolved", icon: "checkCircle" },
+  { id: "observed", label: "would have blocked", icon: "eye" },
+  { id: "settings", label: "settings", icon: "settings" },
 ];
 const MODE_LABEL = {
   off: "off: no checks",
@@ -40,8 +41,8 @@ const statusTone = (s) => (s === "removed" ? "red" : s === "hidden" || s === "pe
 
 export default function AdminSafety() {
   const [tab, setTab] = useState("reported");
-  const [items, setItems] = useState(null);
-  const [error, setError] = useState("");
+  const [queue, setQueue] = useState(null);
+  const queueRequest = useRef(0);
   const [open, setOpen] = useState(null); // the row in the drawer
   const [action, setAction] = useState("approve");
   const [note, setNote] = useState("");
@@ -57,11 +58,21 @@ export default function AdminSafety() {
   const actions = (open && open.id ? ACTIONS : ACTIONS.slice(0, 2)).filter(([v]) => !["suspend24h", "suspend7d", "ban"].includes(v) || can("students.suspend"));
 
   const load = useCallback(async () => {
+    const request = ++queueRequest.current;
     if (["intake", "settings", "observed"].includes(tab)) return;
-    setItems(null); setError("");
-    try { setItems((await safetyApi.queue(tab)).items || []); } catch (e) { setError(e.message); }
+    setQueue(null);
+    try {
+      const { items } = await safetyApi.queue(tab);
+      if (request === queueRequest.current) setQueue({ tab, items: items || [] });
+    } catch (error) {
+      if (request === queueRequest.current) setQueue({ tab, error: error.message });
+    }
   }, [tab]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    return () => { queueRequest.current += 1; };
+  }, [load]);
+  const currentQueue = queue?.tab === tab ? queue : null;
   useEffect(() => { if (tab === "intake" && !intakeAllowed) setTab("reported"); }, [tab, intakeAllowed]);
 
   const openRow = (row) => { setOpen(row); setAction("approve"); setNote(""); setRevealReason(""); setRevealed(null); };
@@ -91,22 +102,22 @@ export default function AdminSafety() {
     { key: "author", label: "author", render: (r) => content(r).author || "–" },
   ];
 
-  if (tab === "settings") return <div className="tdcp k-page"><PageHeader title="safety" sub="confession safety: automatic checks, reports and strikes" /><Tabs tabs={TABS} value={tab} onChange={setTab} label="safety" /><SafetySettings /></div>;
-  if (tab === "observed") return <div className="tdcp k-page"><PageHeader title="safety" sub="observe mode: what the checks would have done on real posts. nothing was blocked or hidden." /><Tabs tabs={TABS} value={tab} onChange={setTab} label="safety" /><Observed /></div>;
-
   return (
-    <div className="tdcp k-page">
-      <PageHeader title="safety" sub="the record behind the safety e-mails. change an automatic decision here." />
-      <Tabs tabs={tabs} value={tab} onChange={setTab} label="safety" />
-      {tab === "intake" && intakeAllowed ? <SafetyReportQueue /> : error ? (
-        <EmptyState icon="alert" tone="red" title="could not load" text={error} action={<Button onClick={load}>try again</Button>} />
-      ) : !items ? (
-        <PageLoading label="loading…" />
+    <div className="tdcp k-page admin-safety">
+      <div className="safety-header">
+        <PageHeader title="safety" sub="Review reports, check moderation decisions, and manage confession safety settings." />
+      </div>
+      <div className="k-card safety-tabs"><Tabs tabs={tabs} value={tab} onChange={setTab} label="safety" /></div>
+      {tab === "settings" ? <SafetySettings /> : tab === "observed" ? <Observed /> :
+        tab === "intake" && intakeAllowed ? <SafetyReportQueue /> : currentQueue?.error ? (
+        <EmptyState icon="alert" tone="red" title="could not load" text={currentQueue.error} action={<Button onClick={load}>try again</Button>} />
+      ) : !currentQueue ? (
+        <PageLoading label="Loading moderation queue" />
       ) : (
         <Table
           label={`${tab} items`}
           columns={columns}
-          rows={items}
+          rows={currentQueue.items}
           rowKey={(r, i) => r.id || `${r.confessionId}-${r.commentId || ""}-${i}`}
           onRowClick={tab === "resolved" ? undefined : openRow}
           empty={<EmptyState icon="shield" title={tab === "held" ? "nothing held" : tab === "reported" ? "no open reports" : "nothing decided yet"} text="" />}
@@ -177,12 +188,14 @@ function Observed() {
   const reasons = Object.entries(d.byReason || {}).sort((a, b) => b[1] - a[1]);
   return (
     <>
+      <div className="k-card safety-filter">
       <Field label="period" htmlFor="safety-days">
         <Select id="safety-days" value={days} onChange={(e) => setDays(Number(e.target.value))}>
           {[1, 7, 30, 90].map((n) => <option key={n} value={n}>last {n} day{n === 1 ? "" : "s"}</option>)}
         </Select>
       </Field>
-      <Card title="summary" icon="chart" tone="sand">
+      </div>
+      <Card title="Observe mode summary" icon="chart" tone="sand">
         <Facts rows={[
           ["checked", String(d.checked)],
           ["would have acted", String(d.wouldHaveActed)],
@@ -210,6 +223,8 @@ function Observed() {
 
 function SafetySettings() {
   const [s, setS] = useState(null);
+  const [loadError, setLoadError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const [words, setWords] = useState("");
   const [threshold, setThreshold] = useState(3);
   const [helplines, setHelplines] = useState([]);
@@ -223,8 +238,10 @@ function SafetySettings() {
   const [busy, setBusy] = useState(false);
   const canSave = useAdminCan()("safety.act"); // P5a: saving the settings needs safety.act (as on the server)
   useEffect(() => {
-    safetyApi.settings().then((x) => { setS(x); setWords((x.bannedWords || []).join(", ")); setThreshold(x.reportThreshold); setHelplines(x.helplines || []); setSingle(!!x.suspendOnSingleEvidenceReport); setMode(x.mode || "enforce"); setTags(Array.isArray(x.tags) ? x.tags : null); setPrompts(Array.isArray(x.prompts) ? x.prompts.join("\n") : null); setHandleWords(Array.isArray(x.blockedHandleWords) ? x.blockedHandleWords.join(", ") : null); }).catch((e) => toast(e.message || "could not load the settings"));
-  }, []);
+    setLoadError("");
+    safetyApi.settings().then((x) => { setS(x); setWords((x.bannedWords || []).join(", ")); setThreshold(x.reportThreshold); setHelplines(x.helplines || []); setSingle(!!x.suspendOnSingleEvidenceReport); setMode(x.mode || "enforce"); setTags(Array.isArray(x.tags) ? x.tags : null); setPrompts(Array.isArray(x.prompts) ? x.prompts.join("\n") : null); setHandleWords(Array.isArray(x.blockedHandleWords) ? x.blockedHandleWords.join(", ") : null); }).catch((e) => setLoadError(e.message || "Could not load settings."));
+  }, [attempt]);
+  if (loadError) return <EmptyState icon="alert" tone="red" title="Could not load settings" text={loadError} action={<Button onClick={() => setAttempt((n) => n + 1)}>Try again</Button>} />;
   if (!s) return <PageLoading label="loading settings…" />;
   const setTag = (i, k, v) => setTags((prev) => prev.map((t, j) => (j === i ? { ...t, [k]: v } : t)));
   const setLine = (i, k, v) => setHelplines((prev) => prev.map((h, j) => (j === i ? { ...h, [k]: v } : h)));
@@ -236,55 +253,67 @@ function SafetySettings() {
     } catch (e) { toast(e.message || "could not save"); } finally { setBusy(false); }
   };
   return (
-    <Card title="settings" icon="settings" tone="sand" action={canSave ? <Button onClick={save} loading={busy}>save</Button> : null}>
-      <Field label="mode" htmlFor="safety-mode" hint="start with observe for a few days, check 'would have blocked', then enforce">
-        <Select id="safety-mode" value={mode} onChange={(e) => setMode(e.target.value)}>
-          {["off", "observe", "enforce"].map((m) => <option key={m} value={m}>{MODE_LABEL[m]}</option>)}
-        </Select>
-      </Field>
-      <Field label="unique reports that hide a post" htmlFor="safety-threshold"><Input id="safety-threshold" type="number" min={1} max={50} value={threshold} onChange={(e) => setThreshold(e.target.value)} /></Field>
-      <Field label="extra banned words (comma-separated)" htmlFor="safety-words"><Textarea id="safety-words" rows={3} value={words} onChange={(e) => setWords(e.target.value)} /></Field>
-      <Field label="helplines shown after a self-harm signal (call-test each before launch)">
-        {helplines.map((h, i) => (
-          <div key={i} style={{ display: "flex", gap: 8, marginBottom: 6 }}>
-            <Input aria-label={`helpline ${i + 1} name`} value={h.name} onChange={(e) => setLine(i, "name", e.target.value)} />
-            <Input aria-label={`helpline ${i + 1} number`} value={h.number} onChange={(e) => setLine(i, "number", e.target.value)} style={{ maxWidth: 160 }} />
-            <Input aria-label={`helpline ${i + 1} note`} value={h.note || ""} onChange={(e) => setLine(i, "note", e.target.value)} style={{ maxWidth: 120 }} />
+    <div className="safety-settings">
+      <Card title="Moderation rules" icon="settings" tone="yellow" action={canSave ? <Button onClick={save} loading={busy}>save</Button> : null}>
+      <div className="safety-fields">
+          <Field label="mode" htmlFor="safety-mode" hint="start with observe for a few days, check 'would have blocked', then enforce">
+            <Select id="safety-mode" value={mode} onChange={(e) => setMode(e.target.value)}>
+              {["off", "observe", "enforce"].map((m) => <option key={m} value={m}>{MODE_LABEL[m]}</option>)}
+            </Select>
+          </Field>
+          <Field label="unique reports that hide a post" htmlFor="safety-threshold"><Input id="safety-threshold" type="number" min={1} max={50} value={threshold} onChange={(e) => setThreshold(e.target.value)} /></Field>
+          <Field label="extra banned words (comma-separated)" htmlFor="safety-words"><Textarea id="safety-words" rows={3} value={words} onChange={(e) => setWords(e.target.value)} /></Field>
+          <Field label="one report with evidence, confirmed by the re-check, suspends the account at once" htmlFor="safety-single">
+            <Select id="safety-single" value={single ? "on" : "off"} onChange={(e) => setSingle(e.target.value === "on")}>
+              <option value="off">off (recommended: strikes decide)</option>
+              <option value="on">on</option>
+            </Select>
+          </Field>
+      </div>
+      </Card>
+      <Card title="Student support" icon="heart" tone="green">
+          <Field label="helplines shown after a self-harm signal (call-test each before launch)">
+            {helplines.map((h, i) => (
+              <div key={i} className="safety-item-fields">
+                <Input aria-label={`helpline ${i + 1} name`} value={h.name} onChange={(e) => setLine(i, "name", e.target.value)} />
+                <Input aria-label={`helpline ${i + 1} number`} value={h.number} onChange={(e) => setLine(i, "number", e.target.value)}  />
+                <Input aria-label={`helpline ${i + 1} note`} value={h.note || ""} onChange={(e) => setLine(i, "note", e.target.value)}  />
+              </div>
+            ))}
+            <Button variant="secondary" size="sm" onClick={() => setHelplines((p) => [...p, { name: "", number: "", note: "" }])}>add a helpline</Button>
+          </Field>
+      </Card>
+      {(tags || prompts != null || handleWords != null) && (
+        <Card title="Confession composer" icon="file" tone="sky">
+          <div className="safety-fields">
+            {tags && (
+              <Field label="post tags (confessions v2): rename, hide or add; a renamed tag keeps its posts">
+                {tags.map((t, i) => (
+                  <div key={t.id || `new-${i}`} className="safety-item-fields">
+                    <Input aria-label={`tag ${i + 1} name`} value={t.label} onChange={(e) => setTag(i, "label", e.target.value)} maxLength={24} />
+                    <Select aria-label={`tag ${i + 1} shown or hidden`} value={t.hidden ? "hidden" : "shown"} onChange={(e) => setTag(i, "hidden", e.target.value === "hidden")} >
+                      <option value="shown">shown</option>
+                      <option value="hidden">hidden</option>
+                    </Select>
+                    {t.id ? <span className="k-hint">#{t.id}</span> : <span className="k-hint">new</span>}
+                  </div>
+                ))}
+                <Button variant="secondary" size="sm" onClick={() => setTags((p) => [...p, { label: "", hidden: false }])}>add a tag</Button>
+              </Field>
+            )}
+            {prompts != null && (
+              <Field label="composer prompt chips, one per line (3 are shown each week, in turn)" htmlFor="safety-prompts">
+                <Textarea id="safety-prompts" rows={6} value={prompts} onChange={(e) => setPrompts(e.target.value)} />
+              </Field>
+            )}
+            {handleWords != null && (
+              <Field label="words blocked from confession handles (comma-separated, letters only)" htmlFor="safety-handle-words" hint="a handle with one of these shows 'anon.' at once; that student gets a new handle on their next post">
+                <Textarea id="safety-handle-words" rows={2} value={handleWords} onChange={(e) => setHandleWords(e.target.value)} />
+              </Field>
+            )}
           </div>
-        ))}
-        <Button variant="secondary" size="sm" onClick={() => setHelplines((p) => [...p, { name: "", number: "", note: "" }])}>add a helpline</Button>
-      </Field>
-      {tags && (
-        <Field label="post tags (confessions v2): rename, hide or add; a renamed tag keeps its posts">
-          {tags.map((t, i) => (
-            <div key={t.id || `new-${i}`} style={{ display: "flex", gap: 8, marginBottom: 6, alignItems: "center" }}>
-              <Input aria-label={`tag ${i + 1} name`} value={t.label} onChange={(e) => setTag(i, "label", e.target.value)} maxLength={24} />
-              <Select aria-label={`tag ${i + 1} shown or hidden`} value={t.hidden ? "hidden" : "shown"} onChange={(e) => setTag(i, "hidden", e.target.value === "hidden")} style={{ maxWidth: 120 }}>
-                <option value="shown">shown</option>
-                <option value="hidden">hidden</option>
-              </Select>
-              {t.id ? <span className="k-hint">#{t.id}</span> : <span className="k-hint">new</span>}
-            </div>
-          ))}
-          <Button variant="secondary" size="sm" onClick={() => setTags((p) => [...p, { label: "", hidden: false }])}>add a tag</Button>
-        </Field>
+        </Card>
       )}
-      {prompts != null && (
-        <Field label="composer prompt chips, one per line (3 are shown each week, in turn)" htmlFor="safety-prompts">
-          <Textarea id="safety-prompts" rows={6} value={prompts} onChange={(e) => setPrompts(e.target.value)} />
-        </Field>
-      )}
-      {handleWords != null && (
-        <Field label="words blocked from confession handles (comma-separated, letters only)" htmlFor="safety-handle-words" hint="a handle with one of these shows 'anon.' at once; that student gets a new handle on their next post">
-          <Textarea id="safety-handle-words" rows={2} value={handleWords} onChange={(e) => setHandleWords(e.target.value)} />
-        </Field>
-      )}
-      <Field label="one report with evidence, confirmed by the re-check, suspends the account at once" htmlFor="safety-single">
-        <Select id="safety-single" value={single ? "on" : "off"} onChange={(e) => setSingle(e.target.value === "on")}>
-          <option value="off">off (recommended: strikes decide)</option>
-          <option value="on">on</option>
-        </Select>
-      </Field>
-    </Card>
+    </div>
   );
 }
