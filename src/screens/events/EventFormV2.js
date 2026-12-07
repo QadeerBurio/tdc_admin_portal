@@ -32,11 +32,11 @@ const TYPE_LABEL = {
 };
 
 const Section = ({ title, hint, children }) => (
-  <div className="full-width ev2-section">
-    <div className="ev2-section-title">{title}</div>
+  <section className="full-width ev2-section">
+    <h3 className="ev2-section-title">{title}</h3>
     {hint && <div className="ev2-section-hint">{hint}</div>}
     {children}
-  </div>
+  </section>
 );
 
 // a small kit text field: label, input, error or hint
@@ -73,45 +73,49 @@ export default function EventFormV2({
   return (
     <div className="ev2-form">
       {needsAppUpdate(templates, form) && <div className="k-note warn ev2-banner">{UPDATE_WARNING}</div>}
-      {errors._form && <div className="k-note bad ev2-banner">{errors._form}</div>}
+      {errors._form && <div className="k-note bad ev2-banner" role="alert">{errors._form}</div>}
 
-      <div className="form-grid">
-        {/* category */}
-        <div className="full-width">
-          <Field label="Category *" htmlFor="ev2-category" hint="Changing the category rebuilds the form; title, organizer, city, description and image stay.">
-            <Select id="ev2-category" value={form.type} onChange={(e) => setForm((f) => switchCategory(templates, f, e.target.value))}>
-              {!form.type && <option value="">choose…</option>}
-              {categoryNames.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          {form.legacy && (
-            <div className="k-note ev2-banner" style={{ marginTop: 12, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-              <span style={{ flex: "1 1 260px" }}>This event was created before category forms. It keeps today's fields and today's registration form, so every app version can still register.</span>
-              {findTemplate(templates, form.type)?.generic ? null : (
-                <Button size="sm" variant="secondary" onClick={() => setForm((f) => switchCategory(templates, f, f.type))}>
-                  Use the {form.type} form
-                </Button>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Phase 2: audience */}
-        <div className="full-width">
-          <AudienceFields idPrefix="ev2" value={form.audience} locked={!!form.audienceLocked} error={errors.audience} onChange={(audience) => set({ audience })} />
-        </div>
-
-        {/* common fields */}
-        {commonFields(tpl).map((f) => (
-          <div key={f.key} className={f.type === "textarea" || f.key === "title" ? "full-width" : ""}>
-            <FieldInput field={f} value={form.values[f.key]} onChange={(v) => setValue(f.key, v)} error={errors[f.key]} />
+      <Section title="Event details">
+        <div className="form-grid">
+          {/* category */}
+          <div className="full-width">
+            <Field label="Category *" htmlFor="ev2-category" hint="Changing the category rebuilds the form; title, organizer, city, description and image stay.">
+              <Select id="ev2-category" value={form.type} onChange={(e) => setForm((f) => switchCategory(templates, f, e.target.value))}>
+                {!form.type && <option value="">choose…</option>}
+                {categoryNames.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            {form.legacy && (
+              <div className="k-note ev2-banner" style={{ marginTop: 12, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+                <span style={{ flex: "1 1 260px" }}>This event was created before category forms. It keeps today's fields and today's registration form, so every app version can still register.</span>
+                {findTemplate(templates, form.type)?.generic ? null : (
+                  <Button size="sm" variant="secondary" onClick={() => setForm((f) => switchCategory(templates, f, f.type))}>
+                    Use the {form.type} form
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
-        ))}
 
+          {/* common fields */}
+          {commonFields(tpl).map((f) => (
+            <div key={f.key} className={f.type === "textarea" || f.key === "title" ? "full-width" : ""}>
+              <FieldInput field={f} value={form.values[f.key]} onChange={(v) => setValue(f.key, v)} error={errors[f.key]} />
+            </div>
+          ))}
+
+        </div>
+      </Section>
+
+      <Section title="Who can see this event">
+        <AudienceFields idPrefix="ev2" value={form.audience} locked={!!form.audienceLocked} error={errors.audience} onChange={(audience) => set({ audience })} />
+      </Section>
+
+      <div className="ev2-sections">
         {/* category details */}
         {!form.legacy && detailFields(tpl).length > 0 && (
           <Section title={`${tpl.name} details`}>
@@ -126,45 +130,44 @@ export default function EventFormV2({
         )}
 
         {/* image */}
-        <div className="full-width upload-section">
-          <span className="k-label">Event Image</span>
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
-            ref={fileInputRef}
-            style={{ display: "none" }}
-            onChange={onPickImage}
-          />
-          {imagePreview ? (
-            <div className="upload-preview">
-              <img src={imagePreview} alt="Preview" />
-              <IconButton
-                icon="close"
-                label="remove image"
-                className="upload-preview-remove"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onRemoveImage();
-                }}
-              />
-            </div>
-          ) : (
-            <div
-              className="k-drop"
-              role="button"
-              tabIndex={0}
-              data-kit="upload"
-              onClick={() => fileInputRef.current?.click()}
-              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInputRef.current?.click(); } }}
-            >
-              <Ico kind="image" tone="sand" size={40} />
-              <span><b>Click to upload image</b></span>
-              <span className="k-hint">JPG, PNG, WebP or GIF, up to 5 MB</span>
-            </div>
-          )}
-          {imageError && <div className="k-note bad">{imageError}</div>}
-          {uploadProgress > 0 && uploadProgress < 100 && <Progress value={uploadProgress} label={`Uploading... ${uploadProgress}%`} />}
-        </div>
+        <Section title="Event Image" hint="This cover appears on the event card in the app.">
+          <div className="upload-section">
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              ref={fileInputRef}
+              style={{ display: "none" }}
+              onChange={onPickImage}
+            />
+            {imagePreview ? (
+              <div className="upload-preview">
+                <img src={imagePreview} alt="Preview" />
+                <IconButton
+                  icon="close"
+                  label="remove image"
+                  className="upload-preview-remove"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRemoveImage();
+                  }}
+                />
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="k-drop"
+                data-kit="upload"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Ico kind="image" tone="yellow" size={40} />
+                <span><b>Click to upload image</b></span>
+                <span className="k-hint">JPG, PNG, WebP or GIF, up to 5 MB</span>
+              </button>
+            )}
+            {imageError && <div className="k-note bad">{imageError}</div>}
+            {uploadProgress > 0 && uploadProgress < 100 && <Progress value={uploadProgress} label={`Uploading... ${uploadProgress}%`} />}
+          </div>
+        </Section>
 
         {/* fee, tickets, seats */}
         <Section title="Fee, tickets and seats">

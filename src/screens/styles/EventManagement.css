@@ -262,3 +262,38 @@
   .tdcp .ev2-form .ev2-row > .k-field { flex: 1 1 100%; }
   .tdcp .ev2-form .ev2-row-btn { padding-top: 0; }
 }
+
+/* Admin event editor */
+.tdcp .ev2-form, .tdcp .ev2-form .ev2-sections { display: grid; gap: 14px; min-width: 0; }
+.tdcp .ev2-form .ev2-section {
+  min-width: 0;
+  margin: 0;
+  padding: clamp(12px, 2.5vw, 20px);
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+}
+.tdcp .ev2-form .ev2-section-title { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+.tdcp .ev2-form .ev2-section-hint { line-height: 1.45; }
+.tdcp .ev2-form .ev2-tiers > .ev2-row {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+.tdcp .ev2-form .upload-section .k-drop {
+  width: 100%;
+  min-height: 120px;
+  box-sizing: border-box;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.tdcp .ev2-form .upload-section .k-drop:hover {
+  border-color: var(--yellow);
+  background: color-mix(in srgb, var(--yellow) 12%, var(--card));
+}
+.tdcp .ev2-form .upload-preview img { aspect-ratio: 16 / 7; }
+.tdcp .ev2-form .ev2-row > .k-field { min-width: 0; }

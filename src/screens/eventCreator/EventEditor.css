@@ -1,0 +1,75 @@
+﻿.ec-editor-header {
+  padding: clamp(16px, 3vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: linear-gradient(110deg, var(--card) 40%, color-mix(in srgb, var(--yellow) 18%, var(--card)));
+}
+.ec-editor-header h1 { overflow-wrap: anywhere; }
+.ec-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+.ec-editor-main, .ec-editor-sidebar, .ec-fields {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.ec-fields { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.ec-field-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+  gap: 12px;
+}
+.ec-cover-field, .ec-question {
+  display: grid;
+  gap: 10px;
+  justify-items: stretch;
+  min-width: 0;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+}
+.ec-cover-field input { width: 100%; color: var(--ink); font: inherit; }
+.ec-cover-field input::file-selector-button {
+  font: inherit;
+  font-weight: 700;
+  color: #111;
+  background: var(--yellow);
+  border: 0;
+  border-radius: 9px;
+  padding: 8px 10px;
+  margin-inline-end: 8px;
+}
+.ec-cover-field .k-btn, .ec-question .k-btn { justify-self: start; }
+.ec-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+}
+.ec-preview-card {
+  max-width: 420px;
+  margin: 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--card);
+  overflow-wrap: anywhere;
+}
+.ec-preview-cover { width: 100%; aspect-ratio: 16 / 8; object-fit: cover; display: block; }
+.ec-preview-body { padding: 14px; }
+.ec-content-rules { margin: 0; padding-inline-start: 18px; font-size: 14px; color: var(--muted); }
+.ec-content-rules li + li { margin-top: 6px; }
+@media (min-width: 1025px) {
+  .ec-editor-sidebar { position: sticky; top: 12px; }
+}
+@media (max-width: 1024px) {
+  .ec-editor { grid-template-columns: minmax(0, 1fr); }
+}

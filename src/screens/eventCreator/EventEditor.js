@@ -9,6 +9,7 @@ import { Button, Card, Checkbox, EmptyState, Facts, Field, Input, PageHeader, Pa
 import * as ec from "./ecApi";
 import AudienceFields, { audienceError } from "../../portal/AudienceFields";
 import AgreementPanel from "./Agreement";
+import "./EventEditor.css";
 
 const EMPTY = { category: "General", title: "", description: "", image: "", venue: "", onlineLink: "", city: "", startAt: null, endAt: null, registrationCloses: null, capacity: null, questions: [], details: {}, audience: "public", audienceUniversity: null, audienceUniversityName: "", fee: { amount: 0, currency: "PKR" }, paymentAccounts: [], refundPolicy: "", refundContact: "" };
 const NEW_ACCOUNT = { method: "easypaisa", accountTitle: "", accountNumber: "", bankName: "", iban: "" };
@@ -26,9 +27,9 @@ const keyFor = (label, taken) => {
 export function EventPreview({ content: c = EMPTY, organizer }) {
   const cover = c.image || "https://images.unsplash.com/photo-1523240715632-d984bb4b970e?w=800";
   return (
-    <div aria-label="student app preview" style={{ maxWidth: 380, margin: "0 auto", border: "1px solid var(--line)", borderRadius: 24, overflow: "hidden", background: "var(--card)" }}>
-      <img src={cover} alt="" style={{ width: "100%", height: 180, objectFit: "cover", display: "block" }} />
-      <div style={{ padding: 16 }}>
+    <div aria-label="student app preview" className="ec-preview-card">
+      <img src={cover} alt="" className="ec-preview-cover" />
+      <div className="ec-preview-body">
         <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", color: "var(--ink-soft)" }}>{c.category || "General"}</div>
         <div style={{ fontFamily: "var(--heading)", fontWeight: 800, fontSize: 20, margin: "4px 0" }}>{c.title || "your event title"}</div>
         {organizer && <div style={{ fontSize: 14 }}>by {organizer}</div>}
@@ -188,44 +189,53 @@ export default function EventEditor({ wid, owner = true, workspaceName = "" }) {
   const types = meta.questionTypes || [];
   return (
     <>
-      <PageHeader title={isNew ? "create event" : c.title || "edit event"} sub={`${paid ? "free or paid events" : "free events only"}, for every student or one university's. tdc reviews every event and every change before students see it.`} />
+      <div className="ec-editor-header">
+        <PageHeader title={isNew ? "create event" : c.title || "edit event"} sub={`Preview your event as a student before submitting it for review. This workspace supports ${paid ? "free and paid events" : "free events only"}.`} />
+      </div>
       {draft?.status === "changes_requested" && draft.reviewerNotes && <div className="alert alert-error" role="alert" style={{ marginBottom: 12 }}><b>tdc asked for changes:</b> {draft.reviewerNotes}</div>}
       {draft?.status === "submitted" && <div className="alert alert-info" role="status" style={{ marginBottom: 12 }}>in review: you can edit again after tdc's review.{draft.published ? " students still see the live version." : ""}</div>}
       {status === "cancelled" && <div className="alert alert-error" role="status" style={{ marginBottom: 12 }}>this event was cancelled. registered students were told; their registrations and tickets are kept.</div>}
       {draft?.cancel?.status === "requested" && status !== "cancelled" && <div className="alert" role="status" style={{ marginBottom: 12 }}>cancellation requested: confirm it from my events, or tdc confirms it.</div>}
       {errors.length > 0 && <div className="alert alert-error" role="alert" style={{ marginBottom: 12 }}>{errors.map((e) => <div key={e}>{e}</div>)}</div>}
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.4fr) minmax(300px, 1fr)", gap: 16, alignItems: "start" }} className="ec-editor">
-        <div>
-          <Card title="content rules" icon="shield" tone="orange">
-            <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14 }}>{(meta.contentRules || []).map((r) => <li key={r}>{r}</li>)}</ul>
-          </Card>
-          <Card title="the event" icon="calendar" tone="purple">
-            <fieldset disabled={locked} style={{ border: 0, padding: 0, margin: 0 }}>
+      <div className="ec-editor">
+        <div className="ec-editor-main">
+          <Card title="Event details" icon="calendar" tone="yellow">
+            <fieldset disabled={locked} className="ec-fields">
               <Field label="category template" htmlFor="e-cat"><Select id="e-cat" value={c.category} onChange={(e) => setC((x) => ({ ...x, category: e.target.value, details: {} }))}>{(meta.categories || []).map((t) => <option key={t.name} value={t.name}>{t.name}</option>)}</Select></Field>
               <AudienceFields idPrefix="e" value={audience} locked={!!draft?.audienceLocked} onChange={(v) => setC((x) => ({ ...x, audience: v.audience, audienceUniversity: v.universityId || null, audienceUniversityName: v.universityName || "" }))} />
               <Field label="title" htmlFor="e-title"><Input id="e-title" value={c.title} maxLength={120} onChange={(e) => set("title", e.target.value)} /></Field>
               <Field label="description" hint="what students will do and get. no phone numbers, e-mails or payment details." htmlFor="e-desc"><Textarea id="e-desc" rows={6} value={c.description} maxLength={5000} onChange={(e) => set("description", e.target.value)} /></Field>
-              <Field label="cover image (JPEG, PNG or WebP, up to 5 MB)" htmlFor="e-cover">
-                <input id="e-cover" type="file" accept="image/jpeg,image/png,image/webp" disabled={locked || busy === "cover"} onChange={(e) => onCover(e.target.files?.[0])} />
-              </Field>
-              {c.image && <Button size="sm" variant="secondary" onClick={() => set("image", "")}>remove cover</Button>}
+              <div className="ec-cover-field">
+                <Field label="cover image (JPEG, PNG or WebP, up to 5 MB)" htmlFor="e-cover">
+                  <input id="e-cover" type="file" accept="image/jpeg,image/png,image/webp" disabled={locked || busy === "cover"} onChange={(e) => onCover(e.target.files?.[0])} />
+                </Field>
+                {c.image && <Button size="sm" variant="secondary" onClick={() => set("image", "")}>remove cover</Button>}
+              </div>
+              {(template?.detailFields || []).map((f) => <DetailField key={f.key} f={f} value={c.details?.[f.key]} onChange={(v) => setDetail(f.key, v)} disabled={locked} />)}
+            </fieldset>
+          </Card>
+          <Card title="Location and schedule" icon="pin" tone="purple">
+            <fieldset disabled={locked} className="ec-fields">
               <Field label="venue" hint="building and room, as students should find it" htmlFor="e-venue"><Input id="e-venue" value={c.venue} maxLength={200} onChange={(e) => set("venue", e.target.value)} /></Field>
               <Field label="online link (for online events)" htmlFor="e-online"><Input id="e-online" type="url" value={c.onlineLink} placeholder="https://" onChange={(e) => set("onlineLink", e.target.value)} /></Field>
               <Field label="city" htmlFor="e-city"><Input id="e-city" value={c.city} maxLength={80} onChange={(e) => set("city", e.target.value)} /></Field>
-              <Field label="starts (Asia/Karachi)" htmlFor="e-start"><Input id="e-start" type="datetime-local" value={ec.toKarachiInput(c.startAt)} onChange={(e) => set("startAt", ec.fromKarachiInput(e.target.value))} /></Field>
-              <Field label="ends (Asia/Karachi)" htmlFor="e-end"><Input id="e-end" type="datetime-local" value={ec.toKarachiInput(c.endAt)} onChange={(e) => set("endAt", ec.fromKarachiInput(e.target.value))} /></Field>
-              <Field label="registration closes (Asia/Karachi, optional)" htmlFor="e-close"><Input id="e-close" type="datetime-local" value={ec.toKarachiInput(c.registrationCloses)} onChange={(e) => set("registrationCloses", ec.fromKarachiInput(e.target.value))} /></Field>
-              <Field label="capacity (seats; empty = no limit)" hint={draft?.registrations ? `${draft.registrations.seatsTaken} already booked: capacity can't go lower` : ""} htmlFor="e-cap"><Input id="e-cap" type="number" min={1} value={c.capacity ?? ""} onChange={(e) => set("capacity", e.target.value === "" ? null : Number(e.target.value))} /></Field>
-              {(template?.detailFields || []).map((f) => <DetailField key={f.key} f={f} value={c.details?.[f.key]} onChange={(v) => setDetail(f.key, v)} disabled={locked} />)}
+              <div className="ec-field-pair">
+                <Field label="starts (Asia/Karachi)" htmlFor="e-start"><Input id="e-start" type="datetime-local" value={ec.toKarachiInput(c.startAt)} onChange={(e) => set("startAt", ec.fromKarachiInput(e.target.value))} /></Field>
+                <Field label="ends (Asia/Karachi)" htmlFor="e-end"><Input id="e-end" type="datetime-local" value={ec.toKarachiInput(c.endAt)} onChange={(e) => set("endAt", ec.fromKarachiInput(e.target.value))} /></Field>
+              </div>
+              <div className="ec-field-pair">
+                <Field label="registration closes (Asia/Karachi, optional)" htmlFor="e-close"><Input id="e-close" type="datetime-local" value={ec.toKarachiInput(c.registrationCloses)} onChange={(e) => set("registrationCloses", ec.fromKarachiInput(e.target.value))} /></Field>
+                <Field label="capacity (seats; empty = no limit)" hint={draft?.registrations ? `${draft.registrations.seatsTaken} already booked: capacity can't go lower` : ""} htmlFor="e-cap"><Input id="e-cap" type="number" min={1} value={c.capacity ?? ""} onChange={(e) => set("capacity", e.target.value === "" ? null : Number(e.target.value))} /></Field>
+              </div>
             </fieldset>
           </Card>
           {paid && <PaidCard c={c} set={set} setC={setC} setAccount={setAccount} caps={paid.caps} locked={locked} priceLocked={!!draft?.registrations?.seatsTaken}
             agreement={<AgreementPanel wid={wid} status={paid.agreement} owner={owner} workspaceName={workspaceName} onAccepted={(a) => setPaid((p) => ({ ...p, agreement: a || { ...p.agreement, accepted: true } }))} />} />}
-          <Card title="registration questions" icon="file" tone="blue">
+          <Card title="Registration questions" icon="file" tone="blue">
             <p className="muted" style={{ marginTop: 0, fontSize: 14 }}>students register with their tdc account: tdc asks for their name and university (and an optional student ID only tdc sees). you see names and universities. a student's phone and e-mail (the ones on their tdc account) reach you only if they tick "share my contact details with the organizer". don't ask for phone numbers or e-mails in your questions.</p>
-            <fieldset disabled={locked} style={{ border: 0, padding: 0, margin: 0 }}>
+            <fieldset disabled={locked} className="ec-fields">
               {(c.questions || []).map((q, i) => (
-                <div key={i} style={{ border: "1px solid var(--line)", borderRadius: 12, padding: 12, marginBottom: 8 }}>
+                <div key={i} className="ec-question">
                   <Field label={`question ${i + 1}`} htmlFor={`q-${i}`}><Input id={`q-${i}`} value={q.label} maxLength={80} onChange={(e) => setQuestion(i, { label: e.target.value })} /></Field>
                   <Field label="answer type" htmlFor={`qt-${i}`}><Select id={`qt-${i}`} value={q.type} onChange={(e) => setQuestion(i, { type: e.target.value })}>{types.map((t) => <option key={t} value={t}>{QUESTION_LABEL[t] || t}</option>)}</Select></Field>
                   {["select", "multiselect"].includes(q.type) && <Field label="choices (one per line)" htmlFor={`qo-${i}`}><Textarea id={`qo-${i}`} value={(q.options || []).join("\n")} onChange={(e) => setQuestion(i, { options: e.target.value.split("\n").map((x) => x.trim()).filter(Boolean) })} /></Field>}
@@ -240,9 +250,9 @@ export default function EventEditor({ wid, owner = true, workspaceName = "" }) {
             </fieldset>
           </Card>
           {!locked && (
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "12px 0" }}>
-              <Button variant="secondary" loading={busy === "save"} onClick={onSave}>save draft</Button>
-              <Button loading={busy === "submit"} onClick={onSubmit}>{draft?.published ? "submit changes for review" : "submit for review"}</Button>
+            <div className="ec-editor-actions">
+              <Button variant="secondary" loading={busy === "save"} disabled={!!busy} onClick={onSave}>save draft</Button>
+              <Button loading={busy === "submit"} disabled={!!busy} onClick={onSubmit}>{draft?.published ? "submit changes for review" : "submit for review"}</Button>
             </div>
           )}
           {draft?.revisions?.length > 0 && (
@@ -251,8 +261,13 @@ export default function EventEditor({ wid, owner = true, workspaceName = "" }) {
             </Card>
           )}
         </div>
-        <div style={{ position: "sticky", top: 12 }}>
-          <Card title="preview" icon="eye" tone="sky"><EventPreview content={c} /></Card>
+        <aside className="ec-editor-sidebar" aria-label="Event preview and guidance">
+          <Card title="Student preview" icon="eye" tone="sky"><EventPreview content={c} organizer={workspaceName} /></Card>
+          {!!meta.contentRules?.length && (
+            <Card title="Content rules" icon="shield" tone="orange">
+              <ul className="ec-content-rules">{meta.contentRules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+            </Card>
+          )}
           {draft?.published && draft.publishedContent && (draft.editUnderReview || draft.hasUnpublishedChanges) && (
             <Card title="live now" icon="check" tone="green">
               <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>students see this version until tdc approves your changes.</p>
@@ -260,7 +275,7 @@ export default function EventEditor({ wid, owner = true, workspaceName = "" }) {
             </Card>
           )}
           {draft?.published && <Card title="status" icon="chart" tone="green"><Facts rows={[["published", ec.karachi(draft.published.at)], ["seats booked", draft.registrations?.seatsTaken], ["seats left", draft.registrations?.seatsLeft == null ? "no limit" : draft.registrations.seatsLeft]]} /></Card>}
-        </div>
+        </aside>
       </div>
     </>
   );

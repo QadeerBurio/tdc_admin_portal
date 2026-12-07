@@ -449,11 +449,12 @@ const EventManagement = () => {
         onClose={() => setOpenDialog(false)}
         size="lg"
         title={dialogTitle}
+        sub={dialogType === "view" ? undefined : "Set the audience, cover, and registration options for the student app."}
         icon={dialogType === "create" ? "plus" : dialogType === "edit" ? "edit" : "eye"}
         tone={dialogType === "view" ? "purple" : "yellow"}
         footer={dialogType !== "view" ? <>
           <Button variant="secondary" onClick={() => setOpenDialog(false)}>cancel</Button>
-          <Button onClick={handleSubmit} loading={submitting} disabled={submitting || templatesState !== "ready" || !form}>
+          <Button icon="check" onClick={handleSubmit} loading={submitting} disabled={submitting || templatesState !== "ready" || !form}>
             {dialogType === "create" ? "create event" : "update event"}
           </Button>
         </> : null}
