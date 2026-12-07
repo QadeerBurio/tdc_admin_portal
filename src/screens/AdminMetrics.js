@@ -58,16 +58,34 @@ function MetricsTab() {
   );
 }
 
-export default function AdminMetrics() {
-  const [tab, setTab] = useState("metrics");
+const analyticsTabs = [
+  { id: "metrics", label: "metrics", icon: "chart" },
+  { id: "engagement", label: "engagement details", icon: "heart" },
+  { id: "more", label: "resume studio & employers", icon: "file" },
+];
+
+export default function AdminMetrics({ initialTab = "metrics", showAnalytics = true, overview, additionalTabs = [] }) {
+  const [tab, setTab] = useState(initialTab);
+  const tabs = [
+    ...(overview ? [{ id: "overview", label: "overview", icon: "chart" }] : []),
+    ...(showAnalytics ? analyticsTabs : []),
+    ...additionalTabs,
+  ];
+  const selected = tabs.some((item) => item.id === tab) ? tab : tabs[0]?.id;
+  if (!selected) return null;
   return (
     <div className="tdcp k-page" data-screen="admin-metrics">
-      {tab === "metrics" && <PageHeader title="metrics" sub="one definition per number (tap the i). counted from confirmed records, in Karachi time, without deleted or test accounts." />}
-      <Tabs label="metrics sections" value={tab} onChange={setTab}
-        tabs={[{ id: "metrics", label: "metrics", icon: "chart" }, { id: "engagement", label: "engagement details", icon: "heart" }, { id: "more", label: "resume studio & employers", icon: "file" }]} />
-      {tab === "metrics" && <MetricsTab />}
-      {tab === "engagement" && <EngagementMetrics />}
-      {tab === "more" && <AdminOverview only={["resumeStudio", "employers"]} />}
+      <div className="k-card am-section-tabs">
+        <Tabs label="metrics sections" value={selected} onChange={setTab} tabs={tabs} />
+      </div>
+      {selected === "overview" && overview(() => setTab("metrics"))}
+      {selected === "metrics" && <>
+        <PageHeader title="metrics" sub="Compare confirmed metrics in Karachi time. Open the information icon for each definition." />
+        <MetricsTab />
+      </>}
+      {selected === "engagement" && <EngagementMetrics />}
+      {selected === "more" && <AdminOverview only={["resumeStudio", "employers"]} />}
+      {additionalTabs.find((item) => item.id === selected)?.content}
     </div>
   );
 }

@@ -73,7 +73,7 @@ import AdminTeam from "./AdminTeam";
 import AdminResumeMetrics from "./AdminResumeMetrics"; // P3d
 // pilot pages show only once their pilot is set up on the server: Surprise Boxes, First Hire Free, hire disputes
 const FHF_PAGES = ["free_hire_trials"]; // company verifications: every employer (on.company)
-const adminMenuFor = (on) => ADMIN_MENU.map((s) => ({ ...s, items: s.items.filter((i) => (i[0] !== "surplus_ops" || on.surplus) && (!FHF_PAGES.includes(i[0]) || on.fhf) && (i[0] !== "hire_disputes" || on.disputes) && (i[0] !== "ratings_reports" || on.ratings) && (i[0] !== "admin_actions" || on.actions) && (i[0] !== "features" || on.features) && (i[0] !== "loyalty_programs" || on.loyaltyPrograms) && (i[0] !== "hiring_overview" || on.hiring) && (i[0] !== "hiring_plans" || on.plans) && (i[0] !== "company_verifications" || on.company) && (i[0] !== "universities" || on.universities) && (i[0] !== "admissions" || on.admissions) && (i[0] !== "store_connections" || on.storeConnections) && (!["organizer_applications", "event_reviews", "event_disputes", "event_refunds"].includes(i[0]) || on.eventCreator)) })).filter((s) => s.items.length > 0);
+const adminMenuFor = (on) => ADMIN_MENU.map((s) => ({ ...s, items: s.items.filter((i) => (i[0] !== "surplus_ops" || on.surplus) && (!FHF_PAGES.includes(i[0]) || on.fhf) && (i[0] !== "hire_disputes" || on.disputes) && (i[0] !== "ratings_reports" || on.ratings) && (i[0] !== "features" || on.features) && (i[0] !== "loyalty_programs" || on.loyaltyPrograms) && (i[0] !== "hiring_overview" || on.hiring) && (i[0] !== "hiring_plans" || on.plans) && (i[0] !== "company_verifications" || on.company) && (i[0] !== "universities" || on.universities) && (i[0] !== "admissions" || on.admissions) && (i[0] !== "store_connections" || on.storeConnections) && (!["organizer_applications", "event_reviews", "event_disputes", "event_refunds"].includes(i[0]) || on.eventCreator)) })).filter((s) => s.items.length > 0);
 
 
 // Today's date in Karachi as YYYY-MM-DD (the drops schedule uses the same key)
@@ -92,6 +92,7 @@ export default function AdminDashboard() {
 
   const { role: profileRole, id: profileId } = useParams();
   const location = useLocation();
+  const [overviewVisit, setOverviewVisit] = useState(0);
   const [activePage, setActivePageRaw] = useState(() => resolvePage(location.state?.page || ROLE_PAGE[profileRole] || "dashboard")[0]);
   const [offersTab, setOffersTab] = useState(() => resolvePage(location.state?.page)[1] || location.state?.tab || "all");
   const setActivePage = useCallback((id) => {
@@ -379,15 +380,24 @@ export default function AdminDashboard() {
   };
   // the browser tab says which page this is (the menu name)
   useEffect(() => {
-    const label = pageLabel(activePage);
+    const label = pageLabel(activePage) || (["engagement_metrics", "app_growth", "resume_metrics", "admin_actions"].includes(activePage) ? "overview" : "");
     document.title = label ? `${label} · tdc admin` : "tdc admin";
   }, [activePage]);
 
   // the menu as it is now (pilot pages only when set up); the overview links only to pages that are in it
   // Phase A: only the pages this admin may open (GET /api/admin/me/access); an older server: every page, as before
-  const adminMenu = adminMenuFor({ surplus: surplusMenu, fhf: fhfMenu, disputes: disputesMenu, ratings: ratingsMenu, actions: actionsMenu, features: featuresMenu, loyaltyPrograms: loyaltyProgramsMenu, hiring: hiringMenu, plans: plansMenu, company: companyMenu, universities: universitiesMenu, admissions: admissionsMenu, storeConnections: storeConnectionsMenu, eventCreator: eventCreatorMenu });
-  const allowedMenu = adminMenu.map((s) => ({ ...s, items: s.items.filter((i) => access.canOpen(i[0])) })).filter((s) => s.items.length > 0);
+  const adminMenu = adminMenuFor({ surplus: surplusMenu, fhf: fhfMenu, disputes: disputesMenu, ratings: ratingsMenu, features: featuresMenu, loyaltyPrograms: loyaltyProgramsMenu, hiring: hiringMenu, plans: plansMenu, company: companyMenu, universities: universitiesMenu, admissions: admissionsMenu, storeConnections: storeConnectionsMenu, eventCreator: eventCreatorMenu });
+  const canSeeAnalytics = access.canOpen("business_overview");
+  const canSeeAudit = actionsMenu && access.canOpen("admin_actions");
+  const allowedMenu = adminMenu.map((s) => ({
+    ...s,
+    items: s.items.filter(([id]) => id === "business_overview" ? canSeeAnalytics || canSeeAudit : access.canOpen(id)),
+  })).filter((s) => s.items.length > 0);
   const allowedPages = allowedMenu.flatMap((s) => s.items.map((i) => i[0]));
+  const metricTab = {
+    business_overview: "overview", engagement_metrics: "metrics", app_growth: "app_growth",
+    resume_metrics: "resume_metrics", admin_actions: "admin_actions",
+  }[activePage];
   const n = (v) => (isFetching ? <span className="tdcp-skel" /> : fmt(v));
   // "including suspended: N" when suspended / banned accounts are left out of the number
   const susp = (k, plain) => { const all = stats.withSuspended?.[k]; return all != null && all !== stats[k] ? `including suspended: ${fmt(all)}` : plain; };
@@ -481,6 +491,25 @@ export default function AdminDashboard() {
     if (access.level === "suspended") return <NoAccess paused />;
     if (access.loaded && !access.canOpen(activePage)) return <NoAccess />;
     switch (activePage) {
+      case "business_overview":
+      case "engagement_metrics":
+      case "app_growth":
+      case "resume_metrics":
+      case "admin_actions": {
+        if (!canSeeAnalytics && !canSeeAudit) return <NoAccess />;
+        const tabs = [
+          ...(canSeeAnalytics ? [
+            { id: "app_growth", label: "app growth", icon: "chart", content: <AdminAppGrowth /> },
+            { id: "resume_metrics", label: "resume metrics", icon: "file", content: <AdminResumeMetrics /> },
+          ] : []),
+          ...(canSeeAudit ? [{ id: "admin_actions", label: "admin actions", icon: "receipt", content: <AdminActions /> }] : []),
+        ];
+        return <AdminMetrics key={`${activePage}:${overviewVisit}`} initialTab={metricTab} showAnalytics={canSeeAnalytics} additionalTabs={tabs}
+          overview={canSeeAnalytics ? (openMetrics) => <AdminHome
+            go={(id) => id === "engagement_metrics" ? openMetrics() : go(id)}
+            pages={access.canOpen("student_verifications") ? [...allowedPages, "student_verifications"] : allowedPages}
+          /> : undefined} />;
+      }
       case "dashboard":
         return renderDashboard();
 
@@ -491,7 +520,6 @@ export default function AdminDashboard() {
       case "hiring_funnel": return <HiringFunnel />;
       case "hire_disputes": return <HireDisputes />;
       case "ratings_reports": return <RatingsReports />;
-      case "admin_actions": return <AdminActions />;
       case "universities": return <AdminUniversities />;
       case "features": return <AdminFeatures />;
       case "safety": return <AdminSafety />;
@@ -499,8 +527,6 @@ export default function AdminDashboard() {
       case "hiring_overview": return <HiringOverview />;
       case "surplus_ops": return <SurplusOps />;
       case "company_verifications": return <CompanyVerifications />;
-      case "business_overview": return <AdminHome go={go} pages={allowedPages} />;
-      case "resume_metrics": return <AdminResumeMetrics />;
       case "team_access": return <AdminTeam />;
       case "free_hire_trials": return <FreeHireTrials />;
       case "hiring_plans": return <AdminHiringPlans />;
@@ -532,8 +558,6 @@ export default function AdminDashboard() {
 
       // 🆕 ENGAGEMENT
       case "engagement_drops": return <DropsSchedule />;
-      case "engagement_metrics": return <AdminMetrics />;
-      case "app_growth": return <AdminAppGrowth />;
       case "engagement_rewards": return <RewardsAdmin />;
       case "engagement_test_push": return <TestPush />;
 
@@ -554,8 +578,11 @@ export default function AdminDashboard() {
     <div className={`tdcp tdcp-shell${isMobileMenuOpen ? " nav-open" : ""}`}>
       <PortalNav
         menu={allowedMenu}
-        active={activePage}
-        onSelect={go}
+        active={metricTab ? "business_overview" : activePage}
+        onSelect={(id) => {
+          if (id === "business_overview") setOverviewVisit((visit) => visit + 1);
+          go(id === "business_overview" && !canSeeAnalytics ? "admin_actions" : id);
+        }}
         collapsible
         searchable
         storageKey={`tdc.admin.nav.${user?._id || user?.id || "admin"}`}
@@ -574,7 +601,7 @@ export default function AdminDashboard() {
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
         <header className="tdcp-topbar">
           <img src={logoInk} alt="tdc." />
-          <span style={{ fontWeight: 700, fontSize: 14 }}>{pageLabel(activePage) || "admin"}</span>
+          <span style={{ fontWeight: 700, fontSize: 14 }}>{metricTab ? "overview" : pageLabel(activePage) || "admin"}</span>
           <button type="button" className="tdcp-icon-btn" onClick={() => setIsMobileMenuOpen(true)} aria-label="open menu" aria-expanded={isMobileMenuOpen} style={{ width: 44, height: 44, borderRadius: 22, border: "1px solid var(--line)", background: "var(--card)" }}>
             <Ico kind="menu" tone="plain" size={20} />
           </button>

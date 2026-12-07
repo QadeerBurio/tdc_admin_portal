@@ -134,3 +134,6 @@
   .tdcp .am-breakdown th, .tdcp .am-breakdown td { padding: 8px 10px; }
   .tdcp .am-breakdown thead tr:last-child th { min-width: 96px; }
 }
+
+.tdcp .am-section-tabs { padding-inline: 8px; }
+.tdcp .am-section-tabs .k-tabs { border-bottom: 0; }

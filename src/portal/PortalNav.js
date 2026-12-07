@@ -15,10 +15,6 @@ export const ADMIN_MENU = [
     items: [
       ["dashboard", "dashboard", "home", "orange"],
       ["business_overview", "overview", "chart", "green"],
-      ["engagement_metrics", "metrics", "chart", "blue"],
-      ["app_growth", "app growth", "chart", "green"], // feat/app-growth: downloads, uninstalls, sign-ups, feature use
-      ["resume_metrics", "resume metrics", "chart", "sky"], // P3d: templates, applications, interviews, public pages
-      ["admin_actions", "admin actions", "receipt", "ink"], // the audit log
     ],
   },
   {
