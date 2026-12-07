@@ -417,28 +417,32 @@ export default function AdminDashboard() {
     { id: "booking", label: "AI travel plans", value: n(stats.bookings), sub: "all time", icon: "plane", tone: "sky" },
   ];
   const TODO = [
-    { id: "brand_approval", label: "brand approvals waiting", count: pendingApprovals },
-    { id: "card_manager", label: "card requests", count: isFetching ? null : stats.pendingCards },
+    { id: "brand_approval", label: "brand approvals waiting", icon: "store", tone: "orange", count: pendingApprovals },
+    { id: "card_manager", label: "card requests", icon: "card", tone: "sky", count: isFetching ? null : stats.pendingCards },
   ];
   const firstName = (user?.name || "").trim().split(/\s+/)[0];
-  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Karachi" });
 
   const renderDashboard = () => (
-    <>
-      <div className="tdcp-head">
+    <div className="admin-dashboard-board">
+      <div className="tdcp-head admin-dashboard-hero">
         <div>
           <p className="tdcp-hello"><img src={dotSorted} alt="" />hey{firstName ? ` ${firstName}` : ""} · {today}</p>
-          <h1 className="tdcp-title">the whole crew, at a glance<span className="dot" aria-hidden="true">.</span></h1>
+          <h1 className="tdcp-title">Admin dashboard<span className="dot" aria-hidden="true">.</span></h1>
         </div>
         <div className="tdcp-actions">
+          {canSeeAnalytics && <button type="button" className="tdcp-btn tdcp-btn-secondary" onClick={() => go("business_overview")}>View overview</button>}
           {access.canOpen("offers") && <button type="button" className="tdcp-btn tdcp-btn-primary" onClick={() => go("offer")}>create offer</button>}
         </div>
       </div>
 
-      <section aria-label="headline numbers" className="tdcp-grid-big">
+      <section aria-label="headline numbers" className="tdcp-grid-big admin-dashboard-headlines">
         {BIG.filter((s) => access.canOpen(s.id)).map((s) => ( /* Phase A: only cards for their areas */
           <button type="button" key={s.id} className={`tdcp-stat${s.dark ? " dark" : ""}`} onClick={() => go(s.id)}>
-            <div className="ico"><Ico kind={s.icon} tone={s.dark ? "yellow" : s.tone} size={52} /></div>
+            <div className="admin-dashboard-stat-top">
+              <Ico kind={s.icon} tone={s.dark ? "yellow" : s.tone} size={43} />
+              <Ico kind="chevronRight" tone={s.dark ? "yellow" : "plain"} size={17} />
+            </div>
             <div className="lbl">{s.label}</div>
             <div className="num"><CountUp value={s.value} /></div>
             <div className="sub">{s.sub}</div>
@@ -446,31 +450,25 @@ export default function AdminDashboard() {
         ))}
       </section>
 
-      <section aria-label="more numbers" className="tdcp-grid-small">
-        {SMALL.filter((s) => access.canOpen(s.id)).map((s) => (
-          <button type="button" key={s.id + s.label} className="tdcp-stat small" onClick={() => go(s.id)}>
-            <div className="ico"><Ico kind={s.icon} tone={s.tone} size={40} /></div>
-            <div className="lbl">{s.label}</div>
-            <div className="num"><CountUp value={s.value} /></div>
-            <div className="sub">{s.sub}</div>
-          </button>
-        ))}
-      </section>
-
-      <div className="tdcp-grid-2">
-        <section className="tdcp-card" style={{ overflow: "hidden" }}>
-          <div className="tdcp-card-head"><h2>needs your attention</h2></div>
-          {TODO.filter((t) => access.canOpen(t.id)).map((t) => (
-            <button type="button" key={t.label} className="tdcp-row" onClick={() => go(t.id)}>
-              <span style={{ fontWeight: 600, fontSize: 14.5 }}>{t.label}</span>
-              <span className={`tdcp-count${!t.count ? " zero" : ""}`}>{t.count == null ? "–" : fmt(t.count)}</span>
-            </button>
-          ))}
-        </section>
-        <section className="tdcp-soft">
-          <h2 style={{ margin: 0, fontWeight: 700, fontSize: 19 }}>today's drop</h2>
+      <div className="tdcp-grid-2 admin-dashboard-operations">
+        {TODO.some((item) => access.canOpen(item.id)) && (
+          <section className="tdcp-card admin-dashboard-attention">
+            <div className="tdcp-card-head"><h2>needs your attention</h2></div>
+            {TODO.filter((t) => access.canOpen(t.id)).map((t) => (
+              <button type="button" key={t.label} className="tdcp-row" onClick={() => go(t.id)}>
+                <span className="admin-dashboard-task"><Ico kind={t.icon} tone={t.tone} size={32} />{t.label}</span>
+                <span className={`tdcp-count${!t.count ? " zero" : ""}`}>{t.count == null ? "–" : fmt(t.count)}</span>
+              </button>
+            ))}
+          </section>
+        )}
+        <section className="tdcp-soft admin-dashboard-drop">
+          <div className="admin-dashboard-task">
+            <Ico kind="star" tone="yellow" size={36} />
+            <h2>Today's drop</h2>
+          </div>
           {todayDrop === undefined ? (
-            <p style={{ margin: "10px 0 0" }}><span className="tdcp-skel" style={{ width: 220 }} /></p>
+            <p style={{ margin: "10px 0 0" }}><span className="tdcp-skel admin-dashboard-drop-loading" /></p>
           ) : todayDrop ? (
             <>
               <p style={{ margin: "10px 0 0", fontFamily: "var(--heading)", fontWeight: 700, fontSize: 18 }}>{todayDrop.title}</p>
@@ -482,7 +480,18 @@ export default function AdminDashboard() {
           {access.canOpen("engagement_drops") && <button type="button" className="tdcp-btn tdcp-btn-secondary" style={{ marginTop: 14, borderColor: "var(--card)" }} onClick={() => go("engagement_drops")}>drops schedule</button>}
         </section>
       </div>
-    </>
+      <section aria-label="more numbers" className="tdcp-grid-small admin-dashboard-directory">
+        {SMALL.filter((s) => access.canOpen(s.id)).map((s) => (
+          <button type="button" key={s.id + s.label} className="tdcp-stat small" onClick={() => go(s.id)}>
+            <div className="ico"><Ico kind={s.icon} tone={s.tone} size={33} /></div>
+            <div className="lbl">{s.label}</div>
+            <div className="num"><CountUp value={s.value} /></div>
+            <div className="sub">{s.sub}</div>
+          </button>
+        ))}
+      </section>
+
+    </div>
   );
 
   // Render Content
