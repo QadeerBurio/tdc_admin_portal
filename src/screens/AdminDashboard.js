@@ -414,7 +414,6 @@ export default function AdminDashboard() {
     { id: "events", label: "your events", value: n(stats.events), sub: `${fmt(stats.eventRegistrations)} registrations (events you created)`, icon: "calendar", tone: "purple" },
     { id: "card_manager", label: "approved cards", value: n(stats.approvedCards), sub: `${fmt(stats.pendingCards)} pending`, icon: "card", tone: "pink" },
     { id: "travelers", label: "travelers", value: n(stats.travelers), sub: susp("travelers", "all time"), icon: "compass", tone: "coral" },
-    { id: "booking", label: "AI travel plans", value: n(stats.bookings), sub: "all time", icon: "plane", tone: "sky" },
   ];
   const TODO = [
     { id: "brand_approval", label: "brand approvals waiting", icon: "store", tone: "orange", count: pendingApprovals },
