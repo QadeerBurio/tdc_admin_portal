@@ -35,8 +35,38 @@ function universityKey(user) {
   return id ? String(id) : name ? `name:${name}` : NO_UNIVERSITY;
 }
 
-export function universityOptions(users) {
-  return countedOptions(users, universityKey, (u) => (u.university?.name || u.universityName || "unnamed university").trim(), NO_UNIVERSITY, "no university");
+const directoryName = (value) => normalized(String(value || "").normalize("NFKD").replace(/\p{M}/gu, "")
+  .replace(/&/g, " and ").replace(/[^a-zA-Z0-9]+/g, " "));
+
+export function directoryUniversityResolver(directory) {
+  const byId = new Map();
+  const byName = new Map();
+  for (const university of directory) {
+    if (!university.id) continue;
+    byId.set(String(university.id), university);
+    for (const name of [university.name, ...(university.aliases || [])]) {
+      const key = directoryName(name);
+      if (!key) continue;
+      if (!byName.has(key)) byName.set(key, university);
+      else if (byName.get(key)?.id !== university.id) byName.set(key, null);
+    }
+  }
+  return (user) => {
+    const current = user.university;
+    const match = byId.get(String(current?._id || current?.id || current || ""))
+      || byName.get(directoryName(user.universityName || current?.name));
+    return match ? { ...user, university: { _id: match.id, name: match.name } } : user;
+  };
+}
+
+export function universityOptions(users, directory = []) {
+  const options = countedOptions(users, universityKey, (u) => (u.university?.name || u.universityName || "unnamed university").trim(), NO_UNIVERSITY, "no university");
+  if (!directory.length) return options;
+  const counts = new Map(options.map((o) => [o.value, o.count]));
+  return [
+    ...directory.filter((u) => u.id).map((u) => ({ value: String(u.id), label: u.name, count: counts.get(String(u.id)) || 0 })),
+    ...options.filter((o) => o.value === NO_UNIVERSITY || o.value.startsWith("name:")),
+  ];
 }
 
 export function matchesUniversity(user, filter) {

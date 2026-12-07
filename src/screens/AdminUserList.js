@@ -1,6 +1,6 @@
 // AdminUserList.js: all students / brands / employers / travelers (design/portal/AdStudents, AdBrands, AdEmployers, AdTravelers),
 // quick view, brand offer QR codes and redemptions.
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { downloadBrandLogoReport } from "../services/brandLogoReport";
 import * as XLSX from "xlsx";
 import { useNavigate } from "react-router-dom";
@@ -14,7 +14,8 @@ import "./styles/AdminUserList.css";
 import { redemptionPlace } from "../portal/storeBadge";
 import { API_ORIGIN } from "../config/api";
 import trialApi from "../services/trialApi";
-import { formatIds, universityOptions, matchesUniversity, cityOptions, matchesCity, copyText } from "../portal/idSelection";
+import { loadUniversities } from "../services/universitiesApi";
+import { formatIds, universityOptions, matchesUniversity, directoryUniversityResolver, cityOptions, matchesCity, copyText } from "../portal/idSelection";
 import PartnerPortalAccess from "../portal/PartnerPortalAccess";
 import { useAdminCan } from "../portal/adminAccess";
 
@@ -33,6 +34,15 @@ const APP_TONE = { pending: "orange", reviewed: "blue", shortlisted: "green", in
 // heading: the page title (default "all students" etc.); initialStatus: "pending" opens on the accounts waiting for approval
 export default function AdminUserList({ role, title, heading = "", initialStatus = "all" }) {
   const [users, setUsers] = useState([]);
+  const [directory, setDirectory] = useState([]);
+  useEffect(() => {
+    if (role !== "student") return;
+    let active = true;
+    loadUniversities().then((list) => { if (active) setDirectory(list.filter((entry) => entry.id)); });
+    return () => { active = false; };
+  }, [role]);
+  const resolveUniversity = useMemo(() => directoryUniversityResolver(directory), [directory]);
+  const studentRows = useMemo(() => role === "student" ? users.map(resolveUniversity) : users, [role, users, resolveUniversity]);
   // employers: is their company verified for First Hire Free? (null when that pilot isn't set up)
   const [companyStatus, setCompanyStatus] = useState(null);
   useEffect(() => { if (role === "employee") trialApi.companyStatus().then(setCompanyStatus); }, [role]);
@@ -524,7 +534,7 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
     if (currentPage > 1) goToPage(currentPage - 1);
   };
 
-  const filteredAndSortedUsers = users
+  const filteredAndSortedUsers = studentRows
     .filter((user) => {
       const matchesSearch =
         user.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -623,7 +633,7 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
     if (ok) { setCopyFallback(""); toast(`copied ${order.length} id${order.length === 1 ? "" : "s"}`); }
     else { setCopyFallback(text); toast("could not copy automatically: select the text below and copy it"); }
   };
-  const uniOptions = role === "student" ? universityOptions(users) : [];
+  const uniOptions = role === "student" ? universityOptions(studentRows, directory) : [];
   const cities = role === "student" ? cityOptions(users) : [];
   const clearFilters = () => {
     setSearchTerm("");

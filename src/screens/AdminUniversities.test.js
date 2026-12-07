@@ -70,7 +70,7 @@ test("add a university, edit, hide", async () => {
 
 test("unmatched names: suggestions grouped by confidence, bulk match with a confirm, add as new; reading changes nothing", async () => {
   universitiesApi.unmatched.mockResolvedValue([
-    { id: "o1", name: "iobm karachi", students: 3, confidence: "high", score: 1, reason: "short name / initials", suggestion: { id: "u1", name: IOBM.name, shortName: "IoBM", city: "Karachi" }, alternatives: [] },
+    { id: "o1", name: "iobm karachi", students: 3, confidence: "high", exact: true, score: 1, reason: "short name / initials", suggestion: { id: "u1", name: IOBM.name, shortName: "IoBM", city: "Karachi" }, alternatives: [] },
     { id: "o2", name: "Some Old College", students: 1, confidence: "none", score: 0.3, reason: "", suggestion: null, alternatives: [] },
   ]);
   universitiesApi.unmatchedSummary.mockResolvedValue({ unmatched: 2, students: 4, matchedToday: 0 });

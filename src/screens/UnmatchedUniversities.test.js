@@ -15,9 +15,9 @@ const UETL = { id: "u4", name: "University of Engineering & Technology, Lahore",
 const UETP = { id: "u5", name: "University of Engineering & Technology, Peshawar", shortName: "UET", city: "Peshawar" };
 const HUM = { id: "u6", name: "University of Home Economics, Lahore", shortName: "", city: "Lahore" };
 const ROWS = [
-  { id: "o1", name: "iobm karachi", students: 3, confidence: "high", score: 1, reason: "short name / initials", suggestion: IOBM, alternatives: [] },
-  { id: "o2", name: "NED Univ", students: 2, confidence: "high", score: 1, reason: "a known other name", suggestion: NED, alternatives: [] },
-  { id: "o3", name: "Karachi University", students: 1, confidence: "high", score: 1, reason: "a known other name", suggestion: KU, alternatives: [] },
+  { id: "o1", name: "iobm karachi", students: 3, confidence: "high", exact: true, score: 1, reason: "short name / initials", suggestion: IOBM, alternatives: [] },
+  { id: "o2", name: "NED Univ", students: 2, confidence: "high", exact: true, score: 1, reason: "a known other name", suggestion: NED, alternatives: [] },
+  { id: "o3", name: "Karachi University", students: 1, confidence: "high", exact: true, score: 1, reason: "a known other name", suggestion: KU, alternatives: [] },
   { id: "o4", name: "UET", students: 4, confidence: "medium", score: 1, reason: "short name / initials, but also close to …Peshawar", suggestion: UETL, alternatives: [{ ...UETP, score: 1 }] },
   { id: "o5", name: "Some Old College", students: 1, confidence: "none", score: 0.32, reason: "", suggestion: null, alternatives: [{ ...HUM, score: 0.32 }] },
 ];

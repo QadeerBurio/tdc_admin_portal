@@ -37,7 +37,7 @@ export default function UnmatchedUniversities({ onAddNew, reloadKey = 0 }) {
       .then((d) => {
         const list = Array.isArray(d) ? d : [];
         setRows(list);
-        setPicked(Object.fromEntries(list.filter((r) => r.confidence === "high" && r.suggestion).map((r) => [r.id, true])));
+        setPicked(Object.fromEntries(list.filter((r) => r.exact && r.suggestion).map((r) => [r.id, true])));
         setChoice(Object.fromEntries(list.filter((r) => r.suggestion).map((r) => [r.id, r.suggestion])));
       })
       .catch((e) => { toast(e.message, "bad"); setRows([]); });
@@ -55,6 +55,7 @@ export default function UnmatchedUniversities({ onAddNew, reloadKey = 0 }) {
     return g;
   }, [rows]);
   const selected = groups.high.filter((r) => picked[r.id]);
+  const exact = groups.high.filter((r) => r.exact);
   const selectedStudents = selected.reduce((a, r) => a + (r.students || 0), 0);
   const allTicked = groups.high.length > 0 && selected.length === groups.high.length;
 
@@ -68,12 +69,19 @@ export default function UnmatchedUniversities({ onAddNew, reloadKey = 0 }) {
   const matchBulk = async () => {
     setBusy(true);
     try {
-      const d = await universitiesApi.matchBulk(selected.map((r) => ({ id: r.id, toId: r.suggestion.id })));
-      const failed = d?.failed || [];
-      toast(`${plural(d.matched, "name")} matched, ${plural(d.students, "student")} moved${failed.length ? `; ${failed.length} not matched: ${failed.slice(0, 3).map((f) => f.message).join("; ")}` : ""}`, failed.length ? "bad" : "ok");
+      const items = selected.map((r) => ({ id: r.id, toId: r.suggestion.id }));
+      const totals = { matched: 0, students: 0, failed: [] };
+      for (let i = 0; i < items.length; i += 200) {
+        const result = await universitiesApi.matchBulk(items.slice(i, i + 200));
+        totals.matched += result.matched;
+        totals.students += result.students;
+        totals.failed.push(...(result.failed || []));
+      }
+      const { matched, students, failed } = totals;
+      toast(`${plural(matched, "name")} matched, ${plural(students, "student")} moved${failed.length ? `; ${failed.length} not matched: ${failed.slice(0, 3).map((f) => f.message).join("; ")}` : ""}`, failed.length ? "bad" : "ok");
       setBulk(false);
       load();
-    } catch (e) { toast(e.message, "bad"); } finally { setBusy(false); }
+    } catch (e) { toast(e.message, "bad"); setBulk(false); load(); } finally { setBusy(false); }
   };
   const matchOne = async () => {
     setBusy(true);
@@ -103,7 +111,7 @@ export default function UnmatchedUniversities({ onAddNew, reloadKey = 0 }) {
         <StatCard label="students affected" value={summary?.students ?? 0} icon="grad" tone="blue" />
         <StatCard label="matched today" value={summary?.matchedToday ?? 0} icon="check" tone="green" />
       </div>
-      <p className="k-hint">names students typed at signup before the list existed. nothing changes until you click.</p>
+      <p className="k-hint">Students affected counts accounts linked to old signup entries that have yet to be merged into the approved directory. Exact directory names and aliases are selected for review. Check spelling suggestions before selecting them. Your confirmation applies the matches.</p>
 
       {rows && !rows.length && <EmptyState icon="check" tone="green" title="every name is matched" />}
       {!rows && <Table loading rows={[]} columns={[{ key: "x", label: "" }]} label="unmatched names" />}
@@ -113,6 +121,7 @@ export default function UnmatchedUniversities({ onAddNew, reloadKey = 0 }) {
           <h3 id="um-high" style={{ margin: "0 0 4px" }}>{CONF.high.title} · {groups.high.length}</h3>
           <p className="k-hint" style={{ marginTop: 0 }}>{CONF.high.text}</p>
           <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
+            {exact.length > 0 && <Button variant="secondary" size="sm" onClick={() => setPicked(Object.fromEntries(exact.map((r) => [r.id, true])))}>Select exact matches ({exact.length})</Button>}
             <Checkbox label={`select all (${groups.high.length})`} checked={allTicked} onChange={(e) => setPicked(e.target.checked ? Object.fromEntries(groups.high.map((r) => [r.id, true])) : {})} />
             <Button icon="check" disabled={!selected.length || busy} onClick={() => setBulk(true)}>match all selected ({selected.length})</Button>
           </div>
@@ -121,7 +130,7 @@ export default function UnmatchedUniversities({ onAddNew, reloadKey = 0 }) {
               { key: "pick", label: "", render: (r) => <Checkbox aria-label={`select ${r.name}`} checked={!!picked[r.id]} onChange={(e) => setPicked({ ...picked, [r.id]: e.target.checked })} /> },
               { key: "name", label: "typed name", render: nameCell },
               { key: "to", label: "matches", render: (r) => target(r.suggestion, r) },
-              { key: "conf", label: "confidence", render: () => <Pill tone={CONF.high.tone}>{CONF.high.label}</Pill> },
+              { key: "conf", label: "confidence", render: (r) => <Pill tone={CONF.high.tone}>{r.exact ? "Exact" : CONF.high.label}</Pill> },
             ]} />
         </section>
       )}

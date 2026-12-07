@@ -1,4 +1,4 @@
-import { formatIds, universityOptions, matchesUniversity, NO_UNIVERSITY, cityOptions, matchesCity } from "./idSelection";
+import { formatIds, universityOptions, matchesUniversity, NO_UNIVERSITY, cityOptions, matchesCity, directoryUniversityResolver } from "./idSelection";
 
 test("formatIds: ids:<a,b,c>, order kept, duplicates and blanks dropped", () => {
   expect(formatIds(["a", "b", "a", "", null, " c "])).toBe("ids:a,b,c");
@@ -43,4 +43,19 @@ test("students with a saved university name can be filtered without a directory 
   expect(option.label).toBe("Example University");
   expect(matchesUniversity(student, option.value)).toBe(true);
   expect(matchesUniversity(student, NO_UNIVERSITY)).toBe(false);
+});
+
+test("the approved directory combines exact aliases with linked students and leaves ambiguous names alone", () => {
+  const directory = [
+    { id: "u1", name: "University One", aliases: ["One Campus", "Shared"] },
+    { id: "u2", name: "University Two", aliases: ["Shared"] },
+  ];
+  const resolve = directoryUniversityResolver(directory);
+  const students = [{ university: { _id: "u1" } }, { universityName: "One campus" }, { universityName: "Shared" }].map(resolve);
+  expect(students.filter((u) => matchesUniversity(u, "u1"))).toHaveLength(2);
+  expect(universityOptions(students, directory)).toEqual([
+    { value: "u1", label: "University One", count: 2 },
+    { value: "u2", label: "University Two", count: 0 },
+    { value: "name:shared", label: "Shared", count: 1 },
+  ]);
 });
