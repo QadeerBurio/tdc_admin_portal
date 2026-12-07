@@ -47,3 +47,24 @@
 }
 .admin-team-permissions legend { padding-inline: 6px; font: 700 14px var(--heading); }
 .admin-team-permission-summary { grid-column: 1 / -1; margin: 0; }
+
+.tdcp .admin-team { display: grid; gap: 16px; min-width: 0; }
+.tdcp .admin-team [aria-label="team members"] .k-table { table-layout: fixed; }
+.tdcp .admin-team [aria-label="team members"] th:nth-child(1) { width: 29%; }
+.tdcp .admin-team [aria-label="team members"] th:nth-child(2) { width: 15%; }
+.tdcp .admin-team [aria-label="team members"] th:nth-child(3) { width: 20%; }
+.tdcp .admin-team [aria-label="team members"] th:nth-child(4) { width: 11%; }
+.tdcp .admin-team [aria-label="team members"] tbody tr:hover { background: var(--paper); }
+.tdcp .admin-team-person > div { min-width: 0; }
+.tdcp .admin-team-person b { display: block; word-break: normal; }
+.tdcp .admin-team-person .k-hint { margin: 2px 0 0; }
+.tdcp .admin-team-actions { min-width: 0; }
+.admin-team-summary { font-size: 13px; }
+.admin-team-summary summary { width: fit-content; color: var(--ink); font-weight: 700; cursor: pointer; }
+.admin-team-summary p {
+  margin: 8px 0 0;
+  max-width: 62ch;
+  color: var(--muted);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}

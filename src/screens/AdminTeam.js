@@ -13,6 +13,16 @@ const err = (e) => e?.response?.data?.message || "that didn't work. try again.";
 const day = (d) => (d ? new Date(d).toLocaleDateString() : "–");
 const LEVEL = { super: ["super admin", "ink"], legacy: ["full access (before roles)", "sand"], member: ["member", "sky"], suspended: ["paused", "red"] };
 
+function PermissionSummary({ level, permissions, summary }) {
+  const count = permissions.length;
+  return (
+    <details className="admin-team-summary">
+      <summary>{level === "super" || level === "legacy" ? "Full access" : `${count} ${count === 1 ? "permission" : "permissions"}`}</summary>
+      <p>{summary}</p>
+    </details>
+  );
+}
+
 function PermissionPicker({ value, onChange }) {
   const set = new Set(value);
   return (
@@ -76,9 +86,9 @@ export default function AdminTeam() {
       </div>
     ) },
     { key: "level", label: "access", render: (m) => { const [t, tone] = LEVEL[m.status === "suspended" ? "suspended" : m.level] || ["–", "sand"]; return <span><Pill tone={tone}>{m.removed ? "removed" : t}</Pill>{m.template ? <span className="k-hint"> {m.template.replace(/_/g, " ")}</span> : null}</span>; } },
-    { key: "summary", label: "permissions", render: (m) => <span className="k-hint">{m.summary}</span> },
+    { key: "summary", label: "permissions", render: (m) => <PermissionSummary level={m.level} permissions={m.permissions || []} summary={m.summary} /> },
     { key: "last", label: "last active", render: (m) => day(m.lastActiveAt) },
-    { key: "actions", label: "", render: (m) => (
+    { key: "actions", label: "actions", render: (m) => (
       <div className="admin-team-actions">
         {m.level !== "super" && <Button size="sm" variant="secondary" onClick={() => setEdit({ member: m, permissions: m.permissions.filter((k) => k !== "team.manage") })}>edit access</Button>}
         <Button size="sm" variant="secondary" onClick={async () => { const [a, s] = await Promise.all([api.get(`/admin/team/${m.id}/activity`), api.get(`/admin/team/${m.id}/sessions`)]); setDetail({ member: m, activity: a.data.data, sessions: s.data.data }); }}>activity</Button>
@@ -102,7 +112,7 @@ export default function AdminTeam() {
       </div>
       {members !== null && !error && (
         <div className="k-stats admin-team-stats">
-          <StatCard label="Team members" value={currentMembers.length} icon="users" tone="yellow" />
+          <StatCard label="Current team members" value={currentMembers.length} icon="users" tone="yellow" />
           <StatCard label="Active super admins" value={currentMembers.filter((m) => m.level === "super" && m.status === "active").length} icon="shield" tone="sky" />
           <StatCard label="Paused accounts" value={currentMembers.filter((m) => m.status === "suspended").length} icon="pause" tone="orange" />
           <StatCard label="Pending access changes" value={changes.length} icon="clock" tone="sand" />
@@ -130,7 +140,7 @@ export default function AdminTeam() {
       {tab === "templates" && (
         <Table label="role templates" rows={templates} rowKey={(t) => t.key} minWidth={640} columns={[
           { key: "label", label: "template", render: (t) => <span><b>{t.label}</b>{t.builtIn ? <span className="k-hint"> built in{t.changed ? ", changed" : ""}</span> : null}</span> },
-          { key: "can", label: "can", render: (t) => <span className="k-hint">{P.describe(t.permissions)}</span> },
+          { key: "can", label: "can", render: (t) => <PermissionSummary level={t.level} permissions={t.permissions} summary={P.describe(t.permissions)} /> },
           { key: "copy", label: "", render: (t) => t.level === "super" ? null : <Button size="sm" variant="secondary" onClick={() => { const label = ask(`name for a copy of "${t.label}"`); if (label) act(() => api.post("/admin/team/templates", { label, permissions: t.permissions }), "template saved."); }}>copy</Button> },
         ]} />
       )}
