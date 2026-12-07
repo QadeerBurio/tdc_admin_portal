@@ -27,6 +27,15 @@ const wrap = (role = "organizer") => render(<AuthContext.Provider value={{ user:
 const ws = (status, extra = {}) => ({ id: "w1", name: "IBA Debating Society", type: "university_society", universityName: "IBA", city: "Karachi", status, reason: "", verification: { method: "university_email", universityEmail: "p@iba.edu.pk", documents: 0 }, createdAt: "2026-12-01T00:00:00Z", ...extra });
 beforeEach(() => { jest.resetAllMocks(); mockPath = ""; localStorage.clear(); });
 
+test("workspace loading uses the shared portal loader", () => {
+  api.get.mockReturnValue(new Promise(() => {}));
+  wrap();
+  const loader = screen.getByRole("status");
+  expect(loader.closest("[data-portal-loading]")).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: "tdc." })).toBeInTheDocument();
+  expect(screen.queryByRole("banner")).toBeNull();
+});
+
 test("the flag is off for this account: 'not open yet', nothing else", async () => {
   api.get.mockRejectedValue({ response: { status: 404 } });
   wrap("brand");

@@ -32,16 +32,16 @@ export function Dashboard({ wid }) {
   return (
     <>
       <PageHeader title={data.workspace?.name || "dashboard"} sub="your events at a glance." actions={<Link className="tdcp-btn tdcp-btn-primary" to="/event-creator/events/new">create event</Link>} />
-      <div className="k-grid-4" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginBottom: 16 }}>
+      <div className="ec-metrics">
         <StatCard label="upcoming events" value={data.upcoming.length} icon="calendar" tone="purple" />
         <StatCard label="in review" value={data.inReview.length} sub={data.changesRequested ? `${data.changesRequested} need changes` : ""} icon="check" tone="sky" />
         <StatCard label="registrations" value={t.registrations || 0} icon="users" tone="blue" />
         <StatCard label="seats left" value={t.seatsLeft == null ? "∞" : t.seatsLeft} sub={t.seatsLeft == null ? "some events have no limit" : ""} icon="ticket" tone="green" />
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16 }}>
+      <div className="ec-dashboard-grid">
         <Card title="upcoming" icon="calendar" tone="purple">
           {data.upcoming.length ? data.upcoming.map((e) => (
-            <div key={e.eventId} className="tdcp-row" style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "8px 0" }}>
+            <div key={e.eventId} className="ec-dashboard-row">
               <Link to={`/event-creator/events/${e.draftId}`} style={{ fontWeight: 600 }}>{e.title}</Link>
               <span className="muted" style={{ fontSize: 13 }}>{e.date} · {e.seatsTaken} booked{e.seatsLeft != null ? `, ${e.seatsLeft} left` : ""}</span>
             </div>
@@ -49,7 +49,7 @@ export function Dashboard({ wid }) {
         </Card>
         <Card title="drafts in review" icon="check" tone="sky">
           {data.inReview.length ? data.inReview.map((d) => (
-            <div key={d.draftId} style={{ padding: "8px 0" }}><Link to={`/event-creator/events/${d.draftId}`}>{d.title || "untitled"}</Link> <span className="muted" style={{ fontSize: 13 }}>sent {ago(d.submittedAt)}</span></div>
+            <div key={d.draftId} className="ec-dashboard-row"><Link to={`/event-creator/events/${d.draftId}`}>{d.title || "untitled"}</Link> <span className="muted" style={{ fontSize: 13 }}>sent {ago(d.submittedAt)}</span></div>
           )) : <p className="muted">nothing waiting for review.</p>}
         </Card>
         <Card title="recent activity" icon="clock" tone="sand">
@@ -95,7 +95,7 @@ export function MyEvents({ wid }) {
   return (
     <>
       <PageHeader title="my events" sub="drafts stay private until tdc approves them." actions={<Link className="tdcp-btn tdcp-btn-primary" to="/event-creator/events/new">create event</Link>} />
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
+      <div className="k-card ec-filter-panel">
         <Field label="status" htmlFor="f-status"><Select id="f-status" value={filters.status} onChange={set("status")}><option value="">all</option><option value="draft">draft</option><option value="submitted">in review</option><option value="changes_requested">changes requested</option><option value="approved">published</option><option value="live">live (incl. edits)</option><option value="cancelled">cancelled</option></Select></Field>
         <Field label="category" htmlFor="f-cat"><Select id="f-cat" value={filters.category} onChange={set("category")}><option value="">all</option>{cats.map((c) => <option key={c} value={c}>{c}</option>)}</Select></Field>
         <Field label="from" htmlFor="f-from"><Input id="f-from" type="date" value={filters.from} onChange={set("from")} /></Field>
@@ -182,13 +182,13 @@ export function Registrations({ wid, canExport = false }) {
         actions={canExport && chosen ? <Button variant="secondary" icon="download" loading={exporting} onClick={download}>export CSV</Button> : null} />
       {!events.length ? <EmptyState icon="users" tone="blue" title="no published events yet" text="registrations show here once an event is live." /> : (
         <>
-          <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
+          <div className="k-card ec-filter-panel">
             <Field label="event" htmlFor="r-event"><Select id="r-event" value={chosen} onChange={(e) => { setEventId(e.target.value); setFilters((f) => ({ ...f, page: 1 })); }}>{events.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}</Select></Field>
             <Field label="university" htmlFor="r-uni"><Input id="r-uni" value={filters.university} onChange={(e) => setFilters((f) => ({ ...f, university: e.target.value, page: 1 }))} placeholder="filter by university" /></Field>
             <Field label="ticket" htmlFor="r-ticket"><Select id="r-ticket" value={filters.ticketStatus} onChange={(e) => setFilters((f) => ({ ...f, ticketStatus: e.target.value, page: 1 }))}><option value="">all</option><option value="valid">valid</option><option value="used">used</option><option value="cancelled">cancelled</option><option value="pending">pending</option></Select></Field>
           </div>
           {stat && (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12, marginBottom: 12 }}>
+            <div className="ec-metrics">
               <StatCard label="views" value={stat.views || 0} icon="eye" tone="sky" />
               {/* saves live only on the student's phone for now: the card appears once the server counts them */}
               {typeof stat.saves === "number" && <StatCard label="saves" value={stat.saves} icon="star" tone="yellow" />}
@@ -255,7 +255,7 @@ export function Settings({ wid, onSaved, team = false }) {
   };
   const set = (k) => (e) => setV((x) => ({ ...x, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
   return (
-    <form onSubmit={save} noValidate>
+    <form onSubmit={save} noValidate className="ec-settings-form">
       <PageHeader title="settings" sub="your organizer profile. the name shows on your events once tdc publishes the next change." />
       <Card title="organizer profile" icon="users" tone="purple">
         <Field label="organizer name" htmlFor="s-name"><Input id="s-name" value={v.name} onChange={set("name")} maxLength={120} /></Field>

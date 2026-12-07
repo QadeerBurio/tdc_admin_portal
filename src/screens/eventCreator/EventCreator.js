@@ -17,7 +17,8 @@ import { Routes, Route, Navigate, useLocation, useNavigate } from "react-router-
 import { AuthContext } from "../../context/AuthContext";
 import PortalNav, { EVENTS_MENU } from "../../portal/PortalNav";
 import Ico from "../../portal/Ico";
-import { Button, Card, PageHeader, PageLoading, Pill, EmptyState, Facts, toast } from "../../portal/kit";
+import { PortalLoading } from "../../PortalFallback";
+import { Button, Card, PageHeader, Pill, EmptyState, Facts, toast } from "../../portal/kit";
 import logoInk from "../../portal/assets/tdc-logo-ink.png";
 import OrganizerFields, { EMPTY_ORGANIZER, organizerErrors, organizerBody } from "./OrganizerFields";
 import * as ec from "./ecApi";
@@ -26,6 +27,7 @@ import EventEditor from "./EventEditor";
 import CheckIn from "./CheckIn";
 import { Team, InvitePage } from "./Team";
 import Payments from "./Payments";
+import "./EventCreator.css";
 
 const KEY = "tdc.eventCreator.workspace";
 const HOME_FOR_ROLE = { brand: ["/home", "brand portal"], employee: ["/employee-dashboard", "employer portal"] };
@@ -94,7 +96,7 @@ export default function EventCreator() {
   const handleLogout = () => { logout(); navigate("/login?portal=events", { replace: true }); };
 
   if (invitePath) return <Frame back={back} onLogout={handleLogout}><Routes><Route path="invite/:token" element={<InvitePage onJoined={load} />} /></Routes></Frame>;
-  if (state.loading) return <Frame><PageLoading label="opening the events portal…" /></Frame>;
+  if (state.loading) return <PortalLoading />;
   if (state.closed) return <Frame><Closed back={back} /></Frame>;
   if (state.error) return <Frame><EmptyState icon="alert" tone="red" title="couldn't open the events portal" text={state.error} action={<Button onClick={load}>try again</Button>} /></Frame>;
   if (!current) return <Frame back={back} onLogout={handleLogout}><Status memberships={state.memberships} canApply={state.canApply} onDone={load} /></Frame>;
@@ -129,15 +131,12 @@ export default function EventCreator() {
         </header>
         <main className="tdcp-main">
           {active.length > 1 && (
-            <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
-              {active.length > 1 && (
-                <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 14 }}>
-                  <span>workspace</span>
-                  <select className="k-select" value={current.id} onChange={(e) => { setWid(e.target.value); navigate("/event-creator"); }} aria-label="switch workspace">
-                    {active.map((w) => <option key={w.id} value={w.id}>{w.name}{state.team && w.role !== "owner" ? ` (${ec.ROLE_LABEL[w.role]})` : ""}</option>)}
-                  </select>
-                </label>
-              )}
+            <div className="ec-workspace-switcher k-card">
+              <Ico kind="users" tone="yellow" size={32} />
+              <label htmlFor="events-workspace">Workspace</label>
+              <select id="events-workspace" className="k-select" value={current.id} onChange={(e) => { setWid(e.target.value); navigate("/event-creator"); }} aria-label="switch workspace">
+                {active.map((w) => <option key={w.id} value={w.id}>{w.name}{state.team && w.role !== "owner" ? ` (${ec.ROLE_LABEL[w.role]})` : ""}</option>)}
+              </select>
             </div>
           )}
           {role === "checkin" ? (
