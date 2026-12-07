@@ -282,14 +282,14 @@ export default function Signup() {
   const content = SIGNUP_CONTENT[role] || SIGNUP_CONTENT.general;
 
   return (
-    <div className="tdcw">
-      <div className="split">
+    <div className="tdcw partner-signup">
+      <main className="split">
         <div className="split-form">
           <Logo />
           <form className="form-col" onSubmit={handleSignup} noValidate>
-            <div>
-              <h1 style={{ fontWeight: 800, fontSize: 40, letterSpacing: -1.2, lineHeight: 1.05 }}>{content.title}<span className="dot" aria-hidden="true">.</span></h1>
-              <p className="muted" style={{ marginTop: 10, fontSize: 16 }}>{content.subtitle}</p>
+            <div className="signup-heading">
+              <h1>{content.title}<span className="dot" aria-hidden="true">.</span></h1>
+              <p className="muted">{content.subtitle}</p>
             </div>
 
             {error && <div className="alert alert-error" role="alert">{error}</div>}
@@ -394,21 +394,23 @@ export default function Signup() {
               )}
             </div>}
 
-            <div className="field">
-              <label htmlFor="password">password</label>
-              <div className="pw-wrap">
-                <input id="password" name="password" type={showPassword ? "text" : "password"} className={`input ${isFieldInvalid("password") ? "invalid" : ""}`} value={formData.password} onChange={handleChange} onBlur={() => touch("password")} placeholder="6+ characters, Aa and a number" autoComplete="new-password" />
-                <button type="button" className="pw-toggle" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "hide password" : "show password"}>
-                  {showPassword ? "hide" : "show"}
-                </button>
+            <div className="signup-passwords">
+              <div className="field">
+                <label htmlFor="password">password</label>
+                <div className="pw-wrap">
+                  <input id="password" name="password" type={showPassword ? "text" : "password"} className={`input ${isFieldInvalid("password") ? "invalid" : ""}`} value={formData.password} onChange={handleChange} onBlur={() => touch("password")} placeholder="6+ characters, Aa and a number" autoComplete="new-password" />
+                  <button type="button" className="pw-toggle" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "hide password" : "show password"}>
+                    {showPassword ? "hide" : "show"}
+                  </button>
+                </div>
+                {errorFor("password")}
               </div>
-              {errorFor("password")}
-            </div>
 
-            <div className="field">
-              <label htmlFor="confirmPassword">confirm password</label>
-              <input id="confirmPassword" name="confirmPassword" type={showPassword ? "text" : "password"} className={`input ${isFieldInvalid("confirmPassword") ? "invalid" : ""}`} value={formData.confirmPassword} onChange={handleChange} onBlur={() => touch("confirmPassword")} placeholder="type it again" autoComplete="new-password" />
-              {errorFor("confirmPassword")}
+              <div className="field">
+                <label htmlFor="confirmPassword">confirm password</label>
+                <input id="confirmPassword" name="confirmPassword" type={showPassword ? "text" : "password"} className={`input ${isFieldInvalid("confirmPassword") ? "invalid" : ""}`} value={formData.confirmPassword} onChange={handleChange} onBlur={() => touch("confirmPassword")} placeholder="type it again" autoComplete="new-password" />
+                {errorFor("confirmPassword")}
+              </div>
             </div>
 
             <div className="field">
@@ -423,16 +425,16 @@ export default function Signup() {
               {loading ? (<><span className="spinner" aria-hidden="true" /> creating your account</>) : isEvents ? "apply for events" : "create account"}
             </button>
 
-            <p className="muted" style={{ textAlign: "center", fontSize: 15 }}>
+            <p className="muted signup-login">
               already a partner? <Link to={isEvents ? "/login?portal=events" : "/login"} style={{ fontWeight: 700 }}>log in</Link>
             </p>
           </form>
         </div>
 
         <aside className="split-aside on-dark">
-          <div style={{ maxWidth: 500 }}>
+          <div className="signup-aside-content">
             <div className="eyebrow">what you get</div>
-            <h2 style={{ marginTop: 12, fontWeight: 800, fontSize: 44, letterSpacing: -1.3, lineHeight: 1.05 }}>{content.heading}<span className="dot" aria-hidden="true">.</span></h2>
+            <h2>{content.heading}<span className="dot" aria-hidden="true">.</span></h2>
             <ol>
               {content.steps.map((step, index) => (
                 <li key={step.title}><IconTile d={step.icon} n={index + 1} /><div><b>{step.title}</b></div></li>
@@ -443,7 +445,7 @@ export default function Signup() {
             </div>
           </div>
         </aside>
-      </div>
+      </main>
     </div>
   );
 }

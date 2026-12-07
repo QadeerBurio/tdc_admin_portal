@@ -485,3 +485,52 @@
 .tdcw .press-titles a { display: inline; line-height: 1.4; padding: 8px 0; }
 .tdcw .press-titles a svg { vertical-align: -3px; margin-left: 4px; }
 .tdcw .press-date { display: block; font-size: 14px; }
+
+/* Partner signup */
+.tdcw.partner-signup .split {
+  min-height: 0;
+  max-width: 1120px;
+  margin-inline: auto;
+  padding: clamp(16px, 3vw, 32px);
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(14px, 2vw, 24px);
+}
+.tdcw.partner-signup .split-form {
+  min-width: 0;
+  padding: clamp(16px, 3vw, 28px);
+  background: var(--card, #fff);
+  border: 1px solid var(--line, #ece7db);
+  border-radius: 24px;
+}
+.tdcw.partner-signup .split-form .logo { max-width: none; }
+.tdcw.partner-signup .form-col { max-width: none; margin: 18px 0 0; gap: 12px; }
+.tdcw.partner-signup .signup-heading h1,
+.tdcw.partner-signup .signup-aside-content h2 {
+  margin: 0;
+  font-weight: 800;
+  font-size: clamp(26px, 3vw, 36px);
+  line-height: 1.08;
+  letter-spacing: -.7px;
+}
+.tdcw.partner-signup .signup-heading p { margin: 6px 0 0; font-size: 15px; }
+.tdcw.partner-signup .signup-passwords {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 12px;
+}
+.tdcw.partner-signup .signup-passwords .field { min-width: 0; }
+.tdcw.partner-signup .signup-login { margin: 0; text-align: center; font-size: 14px; }
+.tdcw.partner-signup .split-aside {
+  min-width: 0;
+  padding: clamp(18px, 3vw, 30px);
+  border-radius: 24px;
+}
+.tdcw.partner-signup .signup-aside-content h2 { margin-top: 8px; }
+.tdcw.partner-signup .split-aside ol { margin-top: 18px; gap: 12px; }
+.tdcw.partner-signup .split-aside li { align-items: center; gap: 10px; }
+.tdcw.partner-signup .split-aside li div b { font-size: 16px; }
+.tdcw.partner-signup .aside-chips { margin-top: 16px; }
+@media (max-width: 760px) {
+  .tdcw.partner-signup .split { grid-template-columns: minmax(0, 1fr); }
+}
