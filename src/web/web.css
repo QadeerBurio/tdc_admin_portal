@@ -523,14 +523,30 @@
 .tdcw.partner-signup .signup-login { margin: 0; text-align: center; font-size: 14px; }
 .tdcw.partner-signup .split-aside {
   min-width: 0;
-  padding: clamp(18px, 3vw, 30px);
+  padding: clamp(20px, 4vw, 40px);
   border-radius: 24px;
+  background: radial-gradient(ellipse at top right, #42351d, var(--ink) 68%);
 }
-.tdcw.partner-signup .signup-aside-content h2 { margin-top: 8px; }
-.tdcw.partner-signup .split-aside ol { margin-top: 18px; gap: 12px; }
-.tdcw.partner-signup .split-aside li { align-items: center; gap: 10px; }
-.tdcw.partner-signup .split-aside li div b { font-size: 16px; }
-.tdcw.partner-signup .aside-chips { margin-top: 16px; }
+.tdcw.partner-signup .signup-aside-content h2 {
+  margin-top: 10px;
+  font-size: clamp(30px, 4vw, 46px);
+  overflow-wrap: anywhere;
+}
+.tdcw.partner-signup .split-aside ol { margin-top: clamp(18px, 3vw, 28px); gap: 10px; }
+.tdcw.partner-signup .split-aside li {
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .06);
+}
+.tdcw.partner-signup .split-aside li div b {
+  font-size: clamp(16px, 1.65vw, 20px);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.tdcw.partner-signup .aside-chips { margin-top: 20px; }
 @media (max-width: 760px) {
   .tdcw.partner-signup .split { grid-template-columns: minmax(0, 1fr); }
 }
