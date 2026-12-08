@@ -1,0 +1,157 @@
+﻿.tdcp.hr-page .hr-hero,
+.tdcp.hr-page .hr-period,
+.tdcp.hr-page .hr-card {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--card);
+}
+
+.tdcp.hr-page .hr-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: clamp(18px, 3vw, 32px);
+  background: linear-gradient(120deg, var(--card) 35%, var(--yellow-soft));
+}
+
+.tdcp.hr-page .hr-hero .k-head {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.tdcp.hr-page .hr-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 14px 18px;
+}
+
+.tdcp.hr-page .hr-period .k-toolbar {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  margin-bottom: 0 !important;
+}
+
+.tdcp.hr-page .hr-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tdcp.hr-page .hr-heading h2 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.tdcp.hr-page .hr-heading p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.tdcp.hr-page .hr-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.tdcp.hr-page .hr-results > [data-card="your funnel"] {
+  grid-column: 1 / -1;
+}
+
+.tdcp.hr-page .hr-card {
+  padding: clamp(16px, 2.2vw, 24px);
+}
+
+.tdcp.hr-page .hr-funnel-head,
+.tdcp.hr-page .hr-trial-head {
+  flex-wrap: wrap;
+}
+
+.tdcp.hr-page .hr-updating,
+.tdcp.hr-page .hr-trial-head .k-pill {
+  margin-inline-start: auto;
+}
+
+.tdcp.hr-page .hr-updating,
+.tdcp.hr-page .hr-note {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.tdcp.hr-page .hr-stages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 146px), 1fr));
+  gap: 10px;
+  margin: 18px 0 0;
+}
+
+.tdcp.hr-page .hr-stage {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 8px;
+  justify-items: start;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+}
+
+.tdcp.hr-page .hr-stage-verified {
+  background: var(--yellow-soft);
+}
+
+.tdcp.hr-page .hr-stage dt,
+.tdcp.hr-page .hr-metrics dt {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.tdcp.hr-page .hr-stage dd {
+  margin: 0;
+  font: 750 clamp(22px, 2.5vw, 32px)/1 var(--heading);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.tdcp.hr-page .hr-metrics {
+  margin: 12px 0 0;
+}
+
+.tdcp.hr-page .hr-metrics > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  align-items: baseline;
+  gap: 8px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.tdcp.hr-page .hr-metrics > div:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.tdcp.hr-page .hr-metrics dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: end;
+}
+
+.tdcp.hr-page .hr-note {
+  margin: 14px 0 0;
+  line-height: 1.5;
+}
+
+.tdcp.hr-page [data-card="employer-rating"] {
+  min-width: 0;
+  border-radius: 22px;
+}

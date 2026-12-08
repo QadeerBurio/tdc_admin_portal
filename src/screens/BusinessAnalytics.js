@@ -10,6 +10,7 @@ import { PageHeader, PageLoading, Button, Field, DateInput, EmptyState, Pill, Ta
 import analyticsApi, { defaultRange, downloadCsv } from "../services/analyticsApi";
 import { EmployerRatingCard } from "./CareerRatings";
 import "./styles/BrandInsights.css";
+import "./styles/HiringResults.css";
 
 const n = (v) => (v == null ? "hidden" : typeof v === "number" ? v.toLocaleString("en-PK") : String(v));
 const pkr = (v) => (v == null ? "hidden" : `PKR ${Number(v).toLocaleString("en-PK")}`);
@@ -259,20 +260,99 @@ export function BrandInsights() {
   );
 }
 
+const hiringStages = [
+  { key: "applications", label: "Applications", icon: "file", tone: "blue" },
+  { key: "shortlisted", label: "Shortlisted", icon: "users", tone: "purple" },
+  { key: "interviewsCompleted", label: "Interviews completed", icon: "calendar", tone: "orange" },
+  { key: "offersAccepted", label: "Offers accepted", icon: "checkCircle", tone: "green" },
+  { key: "verifiedHires", label: "Verified hires", icon: "trophy", tone: "yellow" },
+];
+
 export function HiringResults() {
   const f = useFigures(analyticsApi.employerResults);
   const d = f.data;
+  const counts = d?.hiring.counts;
+  const responseHours = d?.hiring.medianHours?.firstEmployerResponse;
+  const trial = d?.trial;
+
   return (
-    <div className="tdcp k-page" data-screen="hiring-results">
-      <PageHeader title="hiring results" sub="your own hiring timeline: a hire counts when the candidate accepted your offer and you confirmed it." />
-      <RangeBar range={f.range} setRange={f.setRange} />
-      {f.loading && !d ? <PageLoading /> : !d ? <EmptyState icon="alert" title="couldn't load" action={<Button onClick={f.load}>retry</Button>} /> : (
-        <div style={grid}>
-          <Figures title="your funnel" icon="briefcase" tone="coral" rows={[...hiringRows(d.hiring.counts, d.hiring.conversions), ["median time to first response", d.hiring.medianHours?.firstEmployerResponse == null ? "no data" : `${d.hiring.medianHours.firstEmployerResponse} h`]]} />
-          <EmployerRatingCard />
-          {d.trial && (
-            <Figures title="first hire free" icon="trophy" tone="green" rows={[["status", <Pill key="s" tone={{ active: "green", used: "blue", under_review: "orange" }[d.trial.status] || "sand"}>{d.trial.status.replace("_", " ")}</Pill>], ["free hires left", n(d.trial.remainingFreeHires)], ["applicants", n(d.trial.summary.applicants)], ["interviews completed", n(d.trial.summary.completedInterviews)], ["verified hires", n(d.trial.summary.verifiedHires)], ["free hire used", d.trial.summary.freeHireUsed ? "yes" : "no"]]} note={d.trial.furtherHires} />
+    <div className="tdcp k-page hr-page" data-screen="hiring-results">
+      <div className="hr-hero">
+        <Ico kind="trophy" tone="yellow" size={56} />
+        <PageHeader title="Hiring results" sub="See applications, interviews, accepted offers, and verified hires from your hiring timeline." />
+      </div>
+
+      <section className="hr-period" aria-labelledby="hr-period-title">
+        <div className="hr-heading">
+          <Ico kind="calendar" tone="blue" size={36} />
+          <h2 id="hr-period-title">Reporting period</h2>
+        </div>
+        <RangeBar range={f.range} setRange={f.setRange} />
+      </section>
+
+      {f.loading && !d ? <PageLoading label="Loading hiring results..." /> : !d ? (
+        <EmptyState icon="alert" title="Could not load hiring results" action={<Button onClick={f.load}>Retry</Button>} />
+      ) : (
+        <div className="hr-results" aria-busy={f.loading}>
+          <section className="hr-card" data-card="your funnel" aria-labelledby="hr-funnel-title">
+            <div className="hr-heading hr-funnel-head">
+              <Ico kind="briefcase" tone="blue" size={40} />
+              <div>
+                <h2 id="hr-funnel-title">Your funnel</h2>
+                <p>Activity recorded during the selected period.</p>
+              </div>
+              {f.loading && <span className="hr-updating" role="status">Updating results...</span>}
+            </div>
+            <dl className="hr-stages">
+              {hiringStages.map(({ key, label, icon, tone }) => (
+                <div key={key} className={key === "verifiedHires" ? "hr-stage hr-stage-verified" : "hr-stage"}>
+                  <Ico kind={icon} tone={tone} size={34} />
+                  <dt>{label}</dt>
+                  <dd>{n(counts[key])}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="hr-note">A hire is verified once the candidate accepts the offer and you confirm the hire.</p>
+          </section>
+
+          <section className="hr-card" aria-labelledby="hr-performance-title">
+            <div className="hr-heading">
+              <Ico kind="clock" tone="purple" size={36} />
+              <h2 id="hr-performance-title">Hiring performance</h2>
+            </div>
+            <dl className="hr-metrics">
+              <div>
+                <dt>Offer to verified hire</dt>
+                <dd>{pct(d.hiring.conversions?.acceptedToVerifiedHire, counts.offersAccepted)}</dd>
+              </div>
+              <div>
+                <dt>Median time to first response</dt>
+                <dd>{responseHours == null ? "no data" : `${n(responseHours)} h`}</dd>
+              </div>
+            </dl>
+          </section>
+
+          {trial && (
+            <section className="hr-card" data-card="first hire free" aria-labelledby="hr-trial-title">
+              <div className="hr-heading hr-trial-head">
+                <Ico kind="trophy" tone="green" size={36} />
+                <h2 id="hr-trial-title">First Hire Free</h2>
+                <Pill tone={{ active: "green", used: "blue", under_review: "orange" }[trial.status] || "sand"}>{trial.status.replaceAll("_", " ")}</Pill>
+              </div>
+              <dl className="hr-metrics">
+                {[
+                  ["Free hires left", n(trial.remainingFreeHires)],
+                  ["Applicants", n(trial.summary.applicants)],
+                  ["Interviews completed", n(trial.summary.completedInterviews)],
+                  ["Verified hires", n(trial.summary.verifiedHires)],
+                  ["Free hire used", trial.summary.freeHireUsed ? "Yes" : "No"],
+                ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+              </dl>
+              {trial.furtherHires && <p className="hr-note">{trial.furtherHires}</p>}
+            </section>
           )}
+
+          <EmployerRatingCard />
         </div>
       )}
     </div>
