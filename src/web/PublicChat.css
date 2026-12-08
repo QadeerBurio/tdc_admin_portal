@@ -1,0 +1,138 @@
+.tdc-public-chat {
+  position: fixed;
+  z-index: 60;
+  inset-inline-end: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+}
+.tdc-public-chat button { font: 700 14px var(--body); cursor: pointer; }
+.tdc-public-chat :is(button, a, input):focus-visible { outline: 2px solid var(--yellow, #f9c349); outline-offset: 2px; }
+.tdc-chat-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  width: min(430px, calc(100vw - 32px));
+  height: min(590px, calc(100vh - 104px));
+  height: min(590px, calc(100dvh - 104px));
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--card);
+  box-shadow: 0 16px 56px #1113;
+}
+.tdc-chat-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  background: #171613;
+  color: #fff;
+}
+.tdc-chat-avatar { flex: 0 0 auto; }
+.tdc-chat-heading { flex: 1; min-width: 0; }
+.tdc-chat-head h2, .tdc-chat-head p { margin: 0; }
+.tdc-chat-head h2 { font-size: 21px; line-height: 1.15; }
+.tdc-chat-head p { margin-top: 3px; font-size: 13px; color: #f0e9db; }
+.tdc-public-chat .tdc-chat-close {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: #fff;
+  color: #171613;
+  border: 1px solid #fff;
+  border-radius: 12px;
+  font-size: 23px;
+}
+.tdc-public-chat .tdc-chat-close:hover { background: #fff1cc; }
+.tdc-chat-log, .tdc-chat-turn { display: flex; flex-direction: column; gap: 12px; }
+.tdc-chat-log {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+  background: var(--paper);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.tdc-chat-log p { margin: 0; }
+.tdc-chat-answer, .tdc-chat-message {
+  max-width: 94%;
+  padding: 10px 13px;
+  overflow-wrap: anywhere;
+  border-radius: 15px;
+}
+.tdc-chat-answer {
+  align-self: flex-start;
+  border: 1px solid var(--line);
+  border-bottom-left-radius: 4px;
+  background: var(--card);
+}
+.tdc-chat-answer ol { margin: 8px 0; padding-inline-start: 20px; }
+.tdc-chat-answer li + li { margin-top: 5px; }
+.tdc-chat-answer a { display: inline-block; margin-top: 5px; font-weight: 700; text-underline-offset: 3px; }
+.tdc-chat-message { align-self: flex-end; border-bottom-right-radius: 4px; background: #fff1cc; color: #111; }
+.tdc-chat-suggestions, .tdc-chat-compose { display: flex; flex: 0 0 auto; gap: 8px; padding: 10px 12px; }
+.tdc-chat-suggestions { overflow-x: auto; border-top: 1px solid var(--line); }
+.tdc-chat-suggestions button {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 5px 10px;
+  color: var(--ink);
+  background: var(--sand);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  font-size: 12px;
+}
+.tdc-chat-suggestions button:hover { border-color: var(--yellow); }
+.tdc-chat-compose { padding-top: 4px; }
+.tdc-chat-compose input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+.tdc-chat-compose button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--yellow, #f9c349);
+  color: #111;
+}
+.tdc-chat-compose button:disabled { opacity: .55; cursor: default; }
+.tdc-public-chat .tdc-chat-launcher {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: 0 6px 18px #1113;
+}
+.tdc-chat-launcher img { display: block; }
+@media (max-width: 480px) {
+  .tdc-chat-panel { border-radius: 18px; }
+  .tdc-chat-head, .tdc-chat-log { padding: 12px; }
+}
+
+@media (max-height: 520px) {
+  .tdc-chat-panel {
+    height: calc(100vh - 94px);
+    height: calc(100dvh - 94px);
+  }
+  .tdc-chat-head { padding-block: 8px; }
+  .tdc-chat-suggestions { padding-block: 5px; }
+}

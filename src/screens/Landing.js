@@ -2,6 +2,7 @@
 import React, { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { WebNav, WebFooter, LINKS, Arrow, pageTitle, IconTile, ICONS, CountUp, FeaturedIn, PartnersRow } from "../web/site";
+import PublicChat from "../web/PublicChat";
 import { useOffers } from "../web/useOffers";
 import logoInk from "../web/assets/tdc-logo-ink.png";
 import dotSorted from "./dots/sorted.png";
@@ -47,7 +48,7 @@ const BRAND_POINTS = [
 ];
 
 export default function Landing() {
-  const { brands: allBrands } = useOffers();
+  const { brands: allBrands, live } = useOffers();
   const brands = allBrands.slice(0, 18);
 
   useEffect(() => {
@@ -264,6 +265,7 @@ export default function Landing() {
       </main>
 
       <WebFooter />
+      <PublicChat liveBrands={live ? allBrands : undefined} />
     </div>
   );
 }

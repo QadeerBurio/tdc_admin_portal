@@ -36,6 +36,7 @@ import adminActionsApi from "../services/adminActionsApi";
 import { CompanyVerifications, FreeHireTrials } from "./AdminFirstHireFree";
 import AdminHome from "./AdminHome";
 import AdminMetrics from "./AdminMetrics";
+import AdminPublicChat from "./AdminPublicChat";
 import AdminAppGrowth from "./AdminAppGrowth";
 import trialApi from "../services/trialApi";
 import hiringAccessApi from "../services/hiringAccessApi";
@@ -509,6 +510,7 @@ export default function AdminDashboard() {
           ...(canSeeAnalytics ? [
             { id: "app_growth", label: "app growth", icon: "chart", content: <AdminAppGrowth /> },
             { id: "resume_metrics", label: "resume metrics", icon: "file", content: <AdminResumeMetrics /> },
+            { id: "public_chat", label: "public chatbot", icon: "chat", content: <AdminPublicChat /> },
           ] : []),
           ...(canSeeAudit ? [{ id: "admin_actions", label: "admin actions", icon: "receipt", content: <AdminActions /> }] : []),
         ];
