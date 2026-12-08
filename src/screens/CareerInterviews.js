@@ -5,6 +5,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { PageHeader, PageLoading, Button, Select, Segmented, EmptyState, Pill, StatCard, toast } from "../portal/kit";
+import Ico from "../portal/Ico";
+import "./styles/EmployerPortal.css";
 import careerApi from "../services/careerApi";
 
 const STATUS_TONE = { invited: "yellow", accepted: "green", reschedule_requested: "orange", declined: "sand", cancelled: "sand", completed: "blue", candidate_no_show_reported: "red", employer_no_show_reported: "red", disputed: "red" };
@@ -46,45 +48,49 @@ export default function CareerInterviews({ onClassic }) {
 
   return (
     <div className="tdcp k-page" data-screen="career-interviews">
-      <PageHeader
-        title="interviews"
-        sub="your interviews on the hiring timeline, by day (Karachi time). schedule, move or cancel one from the candidate's card."
-        actions={<>
-          <Select aria-label="job" value={jobId} onChange={(e) => setJobId(e.target.value)} style={{ minWidth: 190 }}>
+      <div className="ew-hero ew-hero-with-icon">
+        <Ico kind="calendar" tone="purple" size={56} />
+        <PageHeader title="Interviews" sub="View your agenda in Karachi time. Open a candidate's card to schedule or update their interview."
+          actions={onClassic && <Button variant="secondary" onClick={onClassic}>classic list</Button>} />
+      </div>
+      <section className="k-card ew-filter" aria-label="Interview filters">
+        <h2>Filter interviews</h2>
+        <div className="ew-filter-actions">
+          <Select aria-label="job" value={jobId} onChange={(e) => setJobId(e.target.value)}>
             <option value="">all jobs</option>
             {jobs.map((j) => <option key={j.id} value={j.id}>{j.title}{j.archived ? " (deleted)" : ""}</option>)}
           </Select>
-          <Select aria-label="status" value={status} onChange={(e) => setStatus(e.target.value)} style={{ minWidth: 160 }}>
+          <Select aria-label="status" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">every status</option>
             {Object.keys(STATUS_TONE).map((s) => <option key={s} value={s}>{s.replace(/_/g, " ")}</option>)}
           </Select>
-          {onClassic && <Button variant="secondary" onClick={onClassic}>classic list</Button>}
-        </>}
-      />
-      <div className="k-row" style={{ gap: 12, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
-        <Segmented label="when" value={when} onChange={setWhen} options={[{ value: "upcoming", label: "upcoming" }, { value: "past", label: "past" }, { value: "all", label: "all" }]} />
-        {when === "upcoming" && list && <StatCard label="in the next 7 days" value={week} icon="calendar" tone="purple" />}
-      </div>
+          <Segmented label="when" value={when} onChange={setWhen} options={[{ value: "upcoming", label: "upcoming" }, { value: "past", label: "past" }, { value: "all", label: "all" }]} />
+        </div>
+      </section>
+      {when === "upcoming" && list && <div className="ew-week"><StatCard label="In the next 7 days" value={week} icon="calendar" tone="purple" /></div>}
       {!list ? <PageLoading /> : days.length === 0 ? (
         <EmptyState icon="calendar" tone="purple" title={when === "upcoming" ? "no upcoming interviews" : "no interviews"} text="schedule one from a candidate's card on the candidates page." action={<Link to="/candidate" className="k-btn secondary">go to candidates</Link>} />
       ) : (
-        <div style={{ display: "grid", gap: 16 }}>
+        <div className="ew-agenda">
           {days.map((d) => (
-            <section key={d.key} className="k-card pad" aria-label={d.label} data-day={d.key}>
-              <h3 style={{ marginTop: 0 }}>{d.label}</h3>
-              <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
+            <section key={d.key} className="k-card ew-day" aria-label={d.label} data-day={d.key}>
+              <h2><Ico kind="calendar" tone="purple" size={30} />{d.label}</h2>
+              <ul className="ew-agenda-list">
                 {d.items.map((i) => (
-                  <li key={i.id} data-interview={i.id} style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", padding: "10px 0", borderTop: "1px solid var(--line-soft)" }}>
-                    <strong style={{ minWidth: 56 }}>{time(i.startsAt)}</strong>
-                    <span style={{ flex: "1 1 220px" }}>{i.candidate.firstName} · {i.job.title}
+                  <li key={i.id} data-interview={i.id} className="ew-appointment">
+                    <time className="ew-time" dateTime={i.startsAt}>{time(i.startsAt)} <small>PKT</small></time>
+                    <span className="ew-appointment-person">
+                      <span><strong>{i.candidate.firstName}</strong>{" \u00b7 "}{i.job.title}</span>
                       <span className="k-muted" style={{ display: "block", fontSize: 12.5 }}>
                         {i.mode === "online" ? (safeLink(i.meetingLink) ? <a href={safeLink(i.meetingLink)} target="_blank" rel="noopener noreferrer">online: join link</a> : "online") : i.mode === "in-person" ? `in person${i.location ? `: ${i.location}` : ""}` : "phone"}
                         {i.rescheduled ? ` · moved ${i.rescheduled}×` : ""}
                       </span>
                     </span>
                     <Pill tone={STATUS_TONE[i.status] || "sand"}>{i.status.replace(/_/g, " ")}</Pill>
-                    <Button size="sm" variant="secondary" icon="download" onClick={() => careerApi.downloadIcs(i.id).catch((e) => toast(e.message, "bad"))} aria-label={`calendar file for ${i.candidate.firstName}'s interview`}>.ics</Button>
-                    <Link to={`/candidate/${i.applicationId}`} className="k-btn secondary sm" aria-label={`open ${i.candidate.firstName}'s profile`}>profile</Link>
+                    <div className="ew-appointment-actions">
+                      <Button size="sm" variant="secondary" icon="download" onClick={() => careerApi.downloadIcs(i.id).catch((e) => toast(e.message, "bad"))} aria-label={`calendar file for ${i.candidate.firstName}'s interview`}>.ics</Button>
+                      <Link to={`/candidate/${i.applicationId}`} className="k-btn secondary sm" aria-label={`open ${i.candidate.firstName}'s profile`}>profile</Link>
+                    </div>
                   </li>
                 ))}
               </ul>

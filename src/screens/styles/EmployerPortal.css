@@ -136,3 +136,127 @@
   .tdcp .ec-who-text { min-width: 0; }
   .tdcp .emp-list-head, .tdcp .emp-row { padding-inline: 14px; }
 }
+
+/* Employer candidates, interviews and verification. */
+.tdcp .ew-hero {
+  padding: clamp(18px, 3vw, 30px);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: linear-gradient(115deg, var(--card) 40%, var(--yellow-soft));
+}
+.tdcp .ew-hero-with-icon { display: flex; align-items: center; gap: 14px; }
+.tdcp .ew-hero-with-icon .k-head { flex: 1; min-width: 0; margin: 0; }
+.tdcp .ew-filter { display: grid; gap: 12px; padding: 14px 18px; min-width: 0; }
+.tdcp .ew-filter.k-toolbar { display: flex; }
+.tdcp .ew-filter h2, .tdcp .ew-list-heading h2 { margin: 0; font-size: 16px; }
+.tdcp .ew-filter-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.tdcp .ew-filter-actions > select { flex: 0 1 220px; width: 100%; min-width: 0; }
+.tdcp .ew-filter .k-seg { width: fit-content; max-width: 100%; }
+.tdcp .ew-list-heading { padding: 16px 16px 0; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px; }
+.tdcp .ec-list-tools { background: transparent; }
+.tdcp .ec-row.on { box-shadow: inset 3px 0 var(--yellow); }
+.tdcp .ec-row-text span { overflow-wrap: anywhere; }
+.tdcp .ec-panel .k-empty { min-height: 220px; }
+.tdcp .ew-board {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(218px, 1fr);
+  gap: 12px;
+  overflow-x: auto;
+  padding: 4px 4px 12px;
+  scroll-snap-type: x proximity;
+}
+.tdcp .ew-board[aria-busy="true"] { opacity: .65; }
+.tdcp .ew-lane {
+  scroll-snap-align: start;
+  background: var(--sand);
+  min-width: 0;
+  min-height: 165px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 10px;
+}
+.tdcp .ew-lane[data-drag-over="true"] { outline: 2px dashed var(--ink); outline-offset: -3px; }
+.tdcp .ew-lane-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 3px 10px; }
+.tdcp .ew-lane-head h3 { font-size: 15px; margin: 0; }
+.tdcp .ew-lane-empty { margin: 0; padding: 12px 8px; color: var(--muted); font-size: 13px; border: 1px dashed var(--line); border-radius: 12px; }
+.tdcp .ew-candidate-card {
+  display: block;
+  width: 100%;
+  text-align: start;
+  font: inherit;
+  color: var(--ink);
+  padding: 12px;
+  margin-bottom: 8px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.tdcp .ew-candidate-card:hover { border-color: var(--yellow); }
+.tdcp .ew-week { width: min(100%, 250px); }
+.tdcp .ew-agenda { display: grid; gap: 14px; }
+.tdcp .ew-day { min-width: 0; overflow: hidden; }
+.tdcp .ew-day > h2 { display: flex; align-items: center; gap: 10px; margin: 0; padding: 14px 18px; font-size: 18px; }
+.tdcp .ew-agenda-list, .tdcp .cv-document-list, .tdcp .cv-job-list { list-style: none; margin: 0; padding: 0; }
+.tdcp .ew-appointment {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 14px 18px;
+  border-top: 1px solid var(--line-soft);
+}
+.tdcp .ew-time {
+  display: grid;
+  gap: 2px;
+  min-width: 84px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--sand);
+  font-size: 13px;
+  font-weight: 700;
+}
+.tdcp .ew-time small { color: var(--muted); font-weight: 500; }
+.tdcp .ew-appointment-person { flex: 1 1 150px; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.tdcp .ew-appointment-person > span { font-size: 13px; color: var(--muted); }
+.tdcp .ew-appointment-actions, .tdcp .ew-appointment-status { display: flex; flex-wrap: wrap; gap: 6px; }
+.tdcp .ew-appointment-classic .ew-time { min-width: 108px; }
+.tdcp .cv-layout { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; gap: 16px; }
+.tdcp .cv-panel { min-width: 0; padding: clamp(16px, 2.5vw, 24px); }
+.tdcp .cv-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.tdcp .cv-heading h2 { margin: 0; font-size: 19px; }
+.tdcp .cv-heading .k-pill { margin-inline-start: auto; }
+.tdcp .cv-form, .tdcp .cv-documents, .tdcp .cv-jobs { display: grid; gap: 12px; }
+.tdcp .cv-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tdcp .cv-proof-heading { padding-top: 16px; margin-top: 4px; border-top: 1px solid var(--line); }
+.tdcp .cv-proof-heading h3, .tdcp .cv-documents h3 { font-size: 16px; margin: 0; }
+.tdcp .cv-proof-heading p, .tdcp .cv-jobs p { margin: 4px 0 0; color: var(--muted); }
+.tdcp .cv-documents { padding: 14px; background: var(--paper); border-radius: 14px; border: 1px solid var(--line); }
+.tdcp .cv-documents > .k-btn, .tdcp .cv-jobs > .k-btn { justify-self: start; }
+.tdcp .cv-document-list, .tdcp .cv-job-list { display: grid; gap: 8px; }
+.tdcp .cv-document, .tdcp .cv-job-list li { padding: 10px 12px; border: 1px solid var(--line); background: var(--card); border-radius: 12px; overflow-wrap: anywhere; }
+.tdcp .cv-document { display: flex; align-items: center; gap: 8px; }
+.tdcp .cv-document-name { flex: 1; min-width: 0; }
+.tdcp .cv-job-list li { display: grid; gap: 2px; }
+.tdcp .cv-submit { display: flex; justify-content: flex-end; padding-top: 12px; border-top: 1px solid var(--line); }
+.tdcp .cv-notice { overflow-wrap: anywhere; }
+@media (max-width: 1100px) {
+  .tdcp .ew-appointment-classic .ew-appointment-actions { flex-basis: 100%; }
+}
+@media (max-width: 760px) {
+  .tdcp .cv-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .tdcp .ew-hero-with-icon { align-items: flex-start; }
+  .tdcp .ew-hero-with-icon > span { flex-shrink: 0; }
+  .tdcp .ew-filter-actions > select { flex: 1 1 100%; }
+  .tdcp .ew-appointment-actions { flex-basis: 100%; }
+  .tdcp .cv-fields { grid-template-columns: minmax(0, 1fr); }
+  .tdcp .cv-submit .k-btn { width: 100%; }
+}
+.tdcp .ew-appointment-person strong { color: var(--ink); }
+.tdcp .ew-profile-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 12px; }
+.tdcp .ew-profile-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; align-items: start; }
+.tdcp .ew-profile-layout > * { min-width: 0; overflow-wrap: anywhere; }

@@ -7,6 +7,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import Ico from "../portal/Ico";
+import "./styles/EmployerPortal.css";
 import { PageHeader, PageLoading, Button, StatCard, EmptyState, Pill, Facts, toast } from "../portal/kit";
 import careerApi, { inKarachi } from "../services/careerApi";
 import resumeStudioApi from "../services/resumeStudioApi";
@@ -64,14 +65,17 @@ export default function CandidateProfile() {
 
   return (
     <div className="tdcp k-page" data-screen="candidate-profile">
-      <PageHeader
-        title={app.fullName || "candidate"}
-        sub={[latest.currentPosition && `${latest.currentPosition}${latest.currentCompany ? ` at ${latest.currentCompany}` : ""}`, [latest.city, latest.country].filter(Boolean).join(", ")].filter(Boolean).join(" · ") || "candidate"}
-        actions={back}
-      />
+      <div className="ew-hero ew-hero-with-icon">
+        <Ico kind="user" tone="blue" size={56} />
+        <PageHeader
+          title={app.fullName || "candidate"}
+          sub={[latest.currentPosition && `${latest.currentPosition}${latest.currentCompany ? ` at ${latest.currentCompany}` : ""}`, [latest.city, latest.country].filter(Boolean).join(", ")].filter(Boolean).join(" · ") || "candidate"}
+          actions={back}
+        />
+      </div>
       <p className="k-hint" style={{ marginTop: 0 }}>only your company's own records: what this candidate sent with applications to your jobs and what happened in your hiring.</p>
 
-      <div className="k-stats" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12 }}>
+      <div className="k-stats ew-profile-stats">
         <StatCard label="applications to your jobs" value={stats.applications} icon="file" tone="blue" />
         <StatCard label="furthest stage" value={stats.furthestStage ? STAGE_LABEL[stats.furthestStage] : "–"} icon="star" tone="yellow" />
         <StatCard label="interviews completed" value={iv.completed} sub={`${iv.invited} invited${iv.candidateNoShow ? ` · ${iv.candidateNoShow} no-show reported` : ""}${iv.cancelled ? ` · ${iv.cancelled} cancelled` : ""}`} icon="calendar" tone="purple" />
@@ -80,7 +84,7 @@ export default function CandidateProfile() {
         <StatCard label="days to your first response" value={stats.medianDaysToFirstResponse ?? "–"} sub="median, applied to first step" icon="clock" tone="sand" />
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16, marginTop: 16, alignItems: "start" }}>
+      <div className="ew-profile-layout">
         <section className="k-card pad" aria-label="contact and details">
           <div className="k-card-head"><Ico kind="users" tone="blue" size={30} /><h3>contact and details</h3></div>
           <Facts rows={[

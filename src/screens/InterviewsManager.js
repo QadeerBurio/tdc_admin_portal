@@ -327,12 +327,12 @@ const InterviewsManager = ({ token }) => {
 
   return (
     <div className="tdcp k-page" data-screen="employer-interviews">
-      <div className="k-head">
+      <div className="k-head ew-hero">
         <div className="emp-title">
           <Ico kind="calendar" tone="purple" size={56} />
           <div>
-            <h1>interviews<span className="dot" aria-hidden="true">.</span></h1>
-            <p>schedule, track and manage candidate interviews.</p>
+            <h1>Interviews<span className="dot" aria-hidden="true">.</span></h1>
+            <p>Schedule interviews and manage upcoming meetings.</p>
           </div>
         </div>
         <div className="k-actions">
@@ -357,7 +357,7 @@ const InterviewsManager = ({ token }) => {
         ))}
       </div>
 
-      <div className="k-toolbar">
+      <div className="k-card k-toolbar ew-filter">
         <SearchInput className="k-grow" aria-label="search interviews" placeholder="search by candidate, email or position" value={searchTerm} onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }} />
         <Segmented
           label="filter by date"
@@ -378,58 +378,46 @@ const InterviewsManager = ({ token }) => {
           </div>
         </div>
       ) : (
-        <div className="k-table-card">
-          <div className="k-table-scroll">
-            <table className="k-table" style={{ minWidth: 900 }}>
-              <thead>
-                <tr><th>candidate</th><th>position</th><th>interview</th><th>meeting</th><th>status</th><th style={{ textAlign: "right" }}>actions</th></tr>
-              </thead>
-              {currentItems.length > 0 && (
-                <tbody>
-                  {currentItems.map((interview) => {
-                    const upcoming = isUpcoming(interview.interviewDate);
-                    const today = isToday(interview.interviewDate);
-                    const busy = actionInProgress === interview._id;
-                    const cfg = getStatusConfig(interview.status);
-                    return (
-                      <tr key={interview._id}>
-                        <td>
-                          <b>{interview.fullName}</b>
-                          <div className="k-hint">{interview.email}</div>
-                        </td>
-                        <td>
-                          {interview.jobId?.title || "Position"}
-                          {interview.jobId?.department && <div className="k-hint">{interview.jobId.department}</div>}
-                        </td>
-                        <td className="ei-when">
-                          <b>{formatDate(interview.interviewDate)}</b>
-                          <div className="k-hint">{formatTime(interview.interviewDate)}{upcoming ? ` · in ${getTimeRemaining(interview.interviewDate)}` : " · past"}</div>
-                          {today && upcoming && <Pill tone="orange">today</Pill>}
-                        </td>
-                        <td>
-                          {interview.meetingLink ? (
-                            <a href={interview.meetingLink} target="_blank" rel="noopener noreferrer" className="k-btn secondary sm"><Ico kind="external" tone="plain" size={15} />join</a>
-                          ) : (
-                            <span className="k-hint">No link</span>
-                          )}
-                        </td>
-                        <td><Pill tone={cfg.tone} dot>{cfg.label}</Pill></td>
-                        <td>
-                          <span className="k-row" style={{ gap: 6, flexWrap: "nowrap", justifyContent: "flex-end" }}>
-                            <Button size="sm" variant="secondary" icon="calendar" disabled={busy} onClick={() => rescheduleInterview(interview._id, interview.interviewDate)}>reschedule</Button>
-                            {interview.status !== "completed" && interview.status !== "hired" && (
-                              <Button size="sm" icon="check" disabled={busy} onClick={() => completeInterview(interview._id, interview.fullName)}>complete</Button>
-                            )}
-                            <Button size="sm" variant="danger" icon="close" loading={busy} disabled={busy} onClick={() => cancelInterview(interview._id, interview.fullName)}>cancel</Button>
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              )}
-            </table>
-          </div>
+        <section className="k-card ew-day" aria-label="Interview schedule">
+          <h2><Ico kind="calendar" tone="purple" size={30} />Interview schedule</h2>
+          {currentItems.length > 0 && (
+            <ul className="ew-agenda-list">
+              {currentItems.map((interview) => {
+                const upcoming = isUpcoming(interview.interviewDate);
+                const today = isToday(interview.interviewDate);
+                const busy = actionInProgress === interview._id;
+                const cfg = getStatusConfig(interview.status);
+                return (
+                  <li className="ew-appointment ew-appointment-classic" key={interview._id}>
+                    <div className="ew-time ei-when">
+                      <strong>{formatDate(interview.interviewDate)}</strong>
+                      <span>{formatTime(interview.interviewDate)}</span>
+                      <small>{upcoming ? `In ${getTimeRemaining(interview.interviewDate)}` : "Past"}</small>
+                    </div>
+                    <div className="ew-appointment-person">
+                      <strong>{interview.fullName}</strong>
+                      <span>{[interview.jobId?.title || "Position", interview.jobId?.department].filter(Boolean).join(" / ")}</span>
+                      {interview.email && <span className="k-hint">{interview.email}</span>}
+                    </div>
+                    <div className="ew-appointment-status">
+                      <Pill tone={cfg.tone} dot>{cfg.label}</Pill>
+                      {today && upcoming && <Pill tone="orange">Today</Pill>}
+                    </div>
+                    <div className="ew-appointment-actions">
+                      {interview.meetingLink && (
+                        <a href={interview.meetingLink} target="_blank" rel="noopener noreferrer" className="k-btn secondary sm"><Ico kind="external" tone="plain" size={15} />join</a>
+                      )}
+                      <Button size="sm" variant="secondary" icon="calendar" disabled={busy} onClick={() => rescheduleInterview(interview._id, interview.interviewDate)}>reschedule</Button>
+                      {interview.status !== "completed" && interview.status !== "hired" && (
+                        <Button size="sm" icon="check" disabled={busy} onClick={() => completeInterview(interview._id, interview.fullName)}>complete</Button>
+                      )}
+                      <Button size="sm" variant="danger" icon="close" loading={busy} disabled={busy} onClick={() => cancelInterview(interview._id, interview.fullName)}>cancel</Button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           {filteredInterviews.length === 0 && (
             <EmptyState icon="calendar" tone="purple" title="no interviews match" text="try another filter or search." />
           )}
@@ -442,7 +430,7 @@ const InterviewsManager = ({ token }) => {
               </div>
             </div>
           )}
-        </div>
+        </section>
       )}
 
       {/* schedule interview (EmpSchedule) */}

@@ -1,4 +1,4 @@
-// Candidates (design/portal/EmpCandidates): review applications and move people forward.
+// Candidates (design/portal/EmpCandidates): Review applications, update stages, and shortlist candidates.
 import React, { useState, useEffect, useCallback } from "react";
 import axios from "axios";
 import Ico from "../portal/Ico";
@@ -246,12 +246,12 @@ const CandidatesManager = ({ token, initialStatus = "", applicationId }) => {
 
   return (
     <div className="tdcp k-page" data-screen="employer-candidates">
-      <div className="k-head">
+      <div className="k-head ew-hero">
         <div className="emp-title">
           <Ico kind="users" tone="blue" size={56} />
           <div>
-            <h1>candidates<span className="dot" aria-hidden="true">.</span></h1>
-            <p>review applications and move people forward.</p>
+            <h1>Candidates<span className="dot" aria-hidden="true">.</span></h1>
+            <p>Review applications, update stages, and shortlist candidates.</p>
           </div>
         </div>
         <div className="k-actions">
@@ -261,12 +261,15 @@ const CandidatesManager = ({ token, initialStatus = "", applicationId }) => {
         </div>
       </div>
 
-      <Segmented
-        label="filter by status"
-        value={statusFilter || "all"}
-        onChange={(v) => { setStatusFilter(v === "all" ? "" : v); changePage(1); }}
-        options={[{ value: "all", label: "all", count: totalStats.total }, ...statItems.filter((s) => s.key !== "total").map((s) => ({ value: s.key, label: s.label.toLowerCase(), count: totalStats[s.key] || 0 })), { value: "rejected", label: "rejected", count: totalStats.rejected || 0 }]}
-      />
+      <section className="k-card ew-filter" aria-label="Application filters">
+        <h2>Application status</h2>
+        <Segmented
+          label="filter by status"
+          value={statusFilter || "all"}
+          onChange={(v) => { setStatusFilter(v === "all" ? "" : v); changePage(1); }}
+          options={[{ value: "all", label: "all", count: totalStats.total }, ...statItems.filter((s) => s.key !== "total").map((s) => ({ value: s.key, label: s.label.toLowerCase(), count: totalStats[s.key] || 0 })), { value: "rejected", label: "rejected", count: totalStats.rejected || 0 }]}
+        />
+      </section>
 
       {showBulkActions && (
         <div className="k-card ec-bulk">
@@ -285,6 +288,10 @@ const CandidatesManager = ({ token, initialStatus = "", applicationId }) => {
 
       <div className="ec-split">
         <section className="k-card ec-list" aria-label="candidate list">
+          <div className="ew-list-heading">
+            <h2>Applications</h2>
+            {!loading && !loadError && result && <span className="k-hint">{result.total} {result.total === 1 ? "result" : "results"}</span>}
+          </div>
           <div className="ec-list-tools">
             <SearchInput className="k-grow" aria-label="search candidates" placeholder="Search name, email, phone or job title" value={search} onChange={(e) => { setSearch(e.target.value); changePage(1); }} />
             <Select aria-label="sort" style={{ width: "auto" }} value={sortBy} onChange={(e) => { setSortBy(e.target.value); changePage(1); }}>
@@ -301,7 +308,7 @@ const CandidatesManager = ({ token, initialStatus = "", applicationId }) => {
               icon="users"
               tone="blue"
               title="No candidates found"
-              text="Try adjusting your search or filters"
+              text={search || statusFilter ? "Try another search or clear your filters." : "Applications will appear here when candidates apply to your jobs."}
               action={(search || statusFilter) ? <Button variant="secondary" onClick={() => { setSearch(""); setStatusFilter(""); changePage(1); }}>clear filters</Button> : null}
             />
           ) : (
@@ -335,7 +342,7 @@ const CandidatesManager = ({ token, initialStatus = "", applicationId }) => {
         {!isTablet && (
           <section className="k-card ec-panel" aria-label="candidate details">
             {selectedCandidate ? renderDetail(selectedCandidate) : (
-              <EmptyState icon="user" tone="blue" title="pick a candidate" text="their application shows here." />
+              <EmptyState icon="user" tone="blue" title="Select a candidate" text="Review their application, contact details, and next steps here." />
             )}
           </section>
         )}

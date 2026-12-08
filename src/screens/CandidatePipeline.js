@@ -14,6 +14,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Ico from "../portal/Ico";
+import "./styles/EmployerPortal.css";
 import { PageHeader, PageLoading, Button, Field, Input, Textarea, Select, DateInput, Drawer, Modal, EmptyState, Pill, Facts, toast, confirmDialog } from "../portal/kit";
 import careerApi, { karachiToUtc, utcToKarachiInput, inKarachi } from "../services/careerApi";
 import resumeStudioApi from "../services/resumeStudioApi";
@@ -131,26 +132,26 @@ export default function CandidatePipeline({ onClassic }) {
   if (loading && !data.applications.length) return <PageLoading />;
   return (
     <div className="tdcp k-page" data-screen="employer-pipeline">
-      <PageHeader
-        title="candidates"
-        sub="every applicant by stage. open a card for the timeline and the next step."
-        actions={(
-          <>
-            <Select aria-label="job" value={jobId} onChange={(e) => setJobId(e.target.value)} style={{ minWidth: 200 }}>
-              <option value="">all jobs</option>
-              {(data.jobs || []).map((j) => <option key={j.id} value={j.id}>{j.title}{j.archived ? " (deleted)" : ""}</option>)}
+      <div className="ew-hero ew-hero-with-icon">
+        <Ico kind="users" tone="blue" size={56} />
+        <PageHeader title="Candidates" sub="Review applications by stage and open a candidate's hiring timeline." />
+      </div>
+      <section className="k-card ew-filter" aria-label="Candidate pipeline filters">
+        <div className="ew-filter-actions">
+          <Select aria-label="job" value={jobId} onChange={(e) => setJobId(e.target.value)}>
+            <option value="">all jobs</option>
+            {(data.jobs || []).map((j) => <option key={j.id} value={j.id}>{j.title}{j.archived ? " (deleted)" : ""}</option>)}
+          </Select>
+          <Button variant="secondary" icon="refresh" onClick={load} loading={loading}>refresh</Button>
+          {flags.careerMatching && (
+            <Select aria-label="order" value={order} onChange={(e) => setOrder(e.target.value)} disabled={!jobId} title={jobId ? "" : "pick a job to sort by relevance"}>
+              <option value="newest">newest first</option>
+              <option value="relevance">sort by relevance</option>
             </Select>
-            <Button variant="secondary" icon="search" onClick={load} loading={loading}>refresh</Button>
-            {flags.careerMatching && (
-              <Select aria-label="order" value={order} onChange={(e) => setOrder(e.target.value)} disabled={!jobId} title={jobId ? "" : "pick a job to sort by relevance"} style={{ minWidth: 170 }}>
-                <option value="newest">newest first</option>
-                <option value="relevance">sort by relevance</option>
-              </Select>
-            )}
-            {onClassic && <Button variant="secondary" onClick={onClassic}>classic list</Button>}
-          </>
-        )}
-      />
+          )}
+          {onClassic && <Button variant="secondary" onClick={onClassic}>classic list</Button>}
+        </div>
+      </section>
       {quality && quality.total > 0 && (
         <section className="k-card pad" aria-label="match quality" data-testid="match-quality" style={{ marginBottom: 12, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
           <strong style={{ marginRight: 4 }}>match quality</strong>
@@ -183,23 +184,24 @@ export default function CandidatePipeline({ onClassic }) {
       ) : (
         <>
         <p className="k-hint" style={{ margin: "0 0 8px" }}>drag a card to another column, or open it to use the buttons.</p>
-        <div style={{ display: "grid", gridAutoFlow: "column", gridAutoColumns: "minmax(220px, 1fr)", gap: 12, overflowX: "auto", paddingBottom: 8, opacity: moving ? 0.6 : 1 }} role="list" aria-label="candidates by stage" aria-busy={moving}>
+        <div className="ew-board" role="list" aria-label="candidates by stage" aria-busy={moving}>
           {COLUMNS.map((col) => (
             <section
               key={col.stage}
-              className="k-card pad"
+              className="ew-lane"
               data-column={col.stage}
-              style={{ minHeight: 160, background: "var(--sand)", outline: over === col.stage ? "2px dashed var(--ink)" : "none", outlineOffset: -4 }}
+              data-drag-over={over === col.stage || undefined}
               role="listitem"
               aria-label={`${col.label}: ${byColumn[col.stage].length}`}
               onDragOver={(e) => { if (dragging) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (over !== col.stage) setOver(col.stage); } }}
               onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver((o) => (o === col.stage ? null : o)); }}
               onDrop={(e) => { e.preventDefault(); drop(dragging, col.stage); }}
             >
-              <div className="k-row" style={{ justifyContent: "space-between", marginBottom: 8 }}>
-                <h3 style={{ margin: 0, fontSize: 15 }}>{col.label}</h3>
+              <div className="ew-lane-head">
+                <h3>{col.label}</h3>
                 <Pill tone={col.tone}>{byColumn[col.stage].length}</Pill>
               </div>
+              {byColumn[col.stage].length === 0 && <p className="ew-lane-empty">No candidates at this stage</p>}
               {byColumn[col.stage].map((a) => (
                 <button
                   type="button"
@@ -208,8 +210,7 @@ export default function CandidatePipeline({ onClassic }) {
                   onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", a.applicationId); setDragging(a); }}
                   onDragEnd={() => { setDragging(null); setOver(null); }}
                   onClick={() => (a.careerEnabled ? setOpenId(a.applicationId) : toast("this candidate isn't in the timeline pilot yet: use the classic list"))}
-                  className="k-card"
-                  style={{ display: "block", width: "100%", textAlign: "left", padding: 12, marginBottom: 8, background: "var(--card)", border: "1px solid var(--line)", cursor: "pointer" }}
+                  className="ew-candidate-card"
                   aria-label={`${a.candidateName}, ${a.jobTitle}, ${col.label}`}
                 >
                   <div style={{ fontWeight: 700 }}>{a.candidateName || "candidate"}</div>
