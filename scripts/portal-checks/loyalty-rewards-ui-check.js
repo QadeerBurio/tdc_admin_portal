@@ -4,9 +4,7 @@
 //   / % within tdc's maximum when one is set / PKR), "on top" or "replace the offer" with a worked example, limits;
 //   invalid settings can't be saved; the PATCH body carries mode + reward (+ combine); no brand "maximum discount"
 // - the preview shows the stamp card ("1 of 3 visits", "2 more visits to a free coffee");
-// - verify student (feat/loyalty-control): the waiting reward BEFORE confirming with "apply reward to this bill"; the
-//   breakdown on the original bill (offer, reward, total, final); the redemption is sent with applyRewardId (one
-//   request, no separate "use reward"); unticking it leaves the reward for later.
+// - verify student: claimed points rewards appear beside loyalty stamps; checkout confirms only the best discount.
 // axe-core WCAG 2 A / AA on the editor, the preview and the verify list. Exits 1 on any failure.
 const http = require("http");
 const fs = require("fs");
@@ -21,8 +19,9 @@ const B = "6afb0000000000000000000b", S = "6afb0000000000000000000c", O = "6afb0
 let program = { id: PID, brand: B, status: "draft", version: 1, mode: "tiers", reward: null, tiers: [{ name: "Member", minVisit: 1, maxVisit: 5, discountPct: 15 }, { name: "Regular", minVisit: 6, maxVisit: null, discountPct: 25 }], maxDiscountPct: 25, brandMaxDiscountPct: 25, adminMaxDiscountPct: 20, eligibleOfferIds: [], branchIds: [], maxVisitsPerDay: 1, resetMonths: 12, terms: "", startsAt: null, endsAt: null };
 const stampsLoyalty = { mode: "reward", stamps: 3, needed: 3, visitsToReward: 0, reward: { visitsNeeded: 3, kind: "percent", value: 25, label: "25% off", combine: "stack" }, available: { id: RW, label: "25% off", kind: "percent", value: 25 }, limitReached: null, countsAsVisit: true };
 const patches = [], uses = [], redeems = [];
-// the server's breakdown (services/loyalty.js): bill 1,000, offer 10%, reward 25% on top -> 100 + 250 = 350 off, pay 650
-const BD = { bill: 1000, offerPct: 10, offerDiscount: 100, rewardDiscount: 250, totalDiscount: 350, pay: 650, combine: "stack", reward: { kind: "percent", value: 25, label: "25% off" }, giveItem: null, used: "both" };
+const pointsReward = { id: "6afb00000000000000000010", title: "Campus reward", benefit: { kind: "percent", value: 30 } };
+const loyaltyBD = { bill: 1000, offerPct: 10, offerDiscount: 0, rewardDiscount: 250, totalDiscount: 250, pay: 750, combine: "replace", reward: { kind: "percent", value: 25, label: "25% off" }, giveItem: null, used: "reward" };
+const pointsBD = { ...loyaltyBD, rewardDiscount: 300, totalDiscount: 300, pay: 700, reward: { kind: "percent", value: 30, label: "Campus reward" }, rewardSource: "points" };
 http.createServer((q, s) => {
   const h = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization,content-type,accept,idempotency-key", "access-control-allow-methods": "GET,POST,PATCH,PUT,DELETE,OPTIONS", "content-type": "application/json" };
   if (q.method === "OPTIONS") { s.writeHead(204, h); return s.end(); }
@@ -38,9 +37,21 @@ http.createServer((q, s) => {
     else if (k === "GET /api/offers/my-offers") out = [{ _id: O, title: "Roast 10%", discountPercentage: 10, createdAt: new Date().toISOString(), isInStore: true }];
     else if (k === "GET /api/branches/my-branches") out = { success: true, branches: [] };
     else if (k === "GET /api/offers/claimed-users") out = [{ _id: S, name: "Sana", rollNo: "21K-1", universityName: "SZABIST", offerId: O, discountPercentage: 10 }];
-    else if (k === "POST /api/loyalty/quotes") { const b = JSON.parse(raw || "{}"); out = ok({ mode: "reward", applies: false, discountPercentage: 10, readyReward: { id: RW, kind: "percent", value: 25, label: "25% off", combine: "stack", breakdown: b.billAmount === 1000 ? BD : null } }); }
-    else if (k === "POST /api/offers/redeem-payment") { const b = JSON.parse(raw || "{}"); redeems.push(b); out = { message: "ok", savedAmount: b.applyRewardId ? 350 : 100, breakdown: b.applyRewardId ? BD : { ...BD, rewardDiscount: 0, totalDiscount: 100, pay: 900, combine: null, reward: null }, ...(b.applyRewardId ? { rewardUsed: { id: RW, label: "25% off", kind: "percent" } } : {}) }; }
-    else if (k === "GET /api/offers/pending-scans") out = [{ studentId: S, name: "Sana", rollNo: "21K-1", universityName: "SZABIST", offerId: O, offerTitle: "Roast 10%", discountPercentage: 10, scannedAt: new Date().toISOString(), status: "pending", loyalty: stampsLoyalty }];
+    else if (k === "POST /api/offers/checkout-quote") {
+      const b = JSON.parse(raw || "{}");
+      const points = redeems.length === 0;
+      const breakdown = points ? pointsBD : loyaltyBD;
+      out = { loyalty: stampsLoyalty, pointsRewards: points ? [pointsReward] : [], ...(b.billAmount
+        ? { breakdown, confirmation: { source: points ? "points" : "loyalty", rewardId: points ? pointsReward.id : RW, saved: breakdown.totalDiscount, bill: 1000 } } : {}) };
+    }
+    else if (k === "POST /api/offers/redeem-payment") {
+      const b = JSON.parse(raw || "{}");
+      redeems.push(b);
+      const points = b.confirmation?.source === "points";
+      const breakdown = points ? pointsBD : loyaltyBD;
+      out = { message: "ok", savedAmount: breakdown.totalDiscount, breakdown, rewardUsed: { id: points ? pointsReward.id : RW, label: breakdown.reward.label } };
+    }
+    else if (k === "GET /api/offers/pending-scans") out = [{ studentId: S, name: "Sana", rollNo: "21K-1", universityName: "SZABIST", offerId: O, offerTitle: "Roast 10%", discountPercentage: 10, scannedAt: new Date().toISOString(), status: "pending", loyalty: stampsLoyalty, pointsRewards: redeems.length ? [] : [pointsReward] }];
     else if (k === `POST /api/loyalty/rewards/${RW}/use`) { uses.push({ key: q.headers["idempotency-key"], body: JSON.parse(raw || "{}") }); status = 201; out = ok({ id: RW, status: "used", label: "a free coffee", savedAmount: null, duplicate: false }); }
     else out = q.method === "GET" ? [] : { success: true };
     s.writeHead(status, h);
@@ -139,8 +150,8 @@ const AXE = fs.readFileSync(require.resolve("axe-core/axe.min.js", { paths: [pat
   await go(pg, `http://127.0.0.1:${WEB}/verifyclaim`);
   await sleep(3500);
   t = await text();
-  const box = (label) => pg.evaluate(`(() => { const l = [...document.querySelectorAll("label")].find((x) => x.innerText.trim().toLowerCase() === ${JSON.stringify(label)}); const i = l?.querySelector("input"); return i ? { found: true, checked: i.checked } : { found: false }; })()`);
-  check("verify: stamps 3 of 3, 'reward ready: 25% off' and 'apply reward to this bill' (ticked), no separate 'use reward'", t.includes("stamps: 3 of 3") && t.includes("reward ready: 25% off") && (await box("apply reward to this bill")).checked === true && !(await btn("use reward")).found, t.replace(/\n/g, " | ").slice(0, 300));
+  check("verify shows stamps and the ready points reward", t.includes("stamps: 3 of 3") &&
+    t.includes("loyalty reward ready: 25% off") && t.includes("Campus reward / 30% off"), t.slice(0, 400));
   await axe(`document.querySelector("main") || document`, "verify with a ready reward");
   const openPay = () => pg.evaluate(`(() => { const e = [...document.querySelectorAll("article button")].find((x) => !x.disabled && /process|redeem|bill|payment/i.test(x.innerText)); if (e) e.click(); return e ? e.innerText : null; })()`);
   await openPay();
@@ -150,24 +161,15 @@ const AXE = fs.readFileSync(require.resolve("axe-core/axe.min.js", { paths: [pat
   await sleep(6500); // longer than the 5-second poll
   check("the poll doesn't wipe the bill or the breakdown while the payment is open", (await pg.evaluate(`document.getElementById("bv-modal-bill")?.value`)) === "1000");
   const modal = await pg.evaluate(`(${DLG})?.innerText || ""`);
-  check("the breakdown on the original bill: offer 10% -100, reward 25% on top -250, total -350, final 650", /Offer discount \(10%\):\s*- ₨ 100/.test(modal) && /Loyalty reward \(25% off, on top\):\s*- ₨ 250/.test(modal) && /Total discount:\s*- ₨ 350/.test(modal) && /Final Amount:\s*₨ 650/.test(modal), modal.replace(/\n/g, " | ").slice(0, 400));
+  check("the 30% points reward replaces the 10% offer and the 25% loyalty discount",
+    modal.includes("replaced by the reward") && modal.includes("Points reward (Campus reward, instead of the offer)") &&
+    /Final Amount:\s*\D*700/.test(modal), modal.replace(/\n/g, " | ").slice(0, 400));
   await axe(DLG, "payment with the reward breakdown");
   await click("complete redemption");
   await sleep(1500);
-  check("complete: ONE redeem-payment with applyRewardId (no separate 'use reward' call), for the student picked from the list", redeems.length === 1 && redeems[0].applyRewardId === RW && redeems[0].billAmount === 1000 && redeems[0].userId === S && uses.length === 0, JSON.stringify(redeems));
-  // unticked: the bill gets the offer only, the reward stays for later
-  await go(pg, `http://127.0.0.1:${WEB}/verifyclaim`);
-  await sleep(3000);
-  await pg.evaluate(`(() => { const l = [...document.querySelectorAll("label")].find((x) => x.innerText.trim().toLowerCase() === "apply reward to this bill"); l.querySelector("input").click(); return true; })()`);
-  await sleep(300);
-  await openPay();
-  await sleep(800);
-  await type("bv-modal-bill", "1000");
-  await click("calculate discount");
-  await sleep(800);
-  await click("complete redemption");
-  await sleep(1500);
-  check("'apply reward' unticked: the redemption has no applyRewardId", redeems.length === 2 && !("applyRewardId" in redeems[1]), JSON.stringify(redeems[1]));
+  check("complete sends one confirmed checkout for the points reward",
+    redeems.length === 1 && redeems[0].confirmation?.rewardId === pointsReward.id &&
+    redeems[0].confirmation?.saved === 300 && redeems[0].userId === S && uses.length === 0, JSON.stringify(redeems));
 
   errs.forEach((e) => console.log("    " + e));
   check("no page errors, no console errors", errs.length === 0);

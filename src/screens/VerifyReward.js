@@ -7,12 +7,14 @@ import React, { useState, useContext, useEffect, useMemo } from "react";
 import { AuthContext } from "../context/AuthContext";
 import axios from "axios";
 import Ico from "../portal/Ico";
-import { Button, IconButton, Input, SearchInput, Segmented, StatCard, Tabs, Table, EmptyState, Pill, Facts } from "../portal/kit";
+import { Button, Field, IconButton, Input, SearchInput, Segmented, StatCard, Tabs, Table, EmptyState, Pill, Facts } from "../portal/kit";
 import "./styles/BrandPortal.css";
 import { API_ORIGIN } from "../config/api";
 
 const API_BASE = `${API_ORIGIN}/api`;
 const STATUS_TONE = { active: "blue", used: "green", expired: "sand", cancelled: "red" };
+
+const money = (amount) => `PKR ${amount.toLocaleString('en-PK', { maximumFractionDigits: 2 })}`;
 
 const VerifyReward = () => {
   const { token, user } = useContext(AuthContext);
@@ -21,6 +23,7 @@ const VerifyReward = () => {
 
   // Verify state
   const [code, setCode] = useState("");
+  const [billAmount, setBillAmount] = useState("");
   const [lookup, setLookup] = useState(null);
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
@@ -71,11 +74,21 @@ const VerifyReward = () => {
     }
   };
 
+  const benefit = lookup?.redemption?.reward?.benefit;
+  const needsBill = benefit?.kind === "percent" || benefit?.kind === "amount";
+  const billNumber = Number(billAmount);
+  const paisa = Math.round(billNumber * 100);
+  const validBill = Number.isSafeInteger(paisa) && billNumber === paisa / 100 && paisa > 0 && paisa <= 100000000;
+  const discount = needsBill && validBill
+    ? (benefit.kind === "percent" ? Math.round(paisa * benefit.value / 100) : Math.min(paisa, benefit.value * 100)) / 100
+    : null;
+
   const handleLookup = async () => {
     if (!code.trim()) return;
     setLoading(true);
     setError(null);
     setLookup(null);
+    setBillAmount("");
     setSuccess(null);
 
     try {
@@ -94,14 +107,14 @@ const VerifyReward = () => {
   };
 
   const handleUse = async () => {
-    if (!lookup?.valid || !lookup?.redemption?._id) return;
+    if (!lookup?.valid || !lookup?.redemption?._id || (needsBill && !validBill)) return;
     setActionLoading(true);
     setError(null);
 
     try {
       const res = await axios.post(
         `${API_BASE}/engagement/brand/redemptions/${lookup.redemption._id}/use`,
-        {},
+        needsBill ? { billAmount: billNumber } : {},
         { headers: { Authorization: `Bearer ${token}` } }
       );
       setSuccess(res.data);
@@ -207,7 +220,8 @@ const VerifyReward = () => {
           <div className="k-note ok vr-note" role="status">
             <div>
               <b>marked as used. sorted.</b>
-              <div>code <strong>{success.redemption?.code}</strong>. give the customer their reward.</div>
+              <div>Code <strong>{success.redemption?.code}</strong> confirmed.</div>
+              {success.redemption?.bill && <div>{money(success.redemption.bill.discountAmount)} discount applied. {money(success.redemption.bill.amountDue)} due.</div>}
             </div>
             <IconButton icon="close" label="dismiss" variant="ghost" size="sm" onClick={() => setSuccess(null)} />
           </div>
@@ -237,10 +251,24 @@ const VerifyReward = () => {
                 ["customer", lookup.redemption.user?.name],
                 ...(lookup.redemption.user?.rollNo ? [["roll no", lookup.redemption.user.rollNo]] : []),
                 ...(lookup.redemption.user?.email ? [["email", lookup.redemption.user.email]] : []),
-                ["points cost", `${lookup.redemption.costPoints} pts`],
+                ["claim cost", lookup.redemption.costPoints === 0 ? "Free" : `${lookup.redemption.costPoints} pts`],
+                ...(benefit ? [["benefit", benefit.kind === "percent" ? `${benefit.value}% off` : benefit.kind === "amount" ? `${money(benefit.value)} off` : `Free item / ${benefit.item}`]] : []),
                 ["expires", new Date(lookup.redemption.expiresAt).toLocaleDateString()],
                 ["status", <Pill tone={lookup.valid ? "green" : STATUS_TONE[lookup.redemption.status] || "sand"}>{lookup.redemption.status}</Pill>],
               ]} />
+            )}
+
+            {lookup.valid && needsBill && (
+              <div className="k-card pad">
+                <Field label="Original bill (PKR)" htmlFor="vr-bill">
+                  <Input id="vr-bill" type="number" min="0.01" max="1000000" step="0.01" value={billAmount}
+                    onChange={(event) => setBillAmount(event.target.value)} />
+                </Field>
+                {discount !== null && <Facts rows={[
+                  ["discount", money(discount)],
+                  ["amount due", money((paisa - Math.round(discount * 100)) / 100)],
+                ]} />}
+              </div>
             )}
 
             <div className="k-row">
@@ -248,7 +276,7 @@ const VerifyReward = () => {
                 {lookup.valid ? "cancel" : "try another"}
               </Button>
               {lookup.valid && (
-                <Button icon="check" onClick={handleUse} loading={actionLoading} disabled={actionLoading}>
+                <Button icon="check" onClick={handleUse} loading={actionLoading} disabled={actionLoading || (needsBill && !validBill)}>
                   {actionLoading ? "marking" : "mark as used"}
                 </Button>
               )}

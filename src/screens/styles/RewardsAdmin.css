@@ -21,3 +21,4 @@
 .tdcp .rw-student-options button { display: block; width: 100%; padding: 10px; text-align: start; font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; overflow-wrap: anywhere; }
 .tdcp .rw-student-options li + li { margin-top: 4px; }
 .tdcp .rw-student-options button:hover { background: var(--yellow-soft); }
+.tdcp .rw-audience-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }

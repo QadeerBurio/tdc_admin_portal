@@ -9,8 +9,32 @@ import { uploadImage, IMAGE_TYPES, MAX_IMAGE_BYTES } from './events/eventsApi';
 
 function studentLabel(student) {
   return typeof student === 'object' && student
-    ? [student.name || 'Student', student.rollNo, student.university].filter(Boolean).join(' \u00b7 ')
+    ? [student.name || 'Student', student.rollNo, student.universityName].filter(Boolean).join(' \u00b7 ')
     : 'Selected student';
+}
+
+const studentId = (student) => student?._id || student;
+const cityName = (city) => city.replace(/\b\w/g, letter => letter.toUpperCase());
+const benefitLabel = (benefit) => benefit?.kind === 'percent' ? `${benefit.value}% off`
+  : benefit?.kind === 'amount' ? `PKR ${benefit.value.toLocaleString()} off`
+    : benefit?.kind === 'item' ? benefit.item : '';
+
+function AudiencePicker({ label, selected, options, onChange }) {
+  return (
+    <Field label={label}>
+      <Dropdown value="" searchable placeholder={`Add ${label.toLowerCase()}`}
+        options={options.filter(option => !selected.includes(option.value))}
+        onChange={(value) => { if (value) onChange([...selected, value]); }} />
+      <div className="rw-audience-chips">
+        {selected.map(value => (
+          <Button key={value} size="sm" variant="secondary" icon="close"
+            onClick={() => onChange(selected.filter(item => item !== value))}>
+            {options.find(option => option.value === value)?.label || value}
+          </Button>
+        ))}
+      </div>
+    </Field>
+  );
 }
 
 const KINDS = ['promo_code', 'brand_perk', 'tdc_card_discount'];
@@ -19,6 +43,10 @@ const STATUS_TONE = { active: 'yellow', used: 'ink', expired: 'sand', cancelled:
 export default function RewardsAdmin() {
   const [rewards, setRewards] = useState([]);
   const [brands, setBrands] = useState([]);
+  const [audienceOptions, setAudienceOptions] = useState({ universities: [], cities: [] });
+  const [audienceError, setAudienceError] = useState('');
+  const [preview, setPreview] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const [open, setOpen] = useState(false);
@@ -43,6 +71,10 @@ export default function RewardsAdmin() {
     description: '',
     image: '',
     costPoints: 500,
+    claimMode: 'points',
+    benefitKind: '',
+    benefitValue: '',
+    benefitItem: '',
     stock: '',
     perUserLimit: 1,
     validDays: 30,
@@ -50,7 +82,9 @@ export default function RewardsAdmin() {
     active: true,
     brand: '',
     audience: 'all',
-    student: null,
+    students: [],
+    universities: [],
+    cities: [],
   };
   const [form, setForm] = useState(emptyForm);
 
@@ -79,7 +113,7 @@ export default function RewardsAdmin() {
 
   useEffect(() => {
     const q = studentQuery.trim();
-    if (!open || form.audience !== 'student' || form.student || q.length < 2) return;
+    if (!open || form.audience !== 'targeted' || q.length < 2) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
@@ -92,7 +126,7 @@ export default function RewardsAdmin() {
       }
     }, 250);
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [open, form.audience, form.student, studentQuery]);
+  }, [open, form.audience, studentQuery]);
 
   const changeStudentQuery = (value) => {
     setStudentQuery(value);
@@ -132,6 +166,7 @@ export default function RewardsAdmin() {
     changeStudentQuery('');
     setImageFile(null);
     setImageError('');
+    setPreview(null);
     setOpen(true);
   };
 
@@ -142,19 +177,26 @@ export default function RewardsAdmin() {
       description: r.description || '',
       image: r.image || '',
       costPoints: r.costPoints ?? 500,
+      claimMode: r.claimMode || 'points',
+      benefitKind: r.benefit?.kind || '',
+      benefitValue: r.benefit?.value ?? '',
+      benefitItem: r.benefit?.item || '',
       stock: r.stock ?? '',
       perUserLimit: r.perUserLimit ?? 1,
       validDays: r.validDays ?? 30,
       kind: r.kind || 'promo_code',
       active: r.active !== false,
       brand: r.brand?._id || r.brand || '',
-      audience: r.recipientStudent ? 'student' : 'all',
-      student: r.recipientStudent || null,
+      audience: r.recipientStudent || Object.values(r.audience || {}).some(values => Array.isArray(values) && values.length) ? 'targeted' : 'all',
+      students: r.audience?.students?.length ? r.audience.students : r.recipientStudent ? [r.recipientStudent] : [],
+      universities: r.audience?.universities || [],
+      cities: r.audience?.cities || [],
     });
     setBrandQuery('');
     changeStudentQuery('');
     setImageFile(null);
     setImageError('');
+    setPreview(null);
     setOpen(true);
   };
 
@@ -171,26 +213,64 @@ export default function RewardsAdmin() {
     setImageFile(file);
   };
 
+  useEffect(() => {
+    if (open && form.audience === 'targeted') {
+      engagementApi.rewardAudienceOptions().then(options => {
+        setAudienceOptions(options);
+        setAudienceError('');
+      }).catch(() => setAudienceError('Could not load universities and cities. Reopen the form to retry.'));
+    }
+  }, [open, form.audience]);
+
+  const audience = form.audience === 'all' ? { students: [], universities: [], cities: [] } : {
+    students: form.students.map(studentId), universities: form.universities, cities: form.cities,
+  };
+  const audienceKey = JSON.stringify(audience);
+  const missingTarget = form.audience === 'targeted' && !Object.values(audience).some(values => values.length);
+
+  const previewAudience = async () => {
+    if (missingTarget) return;
+    setPreviewLoading(true);
+    try {
+      const { count } = await engagementApi.previewRewardAudience(audience);
+      setPreview({ key: audienceKey, count });
+    } catch (e) {
+      toast(e?.response?.data?.message || 'Could not count eligible students.', 'bad');
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
   const save = async () => {
     if (saving) return;
     if (!form.title.trim()) return toast('Enter a reward title.', 'bad');
-    const costPoints = Number(form.costPoints);
-    if (!Number.isSafeInteger(costPoints) || costPoints < 1) return toast('Enter a positive whole number of points.', 'bad');
+    const costPoints = form.claimMode === 'free' ? 0 : Number(form.costPoints);
+    if (form.claimMode === 'points' && (!Number.isSafeInteger(costPoints) || costPoints < 1)) return toast('Enter a positive whole number of points.', 'bad');
     if (!imageFile && form.image && !/^https:\/\//i.test(form.image.trim())) return toast('Enter an image link starting with https://.', 'bad');
-    if (form.audience === 'student' && !form.student) return toast('Select a student for this reward.', 'bad');
+    if (missingTarget) return toast('Select at least one student, university or city.', 'bad');
+    const value = Number(form.benefitValue);
+    const item = form.benefitItem.trim();
+    const benefit = !form.benefitKind ? null
+      : form.benefitKind === 'item' ? { kind: 'item', item }
+        : { kind: form.benefitKind, value };
+    if (benefit && (benefit.kind === 'item' ? !item : !Number.isSafeInteger(value) || value < 1 || value > (benefit.kind === 'percent' ? 100 : 1000000))) {
+      return toast('Enter a valid benefit before saving.', 'bad');
+    }
 
     const payload = {
       title: form.title.trim(),
       description: form.description || '',
       image: form.image.trim(),
       costPoints,
+      claimMode: form.claimMode,
+      benefit,
+      audience,
       stock: form.stock === '' ? null : Number(form.stock),
       perUserLimit: Number(form.perUserLimit || 1),
       validDays: Number(form.validDays || 30),
       kind: form.kind,
       active: !!form.active,
       brand: form.brand && form.brand.trim() ? form.brand : null,
-      recipientStudent: form.audience === 'student' ? form.student._id || form.student : null,
     };
 
     if (editing && payload.stock === (editing.stock ?? null)) delete payload.stock;
@@ -272,7 +352,7 @@ export default function RewardsAdmin() {
     <div className="tdcp k-page" data-screen="rewards">
       <PageHeader
         title="rewards"
-        sub="Create Crew Points rewards for all students or one selected student."
+        sub="Create free or points rewards for all students or a targeted audience."
         actions={<Button icon="plus" onClick={openCreate}>new reward</Button>}
       />
 
@@ -330,41 +410,55 @@ export default function RewardsAdmin() {
           </div>
           <Field label="Who can see and redeem this reward?" htmlFor="rw-audience">
             <Select id="rw-audience" value={form.audience} onChange={(e) => {
-              setForm({ ...form, audience: e.target.value, student: null });
+              setForm({ ...form, audience: e.target.value });
               changeStudentQuery('');
             }}>
               <option value="all">All students</option>
-              <option value="student">One specific student</option>
+              <option value="targeted">Selected students, universities or cities</option>
             </Select>
           </Field>
-          {form.audience === 'student' && (form.student ? (
-            <div className="rw-selected-student">
-              <strong>{studentLabel(form.student)}</strong>
-              <Button size="sm" variant="secondary" onClick={() => {
-                setForm({ ...form, student: null });
-                changeStudentQuery('');
-              }}>Change student</Button>
-            </div>
-          ) : (
+          {form.audience === 'targeted' && (
             <>
-              <Field label="Find a student" hint="Search by name, email, roll number or account ID." htmlFor="rw-student-search">
+              <p className="k-hint">Choose any number within each filter. Students must match every filter you fill in.</p>
+              <Field label="Find students" hint="Search by name, email, roll number or account ID." htmlFor="rw-student-search">
                 <Input id="rw-student-search" type="search" value={studentQuery} onChange={(e) => changeStudentQuery(e.target.value)} />
               </Field>
+              <div className="rw-audience-chips">
+                {form.students.map(student => (
+                  <Button key={studentId(student)} size="sm" variant="secondary" icon="close"
+                    onClick={() => setForm({ ...form, students: form.students.filter(item => studentId(item) !== studentId(student)) })}>
+                    {studentLabel(student)}
+                  </Button>
+                ))}
+              </div>
               {studentSearchStatus && <p className="k-hint" role="status">{studentSearchStatus}</p>}
               {studentMatches.length > 0 && (
                 <ul className="rw-student-options" aria-label="Matching students">
                   {studentMatches.map((student) => (
                     <li key={student._id}>
-                      <button type="button" onClick={() => {
-                        setForm({ ...form, student });
+                      <button type="button" disabled={form.students.some(item => studentId(item) === student._id)} onClick={() => {
+                        setForm({ ...form, students: [...form.students, student] });
                         changeStudentQuery('');
                       }}>{studentLabel(student)}</button>
                     </li>
                   ))}
                 </ul>
               )}
+              <div className="rw-two">
+                <AudiencePicker label="Universities" selected={form.universities}
+                  options={audienceOptions.universities.map(u => ({ value: u._id, label: u.name, hint: u.city }))}
+                  onChange={universities => setForm({ ...form, universities })} />
+                <AudiencePicker label="Cities" selected={form.cities}
+                  options={audienceOptions.cities.map(city => ({ value: city, label: cityName(city) }))}
+                  onChange={cities => setForm({ ...form, cities })} />
+              </div>
+              {audienceError && <p className="k-hint" role="alert">{audienceError}</p>}
             </>
-          ))}
+          )}
+          <div className="k-row">
+            <Button size="sm" variant="secondary" disabled={missingTarget} loading={previewLoading} onClick={previewAudience}>Check eligible students</Button>
+            {preview?.key === audienceKey && <span role="status">{preview.count.toLocaleString()} eligible students</span>}
+          </div>
         </section>
 
         <Field label={selectedBrand ? `brand · ${selectedBrand.name}` : 'brand (leave empty = any brand can redeem)'}>
@@ -410,13 +504,39 @@ export default function RewardsAdmin() {
           {!imageFile && form.image && <img className="rw-img" src={form.image} alt="Reward preview" />}
         </section>
         {!editing && <p className="k-hint">{form.active
-          ? (form.audience === 'student' ? 'Only the selected student will be notified.' : 'All students will be notified.')
+          ? (form.audience === 'targeted' ? 'Only students matching this audience will be notified.' : 'All students will be notified.')
           : 'Students will be notified when you activate this reward.'}</p>}
 
+        <section className="rw-audience" aria-labelledby="rw-benefit-title">
+          <div className="rw-audience-heading"><Ico kind="gift" tone="yellow" size={32} /><h3 id="rw-benefit-title">Benefit and claim cost</h3></div>
+          <div className="rw-two">
+            <Field label="Reward benefit" htmlFor="rw-benefit">
+              <Select id="rw-benefit" value={form.benefitKind} onChange={e => setForm({ ...form, benefitKind: e.target.value, benefitValue: '', benefitItem: '' })}>
+                <option value="">Written perk</option><option value="percent">Percentage discount</option>
+                <option value="amount">Fixed PKR discount</option><option value="item">Free item</option>
+              </Select>
+            </Field>
+            {form.benefitKind === 'item' ? (
+              <Field label="Item name" htmlFor="rw-item"><Input id="rw-item" maxLength={120} value={form.benefitItem} onChange={e => setForm({ ...form, benefitItem: e.target.value })} /></Field>
+            ) : form.benefitKind && (
+              <Field label={form.benefitKind === 'percent' ? 'Percentage off' : 'PKR off'} htmlFor="rw-value">
+                <Input id="rw-value" type="number" min={1} max={form.benefitKind === 'percent' ? 100 : 1000000}
+                  value={form.benefitValue} onChange={e => setForm({ ...form, benefitValue: e.target.value })} />
+              </Field>
+            )}
+            <Field label="Claim cost" htmlFor="rw-claim">
+              <Select id="rw-claim" value={form.claimMode} onChange={e => setForm({ ...form, claimMode: e.target.value })}>
+                <option value="points">Crew Points</option><option value="free">Free to claim</option>
+              </Select>
+            </Field>
+            {form.claimMode === 'points' && (
+              <Field label="Points cost" htmlFor="rw-cost">
+                <Input id="rw-cost" type="number" min={1} step={1} value={form.costPoints} onChange={e => setForm({ ...form, costPoints: e.target.value })} />
+              </Field>
+            )}
+          </div>
+        </section>
         <div className="rw-two">
-          <Field label="cost (pts)" htmlFor="rw-cost">
-            <Input id="rw-cost" type="number" min={1} step={1} value={form.costPoints} onChange={(e) => setForm({ ...form, costPoints: e.target.value })} />
-          </Field>
           <Field label="remaining stock (empty = ∞)" htmlFor="rw-stock">
             <Input id="rw-stock" type="number" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} />
           </Field>
@@ -513,13 +633,14 @@ const RewardCard = ({
             <Pill tone="sand"><Ico kind="globe" tone="plain" size={12} />platform-wide · any brand</Pill>
           )}
           <Pill tone={r.recipientStudent ? 'yellow' : 'blue'}>
-            {r.recipientStudent ? studentLabel(r.recipientStudent) : 'All students'}
+            {r.recipientStudent ? studentLabel(r.recipientStudent) : Object.values(r.audience || {}).some(values => Array.isArray(values) && values.length) ? 'Targeted audience' : 'All students'}
           </Pill>
         </div>
       </div>
 
       <div className="k-row" style={{ gap: 6 }}>
-        <Pill tone="ink"><Ico kind="star" tone="plain" size={12} />{r.costPoints}</Pill>
+        <Pill tone="ink"><Ico kind="star" tone="plain" size={12} />{r.claimMode === 'free' ? 'Free' : `${r.costPoints} pts`}</Pill>
+        {r.benefit && <Pill tone="green">{benefitLabel(r.benefit)}</Pill>}
         <Pill tone="sand">
           {stockLeft === null
             ? 'unlimited'

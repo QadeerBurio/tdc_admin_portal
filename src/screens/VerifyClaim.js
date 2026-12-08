@@ -6,10 +6,9 @@ import axios from "axios";
 import QRCode from "qrcode";
 import Ico from "../portal/Ico";
 import { Button, IconButton, Field, Input, Select, Tabs, Modal, EmptyState, Pill, Spinner, Checkbox, toast } from "../portal/kit";
-import { breakdownOf, BillBreakdown } from "../portal/rewardBill";
+import { BillBreakdown } from "../portal/rewardBill";
 import "./styles/BrandPortal.css";
 import { API_ORIGIN } from "../config/api";
-import loyaltyApi from "../services/loyaltyApi";
 import UniversitySelect from "../portal/UniversitySelect";
 
 const VerifyClaim = () => {
@@ -53,11 +52,12 @@ const VerifyClaim = () => {
   const [result, setResult] = useState(null);
   const [bill, setBill] = useState("");
   const [paymentInfo, setPaymentInfo] = useState(null);
+  const [calculating, setCalculating] = useState(false);
   // the live student and payment dialog for the poll (its interval closure would see stale values)
   const resultRef = useRef(null);
   const paymentOpenRef = useRef(false);
   // a waiting loyalty reward: "apply reward to this bill" (on unless the brand unticks it)
-  const [applyRewardOn, setApplyRewardOn] = useState(true);
+  const [includeLoyaltyItem, setIncludeLoyaltyItem] = useState(true);
   resultRef.current = result;
   paymentOpenRef.current = showPaymentModal;
   const [loading, setLoading] = useState(false);
@@ -123,7 +123,8 @@ const VerifyClaim = () => {
             universityName: scan.universityName || scan.university || 'University',
             offerTitle: scan.offerTitle || 'Offer',
             discountPercentage: scan.discountPercentage || 0,
-            loyalty: scan.loyalty || null, // the tier (pending-scans already uses its %)
+            loyalty: scan.loyalty || null,
+            pointsRewards: scan.pointsRewards || [],
             scannedAt: scan.scannedAt,
             status: scan.status,
             offerId: scan.offerId || '' // Make sure offerId is included
@@ -182,6 +183,7 @@ const VerifyClaim = () => {
             offerTitle: studentData.offerTitle || 'Offer',
             discountPercentage: studentData.discountPercentage || 0,
             loyalty: studentData.loyalty || null,
+            pointsRewards: studentData.pointsRewards || [],
             scannedAt: studentData.scannedAt || new Date().toISOString()
           };
           
@@ -221,7 +223,7 @@ const VerifyClaim = () => {
 
       if (found) {
         // Merge the found data with the scanned data to preserve offerId
-        const mergedResult = await withLoyalty({
+        const mergedResult = await withCheckoutRewards({
           ...found,
           offerId: studentData.offerId || found.offerId || '' // Preserve offerId from scan
         });
@@ -388,7 +390,7 @@ const VerifyClaim = () => {
         u.rollNo?.toLowerCase().trim() === inputs.rollNo.toLowerCase().trim() &&
         u.universityName?.toLowerCase().trim() === inputs.university.toLowerCase().trim()
       );
-      const found = match ? await withLoyalty(match) : null;
+      const found = match ? await withCheckoutRewards(match) : null;
 
       setTimeout(() => {
         setResult(found || "not_found");
@@ -407,29 +409,33 @@ const VerifyClaim = () => {
     }
   };
 
-  // the reward this bill would use (null: none waiting, or the brand unticked it)
-  const rewardFor = (s) => (applyRewardOn && s?.loyalty?.mode === "reward" && s.loyalty.available ? s.loyalty.available : null);
+  const checkoutQuote = (student, billAmount) => axios.post(
+    `${API_ORIGIN}/api/offers/checkout-quote`,
+    {
+      userId: student._id || student.studentId, offerId: student.offerId,
+      ...(billAmount === undefined ? {} : { billAmount, includeLoyaltyItem }),
+    },
+    { headers: { Authorization: `Bearer ${token}` } }
+  ).then(response => response.data);
+
   const calculatePayment = async () => {
-    if (!result || result === "not_found") {
-      return toast("Please verify a student first");
-    }
-
-    if (!bill || bill <= 0) {
-      return toast("Please enter a valid bill amount greater than 0");
-    }
-
+    if (!result || result === "not_found") return toast("Please verify a student first");
     const billAmount = Number(bill);
-    const reward = rewardFor(result);
-    // on the original bill: the offer, the reward (on top, or the bigger one), the total, what the student pays
-    let bd = breakdownOf({ bill: billAmount, offerPct: result.discountPercentage || 0, reward, combine: result.loyalty?.reward?.combine });
-    if (reward) {
-      // the server's numbers (an admin cap included); the local ones if it can't answer
-      try {
-        const q = await loyaltyApi.quote({ studentId: result._id || result.studentId, offerId: result.offerId, billAmount });
-        if (q?.readyReward?.id === reward.id && q.readyReward.breakdown) bd = q.readyReward.breakdown;
-      } catch { /* keep the local breakdown */ }
+    if (!Number.isFinite(billAmount) || billAmount <= 0) return toast("Please enter a valid bill amount greater than 0");
+
+    setCalculating(true);
+    setPaymentInfo(null);
+    try {
+      const { breakdown, confirmation } = await checkoutQuote(result, billAmount);
+      setPaymentInfo({
+        total: breakdown.pay, saved: breakdown.totalDiscount, breakdown, confirmation,
+        bill: billAmount, userId: result._id || result.studentId, offerId: result.offerId,
+      });
+    } catch (err) {
+      toast(err.response?.data?.message || "Could not calculate the best discount.");
+    } finally {
+      setCalculating(false);
     }
-    setPaymentInfo({ total: bd.pay, saved: bd.totalDiscount, breakdown: reward ? bd : null, rewardId: reward ? reward.id : null });
   };
 
   const handleProcessPayment = async () => {
@@ -454,7 +460,7 @@ const VerifyClaim = () => {
       return;
     }
     
-    if (!paymentInfo) {
+    if (!paymentInfo || paymentInfo.bill !== Number(bill) || paymentInfo.userId !== userId || paymentInfo.offerId !== offerId) {
       toast("Please calculate payment first");
       return;
     }
@@ -472,29 +478,14 @@ const VerifyClaim = () => {
           offerId: offerId,
           userId: userId,
           billAmount: Number(bill),
-          savedAmount: Number(paymentInfo.saved),
-          // the reward the brand applied: used and recorded with this bill, once (a retry gets the same answer)
-          ...(paymentInfo.rewardId ? { applyRewardId: paymentInfo.rewardId } : {}),
+          confirmation: paymentInfo.confirmation,
+          includeLoyaltyItem,
         },
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
-      // Mark the scan as processed
-      const studentId = userId;
-      if (studentId) {
-        setProcessedStudentIds(prev => [...prev, studentId]);
-        setLastProcessedStudentId(studentId);
-        
-        try {
-          await axios.post(
-            `${API_ORIGIN}/api/offers/scan-processed`,
-            { studentId: studentId },
-            { headers: { Authorization: `Bearer ${token}` } }
-          );
-        } catch (err) {
-          console.error("Error marking scan as processed:", err);
-        }
-      }
+      setProcessedStudentIds(prev => [...prev, userId]);
+      setLastProcessedStudentId(userId);
 
       setRedemptionSuccess(true);
       const done = redeemed?.data || {};
@@ -512,30 +503,33 @@ const VerifyClaim = () => {
 
     } catch (err) {
       console.error("Payment error:", err);
+      if (err.response?.data?.code === "DISCOUNT_CHANGED") setPaymentInfo(null);
       toast(err.response?.data?.message || "Payment processing failed");
     } finally {
       setProcessingPayment(false);
     }
   };
 
-  // Loyalty (FLAG_LOYALTY_V2): ask the server what this student's visit gets. When loyalty applies, its %
-  // replaces the offer's here and in redeem-payment; otherwise the student is returned unchanged.
-  const withLoyalty = async (s) => {
-    const studentId = s?._id || s?.studentId;
-    if (!studentId || !s?.offerId) return s;
+  const withCheckoutRewards = async (student) => {
+    if (!(student?._id || student?.studentId) || !student?.offerId) return student;
     try {
-      const q = await loyaltyApi.quote({ studentId, offerId: s.offerId });
-      if (q?.mode === "reward") return { ...s, loyalty: q }; // stamp card: the offer's own % stays
-      return q?.applies ? { ...s, discountPercentage: q.discountPercentage, loyalty: q } : s;
+      const { loyalty, pointsRewards } = await checkoutQuote(student);
+      return {
+        ...student, pointsRewards,
+        ...(loyalty?.mode === "reward" || loyalty?.applies ? { loyalty } : {}),
+        ...(loyalty?.applies ? { discountPercentage: loyalty.discountPct } : {}),
+      };
     } catch {
-      return s;
+      return student;
     }
   };
 
-  // the tier and progress, next to the % pill
-  // stamp card: a waiting reward is shown BEFORE confirming; "apply reward to this bill" puts it in the breakdown and
-  // it's used with this bill (one request: redeem-payment with applyRewardId)
-  const toggleReward = (on) => { setApplyRewardOn(on); setPaymentInfo(null); };
+  const renderPointsRewards = (student) => (student?.pointsRewards || []).map(reward => (
+    <Pill key={reward.id} tone="yellow">
+      {reward.title} / {reward.benefit.kind === "percent" ? `${reward.benefit.value}% off` : `PKR ${reward.benefit.value} off`}
+    </Pill>
+  ));
+
   const renderLoyalty = (s) => {
     const l = s?.loyalty;
     if (!l) return null;
@@ -544,7 +538,9 @@ const VerifyClaim = () => {
         <>
           <Pill tone="purple">{`stamps: ${l.stamps} of ${l.needed}`}</Pill>
           {l.available
-            ? <><span className="bb-chip" data-reward-ready>{`reward ready: ${l.available.label}`}</span><Checkbox label="apply reward to this bill" checked={applyRewardOn} onChange={(e) => toggleReward(e.target.checked)} /></>
+            ? <><span className="bb-chip" data-reward-ready>{`loyalty reward ready: ${l.available.label}`}</span>
+                {l.available.kind === "item" && <Checkbox label="Include loyalty item if no discount reward wins" checked={includeLoyaltyItem}
+                  onChange={(e) => { setIncludeLoyaltyItem(e.target.checked); setPaymentInfo(null); }} />}</>
             : l.rewardUsed ? <span className="bb-chip">reward used</span>
               : l.limitReached ? <span className="bb-chip">reward limit reached</span>
                 : <span className="bb-chip">{`${l.visitsToReward} more visit${l.visitsToReward === 1 ? "" : "s"} to ${l.reward?.label || "the reward"}`}</span>}
@@ -616,9 +612,10 @@ const VerifyClaim = () => {
   const renderBill = (id) => (
     <>
       <Field label="Bill Amount (PKR)" htmlFor={id}>
-        <Input id={id} type="number" placeholder="Enter bill amount" value={bill} onChange={e => setBill(e.target.value)} />
+        <Input id={id} type="number" placeholder="Enter bill amount" value={bill} onChange={e => { setBill(e.target.value); setPaymentInfo(null); }} />
       </Field>
-      <Button variant="secondary" block icon="coin" onClick={calculatePayment}>Calculate Discount</Button>
+      <p className="k-hint">Only the largest discount applies. Other discount rewards stay available.</p>
+      <Button variant="secondary" block icon="coin" onClick={calculatePayment} loading={calculating} disabled={calculating || processingPayment}>Calculate Discount</Button>
     </>
   );
 
@@ -702,7 +699,7 @@ const VerifyClaim = () => {
                   {renderStudentHead(student)}
                   <Pill tone="yellow">{String(student.discountPercentage || 0)}%</Pill>
                 </div>
-                {student.loyalty && <div className="bb-chips">{renderLoyalty(student)}</div>}
+                {(student.loyalty || !!student.pointsRewards?.length) && <div className="bb-chips">{renderLoyalty(student)}{renderPointsRewards(student)}</div>}
                 <div className="bb-chips">
                   <Pill tone="green" dot>Scanned</Pill>
                   <span className="bb-chip">{String(student.offerTitle || 'Offer')}</span>
@@ -898,7 +895,7 @@ const VerifyClaim = () => {
                 <div className="bb-chips">
                   <Pill tone="yellow">{String(result.discountPercentage || 0)}% off</Pill>
                   <span className="bb-chip">on {String(result.offerTitle || 'Offer')}</span>
-                  {renderLoyalty(result)}
+                  {renderLoyalty(result)}{renderPointsRewards(result)}
                 </div>
                 {renderBill("bv-bill")}
                 {paymentInfo && renderBreakdown(result.discountPercentage, handleProcessPayment, "Complete Transaction")}
@@ -924,7 +921,7 @@ const VerifyClaim = () => {
             <div className="bb-chips">
               <Pill tone="yellow">{String(selectedStudent.discountPercentage || 0)}% off</Pill>
               <span className="bb-chip">on {String(selectedStudent.offerTitle || 'Offer')}</span>
-              {renderLoyalty(selectedStudent)}
+              {renderLoyalty(selectedStudent)}{renderPointsRewards(selectedStudent)}
             </div>
             {renderBill("bv-modal-bill")}
             {paymentInfo && renderBreakdown(selectedStudent.discountPercentage, handleProcessPayment, "Complete Redemption")}

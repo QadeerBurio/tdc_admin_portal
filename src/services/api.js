@@ -145,6 +145,12 @@ listRewards: () =>
 listBrands: () =>
   api.get('/engagement/brands').then((r) => r.data),
 
+rewardAudienceOptions: () =>
+  api.get('/admin/engagement/reward-audience').then((r) => r.data),
+
+previewRewardAudience: (audience) =>
+  api.post('/admin/engagement/reward-audience/preview', { audience }).then((r) => r.data),
+
 searchRewardStudents: (q, signal) =>
   api.get('/admin/engagement/reward-students', { params: { q }, signal }).then((r) => r.data),
 

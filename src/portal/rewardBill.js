@@ -40,7 +40,7 @@ export function BillBreakdown({ bd }) {
         : <div className="bv-row off"><span>Offer discount ({bd.offerPct}%):</span><span>- {pkr(bd.offerDiscount)}</span></div>}
       {bd.combine && (
         <div className="bv-row off" data-reward-row>
-          <span>{`Loyalty reward (${bd.reward?.label || "reward"}${bd.combine === "replace" ? ", instead of the offer" : ", on top"}):`}</span>
+          <span>{`${bd.rewardSource === 'points' ? 'Points reward' : 'Loyalty reward'} (${bd.reward?.label || "reward"}${bd.combine === "replace" ? ", instead of the offer" : ", on top"}):`}</span>
           <span>{bd.combine === "replace" && bd.used === "offer" ? "offer is bigger: not added" : `- ${pkr(bd.rewardDiscount)}`}</span>
         </div>
       )}
