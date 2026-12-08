@@ -44,6 +44,9 @@ export function BillBreakdown({ bd }) {
           <span>{bd.combine === "replace" && bd.used === "offer" ? "offer is bigger: not added" : `- ${pkr(bd.rewardDiscount)}`}</span>
         </div>
       )}
+      {bd.reward?.minBillAmount != null && (
+        <div className="bv-row"><span>Minimum bill for this reward</span><span>{pkr(bd.reward.minBillAmount)}</span></div>
+      )}
       {bd.reward?.maxBillAmount != null && (
         <div className="bv-row"><span>Discount applies to the first</span><span>{pkr(bd.reward.maxBillAmount)}</span></div>
       )}

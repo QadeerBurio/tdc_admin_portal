@@ -72,7 +72,8 @@ export default function RewardsAdmin() {
     claimMode: 'points',
     benefitKind: '',
     benefitValue: '',
-    maxBillAmount: '',
+    minBillAmount: '',
+    legacyMaxBillAmount: null,
     benefitItem: '',
     stock: '',
     perUserLimit: 1,
@@ -167,7 +168,8 @@ export default function RewardsAdmin() {
       claimMode: r.claimMode || 'points',
       benefitKind: r.benefit?.kind || '',
       benefitValue: r.benefit?.value ?? '',
-      maxBillAmount: r.benefit?.maxBillAmount ?? '',
+      minBillAmount: r.benefit?.minBillAmount ?? '',
+      legacyMaxBillAmount: r.benefit?.maxBillAmount ?? null,
       benefitItem: r.benefit?.item || '',
       stock: r.stock ?? '',
       perUserLimit: r.perUserLimit ?? 1,
@@ -237,16 +239,16 @@ export default function RewardsAdmin() {
     if (!imageFile && form.image && !/^https:\/\//i.test(form.image.trim())) return toast('Enter an image link starting with https://.', 'bad');
     if (missingTarget) return toast('Select at least one student, university or city.', 'bad');
     if (form.brandScope === 'selected' && !form.brands.length) return toast('Select at least one brand.', 'bad');
-    const hasBillLimit = form.benefitKind === 'percent' && form.maxBillAmount !== '';
-    const maxBillAmount = Number(form.maxBillAmount);
-    if (hasBillLimit && (!Number.isSafeInteger(maxBillAmount) || maxBillAmount < 1 || maxBillAmount > 1000000)) {
-      return toast('Enter a whole PKR bill limit from 1 to 1,000,000.', 'bad');
+    const hasBillLimit = form.benefitKind === 'percent' && form.minBillAmount !== '';
+    const minBillAmount = Number(form.minBillAmount);
+    if (hasBillLimit && (!Number.isSafeInteger(minBillAmount) || minBillAmount < 1 || minBillAmount > 1000000)) {
+      return toast('Enter a whole PKR minimum bill from 1 to 1,000,000.', 'bad');
     }
     const value = Number(form.benefitValue);
     const item = form.benefitItem.trim();
     const benefit = !form.benefitKind ? null
       : form.benefitKind === 'item' ? { kind: 'item', item }
-        : { kind: form.benefitKind, value, ...(hasBillLimit ? { maxBillAmount } : {}) };
+        : { kind: form.benefitKind, value, ...(hasBillLimit ? { minBillAmount } : form.benefitKind === 'percent' && form.legacyMaxBillAmount != null ? { maxBillAmount: form.legacyMaxBillAmount } : {}) };
     if (benefit && (benefit.kind === 'item' ? !item : !Number.isSafeInteger(value) || value < 1 || value > (benefit.kind === 'percent' ? 100 : 1000000))) {
       return toast('Enter a valid benefit before saving.', 'bad');
     }
@@ -501,7 +503,7 @@ export default function RewardsAdmin() {
           <div className="rw-audience-heading"><Ico kind="gift" tone="yellow" size={32} /><h3 id="rw-benefit-title">Benefit and claim cost</h3></div>
           <div className="rw-two">
             <Field label="Reward benefit" htmlFor="rw-benefit">
-              <Select id="rw-benefit" value={form.benefitKind} onChange={e => setForm({ ...form, benefitKind: e.target.value, benefitValue: '', benefitItem: '', maxBillAmount: '' })}>
+              <Select id="rw-benefit" value={form.benefitKind} onChange={e => setForm({ ...form, benefitKind: e.target.value, benefitValue: '', benefitItem: '', minBillAmount: '', legacyMaxBillAmount: null })}>
                 <option value="">Written perk</option><option value="percent">Percentage discount</option>
                 <option value="amount">Fixed PKR discount</option><option value="item">Free item</option>
               </Select>
@@ -515,12 +517,12 @@ export default function RewardsAdmin() {
               </Field>
             )}
             {form.benefitKind === 'percent' && (
-              <Field label="Maximum bill amount (PKR)" htmlFor="rw-max-bill"
-                hint="Optional. The percentage applies only to this portion of the original bill.">
-                <Input id="rw-max-bill" type="number" min={1} max={1000000} step={1} placeholder="No limit"
-                  value={form.maxBillAmount} onChange={e => setForm({ ...form, maxBillAmount: e.target.value })} />
-                {!!form.maxBillAmount && Number(form.benefitValue) > 0 && (
-                  <span className="k-hint">Maximum discount: PKR {(Number(form.maxBillAmount) * Number(form.benefitValue) / 100).toLocaleString('en-PK', { maximumFractionDigits: 2 })}</span>
+              <Field label="Minimum bill amount (PKR)" htmlFor="rw-min-bill"
+                hint={form.legacyMaxBillAmount != null ? "Enter a minimum to replace the existing maximum bill limit." : "Optional. The discount applies to the full bill once it reaches this amount."}>
+                <Input id="rw-min-bill" type="number" min={1} max={1000000} step={1} placeholder="No minimum"
+                  value={form.minBillAmount} onChange={e => setForm({ ...form, minBillAmount: e.target.value })} />
+                {!!form.minBillAmount && Number(form.benefitValue) > 0 && (
+                  <span className="k-hint">Discount at the minimum bill: PKR {(Number(form.minBillAmount) * Number(form.benefitValue) / 100).toLocaleString('en-PK', { maximumFractionDigits: 2 })}</span>
                 )}
               </Field>
             )}
@@ -641,6 +643,7 @@ const RewardCard = ({
       <div className="k-row" style={{ gap: 6 }}>
         <Pill tone="ink"><Ico kind="star" tone="plain" size={12} />{r.claimMode === 'free' ? 'Free' : `${r.costPoints} pts`}</Pill>
         {r.benefit && <Pill tone="green">{benefitLabel(r.benefit)}</Pill>}
+        {r.benefit?.minBillAmount != null && <Pill tone="sand">Minimum bill PKR {r.benefit.minBillAmount.toLocaleString()}</Pill>}
         {r.benefit?.maxBillAmount != null && <Pill tone="sand">Up to PKR {r.benefit.maxBillAmount.toLocaleString()} of the bill</Pill>}
         <Pill tone="sand">
           {stockLeft === null

@@ -94,7 +94,9 @@ const VerifyReward = () => {
   const paisa = Math.round(billNumber * 100);
   const validBill = Number.isSafeInteger(paisa) && billNumber === paisa / 100 && paisa > 0 && paisa <= 100000000;
   const eligiblePaisa = benefit?.maxBillAmount != null ? Math.min(paisa, benefit.maxBillAmount * 100) : paisa;
-  const discount = needsBill && validBill
+  const belowMinimum = validBill && benefit?.minBillAmount != null && paisa < benefit.minBillAmount * 100;
+  const canUseBill = validBill && !belowMinimum;
+  const discount = needsBill && canUseBill
     ? (benefit.kind === "percent" ? Math.round(eligiblePaisa * benefit.value / 100) : Math.min(paisa, benefit.value * 100)) / 100
     : null;
 
@@ -122,7 +124,7 @@ const VerifyReward = () => {
   };
 
   const handleUse = async () => {
-    if (loading || actionLoading || !lookup?.valid || !lookup?.redemption?._id || (needsBill && !validBill)) return;
+    if (loading || actionLoading || !lookup?.valid || !lookup?.redemption?._id || (needsBill && !canUseBill)) return;
     setActionLoading(true);
     setError(null);
 
@@ -297,15 +299,18 @@ const VerifyReward = () => {
                 {lookup.valid && needsBill && (
                   <section className="vr-bill" aria-labelledby="vr-bill-title">
                     <h3 id="vr-bill-title">Bill breakdown</h3>
-                    <Field label="Original bill (PKR)" htmlFor="vr-bill" hint={benefit.maxBillAmount != null
+                    <Field label="Original bill (PKR)" htmlFor="vr-bill" hint={benefit.minBillAmount != null
+                    ? `Minimum bill: ${money(benefit.minBillAmount)}. The discount applies to the full bill.`
+                    : benefit.maxBillAmount != null
                     ? `The discount applies to the first ${money(benefit.maxBillAmount)} of this bill.`
                     : "Enter the amount before applying this reward."}>
                       <Input id="vr-bill" type="number" min="0.01" max="1000000" step="0.01" value={billAmount}
                         placeholder="0.00" disabled={actionLoading} onChange={(event) => setBillAmount(event.target.value)} />
                     </Field>
+                    {belowMinimum && <p role="alert">This bill is below the reward minimum of {money(benefit.minBillAmount)}.</p>}
                     <dl className="vr-bill-totals">
-                      <div><dt>Reward discount</dt><dd>{discount === null ? "Enter bill" : money(discount)}</dd></div>
-                      <div><dt>Amount due</dt><dd>{checkoutDue === null ? "Enter bill" : money(checkoutDue)}</dd></div>
+                      <div><dt>Reward discount</dt><dd>{discount === null ? (belowMinimum ? "Below minimum" : "Enter bill") : money(discount)}</dd></div>
+                      <div><dt>Amount due</dt><dd>{checkoutDue === null ? (belowMinimum ? "Below minimum" : "Enter bill") : money(checkoutDue)}</dd></div>
                     </dl>
                   </section>
                 )}
@@ -313,7 +318,7 @@ const VerifyReward = () => {
                 <div className="vr-actions">
                   <Button variant="secondary" disabled={actionLoading} onClick={handleReset}>{lookup.valid ? "Clear code" : "Try another code"}</Button>
                   {lookup.valid && (
-                    <Button icon="check" onClick={handleUse} loading={actionLoading} disabled={needsBill && !validBill}>Mark as used</Button>
+                    <Button icon="check" onClick={handleUse} loading={actionLoading} disabled={needsBill && !canUseBill}>Mark as used</Button>
                   )}
                 </div>
               </section>
