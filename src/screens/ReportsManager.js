@@ -8,7 +8,7 @@ import { API_ORIGIN } from "../config/api";
 
 const pct = (part, whole) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
 
-const ReportsManager = ({ token }) => {
+const ReportsManager = ({ token, jobFunnel }) => {
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -73,15 +73,13 @@ const ReportsManager = ({ token }) => {
   const deptTotal = jobsByDepartment.reduce((sum, d) => sum + (d.count || 0), 0);
   const s = report;
 
-  if (loading) return <div className="tdcp k-page"><PageLoading label="Generating reports..." /></div>;
-
   return (
     <div className="tdcp k-page" data-screen="employer-reports">
-      <div className="k-head">
+      <div className="k-head ew-hero">
         <div className="emp-title">
           <Ico kind="chart" tone="green" size={56} />
           <div>
-            <h1>reports<span className="dot" aria-hidden="true">.</span></h1>
+            <h1>Reports<span className="dot" aria-hidden="true">.</span></h1>
             <p>Track applications, job activity, and hiring outcomes.</p>
           </div>
         </div>
@@ -90,32 +88,35 @@ const ReportsManager = ({ token }) => {
         </div>
       </div>
 
-      {failed ? (
+      {loading ? <PageLoading label="Generating reports..." /> : failed ? (
         <div className="k-note bad emp-error" role="alert">
           <span>Hiring reports could not load.</span>
           <Button variant="secondary" size="sm" onClick={() => setRevision(value => value + 1)}>Retry</Button>
         </div>
       ) : s && <>
-        <div className="k-stats">
-          <StatCard label="total applications" value={s.totalApplications || 0} sub={`${s.pendingApplications || 0} pending`} icon="users" tone="blue" />
-          <StatCard label="shortlisted" value={s.shortlistedApplications || 0} icon="star" tone="orange" />
-          <StatCard label="hired" value={s.hiredApplications || 0} icon="trophy" tone="green" />
-          <StatCard label="active jobs" value={s.activeJobs || 0} sub={`of ${s.totalJobs || 0} posted`} icon="briefcase" tone="coral" />
+        <div className="k-stats er-summary" role="group" aria-label="Hiring totals">
+          <StatCard label="Total applications" value={s.totalApplications || 0} sub={`${s.pendingApplications || 0} pending`} icon="users" tone="blue" />
+          <StatCard label="Shortlisted" value={s.shortlistedApplications || 0} icon="star" tone="orange" />
+          <StatCard label="Hired" value={s.hiredApplications || 0} icon="trophy" tone="green" />
+          <StatCard label="Active jobs" value={s.activeJobs || 0} sub={`of ${s.totalJobs || 0} posted`} icon="briefcase" tone="coral" />
         </div>
 
         <div className="er-grid">
           <section className="k-card er-card">
             <div className="er-card-head">
-              <h2>weekly applications</h2>
+              <h2><Ico kind="chart" tone="blue" size={34} />Weekly applications</h2>
               <span>last 7 days · {weekTotal} total</span>
             </div>
             {weeklyData.length > 0 ? (
-              <div className="er-bars" role="img" aria-label={`applications in the last 7 days: ${weeklyData.map((d) => `${d.date} ${d.count}`).join(", ")}`}>
+              <div className="er-bars" style={{ gridTemplateColumns: `repeat(${weeklyData.length}, minmax(0, 1fr))` }} role="img" aria-label={`applications in the last 7 days: ${weeklyData.map((d) => `${d.date} ${d.count}`).join(", ")}`}>
                 {weeklyData.map((d, i) => (
                   <div className="er-bar" key={i}>
-                    <b>{d.count}</b>
-                    <div className="er-bar-track"><div className="er-bar-fill" style={{ height: `${Math.max(3, ((d.count || 0) / maxApplications) * 100)}%` }} /></div>
-                    <span>{String(d.date).toLowerCase()}</span>
+                    <div className="er-bar-track">
+                      <div className="er-bar-fill" style={{ height: `${((d.count || 0) / maxApplications) * 100}%` }}>
+                        <b>{d.count}</b>
+                      </div>
+                    </div>
+                    <span>{d.date}</span>
                   </div>
                 ))}
               </div>
@@ -126,7 +127,7 @@ const ReportsManager = ({ token }) => {
 
           <section className="k-card er-card">
             <div className="er-card-head">
-              <h2>jobs by department</h2>
+              <h2><Ico kind="briefcase" tone="purple" size={34} />Jobs by department</h2>
               <span>{jobsByDepartment.length} {jobsByDepartment.length === 1 ? "department" : "departments"}</span>
             </div>
             {jobsByDepartment.length > 0 ? (
@@ -145,7 +146,7 @@ const ReportsManager = ({ token }) => {
         </div>
 
         <section className="er-glance">
-          <h2>at a glance<span aria-hidden="true">.</span></h2>
+          <h2>Hiring efficiency</h2>
           <div className="er-glance-grid">
             <div><b>{pct(s.hiredApplications, s.totalApplications)}%</b><span>hiring rate</span></div>
             <div><b>{s.totalJobs > 0 ? Math.round(s.totalApplications / s.totalJobs) : 0}</b><span>applications per job</span></div>
@@ -154,6 +155,7 @@ const ReportsManager = ({ token }) => {
           </div>
         </section>
       </>}
+      {jobFunnel}
     </div>
   );
 };

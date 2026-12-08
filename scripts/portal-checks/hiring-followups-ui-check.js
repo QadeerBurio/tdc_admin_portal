@@ -104,11 +104,11 @@ http.createServer((q, s) => {
   let t = await text(pg, '[data-card="company-verification"]');
   check("the note: 'your job goes live once your company is verified', 1 waiting, a link to verify", /your job goes live once your company is verified/.test(t) && /1 job is waiting/.test(t) && /verify your company/.test(t), t);
   await audit(pg, "verification note", '[data-card="company-verification"]');
-  t = await text(pg, "table");
+  t = await text(pg, '[aria-labelledby="ej-postings-title"]');
   check("statuses: pending verification, closed · reopen, live", /pending verification/.test(t) && /closed · reopen/.test(t) && /\blive\b/.test(t), t.split("\n").join(" | "));
   t = await text(pg, '[aria-label="filter by status"]');
   check("the filter has live, pending, closed, off", ["live", "pending", "closed", "off"].every((w) => t.includes(w)), t);
-  await audit(pg, "jobs table with statuses", ".k-table-card");
+  await audit(pg, "job postings with statuses", '[aria-labelledby="ej-postings-title"]');
   check("reopen a closed job", await click(pg, /^reopen Old analyst$/));
   await pg.settled();
   check("reopen sends the toggle and says 'live for 30 more days'", calls.some((c) => c.k === `PATCH /api/jobs/toggle/${J(2)}`) && /live for 30 more days/.test(await text(pg)));

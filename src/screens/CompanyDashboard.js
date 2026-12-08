@@ -247,12 +247,7 @@ export function EmployerInterviews() {
 export function EmployerReports() {
   const { token } = useOutletContext();
   const pilot = !!useFlagsMe()?.careerTimeline;
-  return (
-    <>
-      {pilot && <div style={{ padding: "16px 0 0" }}><JobFunnel /></div>}
-      <ReportsManager token={token} />
-    </>
-  );
+  return <ReportsManager token={token} jobFunnel={pilot ? <JobFunnel /> : null} />;
 }
 
 // ─── dashboard (design/portal/EmpDashboard) ─────────────────────────
@@ -271,11 +266,11 @@ export function EmployerDashboard() {
 
   return (
     <div className="tdcp k-page emp-dash" data-screen="employer-dashboard">
-      <div className="k-head emp-hero">
+      <div className="k-head ew-hero emp-hero">
         <div>
-          <p className="emp-hey"><img src={dotSorted} alt="" />hey {companyName}</p>
+          <p className="emp-hey"><img src={dotSorted} alt="" />{companyName}</p>
           <h1>Hiring overview<span className="dot" aria-hidden="true">.</span></h1>
-          <p>Review applications and see what is coming up next.</p>
+          <p>Track your open roles, review new applications, and see your next interviews.</p>
         </div>
         <div className="k-actions">
           <Button icon="plus" onClick={() => navigate("/employee-jobs?create=1")} disabled={locked} title={locked ? access.data.lock?.message : undefined} aria-describedby={locked ? "hiring-access-title" : undefined}>post a job</Button>
@@ -295,18 +290,24 @@ export function EmployerDashboard() {
         </div>
       )}
 
-      {stats ? <div className="k-stats">
-        <StatCard label="jobs posted" value={stats.totalJobs} sub={[`${stats.activeJobs} live`, stats.closedJobs ? `${stats.closedJobs} closed` : null, stats.pendingJobs ? `${stats.pendingJobs} waiting for verification` : null].filter(Boolean).join(" · ")} icon="briefcase" tone="coral" onClick={() => navigate("/employee-jobs")} />
-        <StatCard label="applications" value={stats.totalApplications} sub={`${stats.pendingApplications} pending`} icon="users" tone="blue" onClick={() => navigate("/candidate")} />
-        <StatCard label="shortlisted" value={stats.shortlistedCandidates} sub="ready for interview" icon="star" tone="orange" onClick={() => navigate("/candidate?status=shortlisted")} />
-        <StatCard label="hired" value={stats.hiredCandidates} sub="successfully placed" icon="trophy" tone="green" onClick={() => navigate("/reports")} />
-      </div> : <div className="k-card emp-section-note">Hiring totals are unavailable.</div>}
+      <section className="emp-dashboard-summary" aria-labelledby="emp-summary-title">
+        <div className="emp-summary-heading">
+          <h2 id="emp-summary-title">Hiring activity</h2>
+          <Link to="/reports" className="k-btn secondary sm">View reports</Link>
+        </div>
+        {stats ? <div className="k-stats">
+          <StatCard label="jobs posted" value={stats.totalJobs} sub={[`${stats.activeJobs} live`, stats.closedJobs ? `${stats.closedJobs} closed` : null, stats.pendingJobs ? `${stats.pendingJobs} waiting for verification` : null].filter(Boolean).join(" · ")} icon="briefcase" tone="coral" onClick={() => navigate("/employee-jobs")} />
+          <StatCard label="applications" value={stats.totalApplications} sub={`${stats.pendingApplications} pending`} icon="users" tone="blue" onClick={() => navigate("/candidate")} />
+          <StatCard label="shortlisted" value={stats.shortlistedCandidates} sub="ready for interview" icon="star" tone="orange" onClick={() => navigate("/candidate?status=shortlisted")} />
+          <StatCard label="hired" value={stats.hiredCandidates} sub="successfully placed" icon="trophy" tone="green" onClick={() => navigate("/reports")} />
+        </div> : <div className="k-card emp-section-note">Hiring totals are unavailable.</div>}
+      </section>
 
       <div className="emp-dash-grid">
         <section className="k-card emp-list">
           <div className="emp-list-head">
-            <h2>recent applications</h2>
-            <Link to="/candidate" className="emp-see">see all</Link>
+            <h2><Ico kind="users" tone="blue" size={34} />Recent applications</h2>
+            <Link to="/candidate" className="emp-see">View candidates</Link>
           </div>
           {!recentApplications ? <p className="emp-section-note">Recent applications could not load.</p> : recentApplications.length > 0 ? (
             recentApplications.map((app, index) => (
@@ -326,8 +327,8 @@ export function EmployerDashboard() {
 
         <section className="k-card emp-list">
           <div className="emp-list-head">
-            <h2>upcoming interviews</h2>
-            <Link to="/interviews" className="emp-see">see all</Link>
+            <h2><Ico kind="calendar" tone="purple" size={34} />Upcoming interviews</h2>
+            <Link to="/interviews" className="emp-see">View schedule</Link>
           </div>
           {!upcomingInterviewsList ? <p className="emp-section-note">Upcoming interviews could not load.</p> : upcomingInterviewsList.length > 0 ? (
             upcomingInterviewsList.map((interview, index) => {
@@ -346,7 +347,7 @@ export function EmployerDashboard() {
                   {interview.meetingLink ? (
                     <a href={interview.meetingLink} target="_blank" rel="noopener noreferrer" className="k-btn secondary sm" aria-label={`join the interview with ${interview.fullName || "the candidate"}`}><Ico kind="play" tone="plain" size={16} />Join</a>
                   ) : interview.location ? (
-                    <span className="k-hint">{interview.location}</span>
+                    <span className="k-hint emp-interview-location">{interview.location}</span>
                   ) : interview.mode === "phone" ? (
                     <span className="k-hint">phone</span>
                   ) : (

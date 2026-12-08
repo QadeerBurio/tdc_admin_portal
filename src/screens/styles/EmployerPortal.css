@@ -260,3 +260,81 @@
 .tdcp .ew-profile-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 12px; }
 .tdcp .ew-profile-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; align-items: start; }
 .tdcp .ew-profile-layout > * { min-width: 0; overflow-wrap: anywhere; }
+
+/* Employer dashboard, reports and postings. */
+.tdcp .emp-dashboard-summary { display: grid; gap: 12px; }
+.tdcp .emp-summary-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+.tdcp .emp-summary-heading h2 { font-size: 21px; margin: 0; }
+.tdcp .emp-dashboard-summary .k-stats, .tdcp .er-summary, .tdcp .ej-page > .k-stats {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+}
+.tdcp .emp-dashboard-summary button.k-stat:hover { border-color: var(--yellow); }
+.tdcp .emp-dash .emp-list-head { align-items: center; flex-wrap: wrap; }
+.tdcp .emp-dash .emp-list-head h2, .tdcp .er-card-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.tdcp .emp-dash .emp-see { color: var(--ink); }
+.tdcp .emp-dash .emp-i { background: var(--yellow-soft); color: var(--ink); text-transform: uppercase; }
+.tdcp .emp-dash .emp-row-text > span, .tdcp .emp-interview-location { overflow-wrap: anywhere; }
+.tdcp .emp-interview-location { max-width: min(28%, 130px); }
+.tdcp .er-card { border-radius: 20px; }
+.tdcp .er-card-head { align-items: center; }
+.tdcp .er-bars { height: 190px; margin-top: 14px; gap: clamp(4px, 1.2vw, 12px); }
+.tdcp .er-bar { justify-content: start; }
+.tdcp .er-bar-track {
+  box-sizing: border-box;
+  flex: 0 0 154px;
+  padding: 24px 2px 0;
+  width: min(100%, 54px);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: 10px 10px 0 0;
+}
+.tdcp .er-bar-fill { position: relative; background: var(--yellow); border-radius: 6px 6px 0 0; }
+.tdcp .er-bar-fill b { position: absolute; inset-inline: 0; bottom: calc(100% + 4px); text-align: center; font-variant-numeric: tabular-nums; }
+.tdcp .er-bar > span { min-width: 0; max-width: 100%; text-align: center; overflow-wrap: anywhere; }
+.tdcp .er-dept-row { flex-wrap: wrap; }
+.tdcp .er-dept-row b { min-width: 0; }
+.tdcp .er-glance-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
+.tdcp .er-funnel .er-summary { margin-top: 14px; }
+.tdcp .er-funnel .k-select { width: min(100%, 240px); min-width: 0; }
+.tdcp .ej-verification {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 18px;
+  background: var(--yellow-soft);
+}
+.tdcp .ej-verification > div { flex: 1 1 220px; min-width: 0; }
+.tdcp .ej-verification h2 { margin: 0; font-size: 17px; }
+.tdcp .ej-page .ew-list-heading { padding-bottom: 14px; }
+.tdcp .ej-list { display: grid; list-style: none; padding: 0; margin: 0; }
+.tdcp .ej-job {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(100px, auto) minmax(0, auto);
+  align-items: center;
+  gap: 12px 20px;
+  padding: 16px;
+  border-top: 1px solid var(--line-soft);
+}
+.tdcp .ej-role { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.tdcp .ej-job-text { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.tdcp .ej-job-text h3, .tdcp .ej-job-text p { margin: 0; }
+.tdcp .ej-job-text h3 { font-size: 17px; }
+.tdcp .ej-job-text p { color: var(--muted); font-size: 13px; }
+.tdcp .ej-job-status { display: grid; gap: 4px; justify-items: start; }
+.tdcp .ej-job-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+@media (max-width: 1180px) {
+  .tdcp .ej-job { grid-template-columns: minmax(0, 1fr) auto; }
+  .tdcp .ej-job-actions { grid-column: 1 / -1; justify-content: flex-start; }
+}
+@media (max-width: 550px) {
+  .tdcp .ej-job { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .tdcp .ej-job-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .tdcp .ej-page .k-seg { overflow-x: auto; flex-wrap: nowrap; }
+  .tdcp .ej-page .k-seg button { flex-shrink: 0; }
+  .tdcp .emp-interview-location { max-width: 100%; flex-basis: 100%; padding-inline-start: 62px; }
+}

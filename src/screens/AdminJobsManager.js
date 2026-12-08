@@ -15,6 +15,7 @@ import { useSearchParams } from "react-router-dom";
 import Ico from "../portal/Ico";
 import { PageHeader, PageLoading, Button, IconButton, Field, Input, Textarea, Select, Checkbox, SearchInput, Segmented, StatCard, Tabs, Modal, EmptyState, Pill, Card, Facts, FileUpload, toast, confirmDialog } from "../portal/kit";
 import "./styles/AdminJobsManager.css";
+import "./styles/EmployerPortal.css";
 import { API_ORIGIN } from "../config/api";
 import SkillTagInput from "../portal/SkillTagInput"; // skills as tags: at most 15, each up to 40 characters
 import { tagsOf } from "../portal/skillTags";
@@ -535,7 +536,7 @@ const AdminJobsManager = ({ userRole, userName }) => {
   if (loading) return <div className="tdcp k-page"><PageLoading label="Loading your dashboard..." /></div>;
 
   return (
-    <div className="tdcp k-page jm" data-screen="career">
+    <div className={`tdcp k-page jm${isAdmin ? "" : " ej-page"}`} data-screen="career">
       {isAdmin ? (
       <PageHeader
         title={userRole === "admin" ? "jobs & internships" : "My Job Postings"}
@@ -549,12 +550,12 @@ const AdminJobsManager = ({ userRole, userName }) => {
         </>}
       />
       ) : (
-        <div className="k-head">
+        <div className="k-head ew-hero">
           <div className="emp-title">
             <Ico kind="briefcase" tone="coral" size={56} />
             <div>
-              <h1>jobs<span className="dot" aria-hidden="true">.</span></h1>
-              <p>your postings in the tdc career hub.</p>
+              <h1>Jobs<span className="dot" aria-hidden="true">.</span></h1>
+              <p>Manage postings and review applications from the tdc career hub.</p>
             </div>
           </div>
           <div className="k-actions">
@@ -564,10 +565,10 @@ const AdminJobsManager = ({ userRole, userName }) => {
         </div>
       )}
       {!isAdmin && company && !company.verified && (
-        <section className="k-card pad" data-card="company-verification" aria-labelledby="cv-note-title" style={{ marginBottom: 16, display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
+        <section className="k-card ej-verification" data-card="company-verification" aria-labelledby="cv-note-title">
           <Ico kind="shield" tone="yellow" size={40} />
-          <div style={{ flex: 1, minWidth: 220 }}>
-            <h2 id="cv-note-title" style={{ margin: 0, fontSize: 17 }}>your job goes live once your company is verified</h2>
+          <div>
+            <h2 id="cv-note-title">your job goes live once your company is verified</h2>
             <p style={{ margin: "4px 0 0" }}>{company.pendingJobs?.length ? `${company.pendingJobs.length} job${company.pendingJobs.length === 1 ? " is" : "s are"} waiting. ` : ""}{company.verification ? (company.verification.status === "needs_info" ? "tdc needs more information: see what's needed and send your details again." : company.verification.status === "rejected" ? "tdc couldn't verify your company details: check them and send them again." : "tdc is checking your company details.") : "send your company details so tdc can verify them."}</p>
           </div>
           <Button size="sm" icon="shield" onClick={() => { window.location.href = "/company-verification"; }}>{company.verification ? "see verification" : "verify your company"}</Button>
@@ -628,7 +629,7 @@ const AdminJobsManager = ({ userRole, userName }) => {
       )}
 
       {!isAdmin && (
-        <div className="k-toolbar">
+        <div className="k-card k-toolbar ew-filter">
           <SearchInput
             className="k-grow"
             placeholder="search by title or department"
@@ -696,49 +697,49 @@ const AdminJobsManager = ({ userRole, userName }) => {
         )}
       </div>
       ) : (
-      <div className="k-table-card">
-        <div className="k-table-scroll">
-          <table className="k-table" style={{ minWidth: 760 }}>
-            <thead>
-              <tr><th>role</th><th>department</th><th>type</th><th>applications</th><th>status</th><th style={{ textAlign: "right" }}>actions</th></tr>
-            </thead>
-            {currentItems.length > 0 && (
-              <tbody>
-                {currentItems.map((job) => (
-                  <tr key={job._id}>
-                    <td>
-                      <b>{job.title}</b>
-                      <div className="k-hint">{[job.createdAt && `posted ${new Date(job.createdAt).toLocaleDateString()}`, job.experienceLevel].filter(Boolean).join(" · ")}</div>
-                      {(job.urgent || job.featured) && <div className="k-row" style={{ gap: 4, marginTop: 4 }}>{jobBadges(job)}</div>}
-                    </td>
-                    <td>{job.department}</td>
-                    <td>{job.type}</td>
-                    <td><b>{job.totalApplications || 0}</b></td>
-                    <td>
-                      {statusOfJob(job) === "pending_verification" ? (
-                        <Pill tone="yellow" title="goes live once your company is verified">pending verification</Pill>
-                      ) : statusOfJob(job) === "closed" ? (
-                        <button type="button" className="jm-status emp" onClick={() => handleToggleStatus(job._id)} disabled={locked} title={locked ? lockHint : "reopen for 30 days"} aria-label={`reopen ${job.title}`}>closed · reopen</button>
-                      ) : (
-                        <button type="button" className={`jm-status emp${job.active ? " on" : ""}`} onClick={() => handleToggleStatus(job._id)} title={job.active ? "Deactivate" : "Activate"}>
-                          {job.active ? "live" : "off"}
-                        </button>
-                      )}
-                    </td>
-                    <td>
-                      <span className="k-row" style={{ gap: 6, flexWrap: "nowrap", justifyContent: "flex-end" }}>
-                        <Button size="sm" variant="secondary" onClick={() => handleEditJob(job)}>edit</Button>
-                        <Button size="sm" variant="secondary" icon="copy" onClick={() => handleDuplicateJob(job)} disabled={locked} title={lockHint} aria-label={`duplicate ${job.title}`}>duplicate</Button>
-                        <Button size="sm" onClick={() => fetchJobApplications(job._id)}>applicants</Button>
-                        <IconButton icon="trash" label="Delete job" variant="danger" size="sm" onClick={() => handleDeleteJob(job._id)} />
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            )}
-          </table>
+      <section className="k-card ej-postings" aria-labelledby="ej-postings-title">
+        <div className="ew-list-heading">
+          <h2 id="ej-postings-title">Job postings</h2>
+          <span className="k-hint">{listJobs.length} {listJobs.length === 1 ? "posting" : "postings"}</span>
         </div>
+        {currentItems.length > 0 && (
+          <ul className="ej-list">
+            {currentItems.map((job) => {
+              const status = statusOfJob(job);
+              return (
+                <li key={job._id} className="ej-job">
+                  <div className="ej-role">
+                    <Ico kind="briefcase" tone="blue" size={38} />
+                    <div className="ej-job-text">
+                      <h3>{job.title}</h3>
+                      <p>{[job.department, job.type, job.experienceLevel].filter(Boolean).join(" \u00b7 ")}</p>
+                      {job.createdAt && <p className="k-hint">Posted {new Date(job.createdAt).toLocaleDateString()}</p>}
+                      {(job.urgent || job.featured) && <div className="k-row">{jobBadges(job)}</div>}
+                    </div>
+                  </div>
+                  <div className="ej-job-status">
+                    {status === "pending_verification" ? (
+                      <Pill tone="yellow" title="goes live once your company is verified">pending verification</Pill>
+                    ) : status === "closed" ? (
+                      <button type="button" className="jm-status emp" onClick={() => handleToggleStatus(job._id)} disabled={locked} title={locked ? lockHint : "reopen for 30 days"} aria-label={`reopen ${job.title}`}>closed &middot; reopen</button>
+                    ) : (
+                      <button type="button" className={`jm-status emp${job.active ? " on" : ""}`} onClick={() => handleToggleStatus(job._id)} title={job.active ? "Deactivate" : "Activate"}>
+                        {job.active ? "live" : "off"}
+                      </button>
+                    )}
+                    <span className="k-hint">{job.totalApplications || 0} {(job.totalApplications || 0) === 1 ? "application" : "applications"}</span>
+                  </div>
+                  <div className="ej-job-actions">
+                    <Button size="sm" onClick={() => fetchJobApplications(job._id)}>applicants</Button>
+                    <Button size="sm" variant="secondary" onClick={() => handleEditJob(job)}>edit</Button>
+                    <Button size="sm" variant="secondary" icon="copy" onClick={() => handleDuplicateJob(job)} disabled={locked} title={lockHint} aria-label={`duplicate ${job.title}`}>duplicate</Button>
+                    <IconButton icon="trash" label="Delete job" variant="danger" size="sm" onClick={() => handleDeleteJob(job._id)} />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
         {listJobs.length === 0 && (
           jobs.length === 0
             ? <EmptyState icon="briefcase" tone="coral" title="No jobs found" action={<Button icon="plus" onClick={openNewJob} disabled={locked} title={lockHint}>Post Your First Job</Button>} />
@@ -746,14 +747,14 @@ const AdminJobsManager = ({ userRole, userName }) => {
         )}
         {listJobs.length > itemsPerPage && (
           <div className="k-pager">
-            <span>{currentPage} / {totalPages}</span>
+            <span>Page {currentPage} of {totalPages}</span>
             <div className="k-pager-btns">
               <button type="button" className="k-page-btn" aria-label="Previous Page" onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))} disabled={currentPage === 1}><Ico kind="chevronLeft" tone="plain" size={15} /></button>
               <button type="button" className="k-page-btn" aria-label="Next Page" onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))} disabled={currentPage === totalPages}><Ico kind="chevronRight" tone="plain" size={15} /></button>
             </div>
           </div>
         )}
-      </div>
+      </section>
       )}
 
       {/* applications for a job */}

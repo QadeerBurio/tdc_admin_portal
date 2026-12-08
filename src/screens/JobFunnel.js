@@ -24,17 +24,17 @@ export default function JobFunnel() {
   }, [jobId]);
   const c = data?.counts;
   return (
-    <section className="k-card pad" style={{ marginBottom: 16 }} aria-label="hiring by job" data-card="job-funnel">
-      <div className="k-card-head" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
-        <div className="k-row" style={{ gap: 8 }}><Ico kind="chart" tone="green" size={30} /><h3 style={{ margin: 0 }}>hiring by job</h3></div>
-        <Select aria-label="job" value={jobId} onChange={(e) => setJobId(e.target.value)} style={{ minWidth: 220 }}>
+    <section className="k-card er-card er-funnel" aria-label="hiring by job" data-card="job-funnel">
+      <div className="er-card-head">
+        <h2><Ico kind="chart" tone="green" size={34} />hiring by job</h2>
+        <Select aria-label="job" value={jobId} onChange={(e) => setJobId(e.target.value)}>
           <option value="">all my jobs</option>
           {jobs.map((j) => <option key={j.id} value={j.id}>{j.title}{j.archived ? " (deleted)" : ""}</option>)}
         </Select>
       </div>
       {!data ? <PageLoading /> : data.failed || !c ? <p className="k-hint">couldn't load these numbers.</p> : (
         <>
-          <div className="k-stats" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8 }}>
+          <div className="k-stats er-summary">
             {data.job && <StatCard label="views" value={data.job.views} icon="eye" tone="sky" />}
             <StatCard label={data.job ? "applicants" : "applications on the timeline"} value={data.job ? data.job.applicants : c.applications} icon="users" tone="blue" />
             <StatCard label="shortlisted" value={c.shortlisted} icon="star" tone="yellow" />
