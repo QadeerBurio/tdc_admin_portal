@@ -3,8 +3,9 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { engagementApi } from '../services/api';
 import Ico from '../portal/Ico';
-import { PageHeader, PageLoading, Button, Field, Input, Textarea, Select, Dropdown, Checkbox, StatCard, Modal, Table, EmptyState, Pill, toast, confirmDialog } from '../portal/kit';
+import { PageHeader, PageLoading, Button, Field, FileUpload, Input, Textarea, Select, Dropdown, Checkbox, StatCard, Modal, Table, EmptyState, Pill, toast, confirmDialog } from '../portal/kit';
 import './styles/RewardsAdmin.css';
+import { uploadImage, IMAGE_TYPES, MAX_IMAGE_BYTES } from './events/eventsApi';
 
 function studentLabel(student) {
   return typeof student === 'object' && student
@@ -34,6 +35,8 @@ export default function RewardsAdmin() {
   const [studentMatches, setStudentMatches] = useState([]);
   const [studentSearchStatus, setStudentSearchStatus] = useState('');
   const [saving, setSaving] = useState(false);
+  const [imageFile, setImageFile] = useState(null);
+  const [imageError, setImageError] = useState('');
 
   const emptyForm = {
     title: '',
@@ -127,6 +130,8 @@ export default function RewardsAdmin() {
     setForm(emptyForm);
     setBrandQuery('');
     changeStudentQuery('');
+    setImageFile(null);
+    setImageError('');
     setOpen(true);
   };
 
@@ -148,21 +153,36 @@ export default function RewardsAdmin() {
     });
     setBrandQuery('');
     changeStudentQuery('');
+    setImageFile(null);
+    setImageError('');
     setOpen(true);
   };
 
   // ─── Save ─────────────────────────────────────────────
+  const selectImage = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (event.target.value) event.target.value = '';
+    if (!IMAGE_TYPES.includes(file.type) || file.size > MAX_IMAGE_BYTES) {
+      setImageError('Choose a JPG, PNG, WebP or GIF up to 5 MB.');
+      return;
+    }
+    setImageError('');
+    setImageFile(file);
+  };
+
   const save = async () => {
     if (saving) return;
     if (!form.title.trim()) return toast('Enter a reward title.', 'bad');
     const costPoints = Number(form.costPoints);
     if (!Number.isSafeInteger(costPoints) || costPoints < 1) return toast('Enter a positive whole number of points.', 'bad');
+    if (!imageFile && form.image && !/^https:\/\//i.test(form.image.trim())) return toast('Enter an image link starting with https://.', 'bad');
     if (form.audience === 'student' && !form.student) return toast('Select a student for this reward.', 'bad');
 
     const payload = {
       title: form.title.trim(),
       description: form.description || '',
-      image: form.image || '',
+      image: form.image.trim(),
       costPoints,
       stock: form.stock === '' ? null : Number(form.stock),
       perUserLimit: Number(form.perUserLimit || 1),
@@ -176,10 +196,12 @@ export default function RewardsAdmin() {
     if (editing && payload.stock === (editing.stock ?? null)) delete payload.stock;
     setSaving(true);
     try {
+      if (imageFile) payload.image = await uploadImage(imageFile);
       if (editing) {
         await engagementApi.updateReward(editing._id, payload);
       } else {
         await engagementApi.createReward(payload);
+        toast(payload.active ? 'Reward created. Notifications are queued.' : 'Draft saved. Students will be notified when you activate it.', 'ok');
       }
       setOpen(false);
       load();
@@ -284,12 +306,12 @@ export default function RewardsAdmin() {
       {/* create / edit */}
       <Modal
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={() => { if (!saving) setOpen(false); }}
         icon={editing ? 'edit' : 'plus'}
         tone="yellow"
         title={editing ? 'edit reward' : 'create reward'}
         footer={<>
-          <Button variant="secondary" onClick={() => setOpen(false)}>cancel</Button>
+          <Button variant="secondary" disabled={saving} onClick={() => setOpen(false)}>cancel</Button>
           <Button onClick={save} loading={saving} disabled={saving}>{editing ? 'save changes' : 'create reward'}</Button>
         </>}
       >
@@ -374,9 +396,22 @@ export default function RewardsAdmin() {
           )}
         </Field>
 
-        <Field label="image url (optional)" htmlFor="rw-image">
-          <Input id="rw-image" value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} placeholder="https://…" />
-        </Field>
+        <section className="rw-audience" aria-labelledby="rw-image-title">
+          <div className="rw-audience-heading">
+            <Ico kind="image" tone="purple" size={32} />
+            <h3 id="rw-image-title">Reward image</h3>
+          </div>
+          <FileUpload accept={IMAGE_TYPES.join(',')} label="Upload image" hint="JPG, PNG, WebP or GIF, up to 5 MB" file={imageFile} onChange={selectImage} disabled={saving} />
+          {imageError && <p className="k-hint" role="alert">{imageError}</p>}
+          {imageFile && <Button size="sm" variant="secondary" disabled={saving} onClick={() => setImageFile(null)}>Clear selected image</Button>}
+          <Field label="Image link (optional)" htmlFor="rw-image">
+            <Input id="rw-image" type="url" disabled={saving || !!imageFile} value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} placeholder="https://example.com/reward.jpg" />
+          </Field>
+          {!imageFile && form.image && <img className="rw-img" src={form.image} alt="Reward preview" />}
+        </section>
+        {!editing && <p className="k-hint">{form.active
+          ? (form.audience === 'student' ? 'Only the selected student will be notified.' : 'All students will be notified.')
+          : 'Students will be notified when you activate this reward.'}</p>}
 
         <div className="rw-two">
           <Field label="cost (pts)" htmlFor="rw-cost">
