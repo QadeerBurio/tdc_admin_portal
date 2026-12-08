@@ -119,7 +119,6 @@ export const BRAND_MENU = [
       ["redemptions", "redemptions", "receipt", "blue", "/savinghistory"],
       ["insights", "insights", "chart", "green", "/insights"],
       ["store", "store connect", "store", "sky", "/store-connect"], // shown only when storeConnectV1 is on for the brand (Home.js)
-      ["events_portal", "events portal", "calendar", "purple", "/event-creator"], // Event Creator: only with eventCreatorV1 (Home.js)
     ],
   },
 ];
@@ -135,7 +134,6 @@ export const EMPLOYER_MENU = [
       ["reports", "reports", "chart", "green", "/reports"],
       ["results", "hiring results", "trophy", "green", "/hiring-results"],
       ["company", "company verification", "shield", "blue", "/company-verification"], // always shown, with its status chip
-      ["events_portal", "events portal", "calendar", "purple", "/event-creator"], // Event Creator: only with eventCreatorV1 (CompanyDashboard.js)
     ],
   },
 ];
