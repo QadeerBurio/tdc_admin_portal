@@ -48,34 +48,30 @@ const CompanyDashboard = () => {
   const location = useLocation();
   const mainRef = useRef(null);
   useRouteFade(mainRef, location.pathname);
-  const [stats, setStats] = useState({
-    totalJobs: 0,
-    activeJobs: 0,
-    totalApplications: 0,
-    pendingApplications: 0,
-    shortlistedCandidates: 0,
-    totalInterviews: 0,
-    upcomingInterviews: 0,
-    hiredCandidates: 0,
-  });
-  const [recentApplications, setRecentApplications] = useState([]);
-  const [upcomingInterviewsList, setUpcomingInterviewsList] = useState([]);
+  const [stats, setStats] = useState(null);
+  const [recentApplications, setRecentApplications] = useState(null);
+  const [upcomingInterviewsList, setUpcomingInterviewsList] = useState(null);
+  const dashboardRequest = useRef(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [employeeData, setEmployeeData] = useState(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [fetchError, setFetchError] = useState(null);
 
   const API_URL = `${API_ORIGIN}/api`;
   const config = { headers: { Authorization: `Bearer ${token}` } };
 
   useEffect(() => {
     if (token) {
-      fetchAllData();
       fetchEmployeeData();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
+
+  useEffect(() => {
+    if (token && location.pathname === "/employee-dashboard") fetchAllData();
+    return () => dashboardRequest.current?.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, location.pathname]);
 
   // the mobile menu closes when the page changes
   useEffect(() => {
@@ -96,21 +92,28 @@ const CompanyDashboard = () => {
 
   // ─── Fetch all data ──────────────────────────────────────────────
   const fetchAllData = async () => {
+    dashboardRequest.current?.abort();
+    const controller = new AbortController();
+    dashboardRequest.current = controller;
     setRefreshing(true);
-    setFetchError(null);
-    try {
-      await Promise.all([
-        fetchDashboardStats(),
-        fetchRecentApplications(),
-        fetchUpcomingInterviews(),
-      ]);
-    } catch (error) {
-      console.error("Error fetching all data:", error);
-      setFetchError("Failed to load some data. Please refresh.");
-    } finally {
-      setRefreshing(false);
-      setLoading(false);
+    const options = { ...config, signal: controller.signal };
+    const [summary, applications, interviews] = await Promise.allSettled([
+      axios.get(`${API_URL}/jobs/stats`, options),
+      axios.get(`${API_URL}/jobs/candidates/all?limit=5`, options),
+      axios.get(`${API_URL}/jobs/interviews/upcoming`, options),
+    ]);
+    if (controller.signal.aborted) return;
+
+    if (summary.status === "fulfilled") {
+      const data = summary.value.data;
+      setStats({ ...data, shortlistedCandidates: data.shortlistedApplications, hiredCandidates: data.hiredApplications });
+    } else {
+      setStats(null);
     }
+    setRecentApplications(applications.status === "fulfilled" ? applications.value.data : null);
+    setUpcomingInterviewsList(interviews.status === "fulfilled" ? interviews.value.data : null);
+    setRefreshing(false);
+    setLoading(false);
   };
 
   // ─── Fetch employee data ────────────────────────────────────────
@@ -132,94 +135,6 @@ const CompanyDashboard = () => {
         companyName: user?.companyName || "",
         logo: user?.logo || "",
       });
-    }
-  };
-
-  // ─── Fetch dashboard stats from /stats endpoint ────────────────
-  const fetchDashboardStats = async () => {
-    try {
-      const res = await axios.get(`${API_URL}/jobs/stats`, config);
-      const data = res.data;
-      
-      setStats({
-        totalJobs: data.totalJobs || 0,
-        activeJobs: data.activeJobs || 0,
-        closedJobs: data.closedJobs || 0,
-        pendingJobs: data.pendingJobs || 0,
-        totalApplications: data.totalApplications || 0,
-        pendingApplications: data.pendingApplications || 0,
-        shortlistedCandidates: data.shortlistedApplications || 0,
-        totalInterviews: data.totalInterviews || 0,
-        upcomingInterviews: data.upcomingInterviews || 0,
-        hiredCandidates: data.hiredApplications || 0,
-      });
-      
-    } catch (err) {
-      console.error("Error fetching dashboard stats:", err);
-      
-      // Fallback: Try individual endpoints
-      try {
-        // Get jobs
-        const jobsRes = await axios.get(`${API_URL}/jobs/my-jobs`, config);
-        const jobs = jobsRes.data || [];
-        const activeJobs = jobs.filter(j => j.active).length;
-        
-        // Get applications for my jobs
-        let totalApps = 0;
-        let pendingApps = 0;
-        let shortlisted = 0;
-        let hired = 0;
-        
-        for (const job of jobs) {
-          try {
-            const appsRes = await axios.get(`${API_URL}/jobs/job/${job._id}/applications`, config);
-            const apps = appsRes.data || [];
-            totalApps += apps.length;
-            apps.forEach(app => {
-              if (app.status === 'pending') pendingApps++;
-              if (app.status === 'shortlisted') shortlisted++;
-              if (app.status === 'hired') hired++;
-            });
-          } catch (e) {
-            // Skip if can't fetch apps for this job
-          }
-        }
-        
-        setStats({
-          totalJobs: jobs.length,
-          activeJobs: activeJobs,
-          totalApplications: totalApps,
-          pendingApplications: pendingApps,
-          shortlistedCandidates: shortlisted,
-          totalInterviews: 0,
-          upcomingInterviews: 0,
-          hiredCandidates: hired,
-        });
-      } catch (fallbackErr) {
-        console.error("Fallback stats fetch failed:", fallbackErr);
-      }
-    }
-  };
-
-  // ─── Fetch recent applications ──────────────────────────────────
-  const fetchRecentApplications = async () => {
-    try {
-      const res = await axios.get(`${API_URL}/jobs/candidates/all?limit=5`, config);
-      setRecentApplications(res.data || []);
-    } catch (err) {
-      console.error("Error fetching recent applications:", err);
-      setRecentApplications([]);
-    }
-  };
-
-  // ─── Fetch upcoming interviews ──────────────────────────────────
-  const fetchUpcomingInterviews = async () => {
-    try {
-      const res = await axios.get(`${API_URL}/jobs/interviews/upcoming`, config);
-      setUpcomingInterviewsList(res.data || []);
-    } catch (err) {
-      console.error("Error fetching upcoming interviews:", err);
-      setUpcomingInterviewsList([]);
     }
   };
 
@@ -275,7 +190,7 @@ const CompanyDashboard = () => {
           </button>
         </header>
         <main className="tdcp-main" ref={mainRef}>
-          <Outlet context={{ token, user, stats, recentApplications, upcomingInterviewsList, loading, refreshing, fetchError, fetchAllData, employeeData, companyName, displayName, logoUrl }} />
+          <Outlet context={{ token, user, stats, recentApplications, upcomingInterviewsList, loading, refreshing, fetchAllData, employeeData, companyName, displayName, logoUrl }} />
         </main>
       </div>
     </div>
@@ -294,15 +209,21 @@ export function EmployerJobs() {
 // click away); everyone else gets the classic list as before
 export function EmployerCandidates() {
   const { token } = useOutletContext();
+  const { search } = useLocation();
+  const navigate = useNavigate();
+  const params = new URLSearchParams(search);
+  const status = params.get("status") || "";
+  const applicationId = params.get("application");
+  const filteredView = !!(status || applicationId);
   const liveFlags = useFlagsMe(); // refreshed on focus: no reload after a flag change
   const pilot = liveFlags ? !!liveFlags.careerTimeline : null;
   const [classic, setClassic] = useState(false);
   if (pilot === null) return <PageLoading />;
-  if (pilot && !classic) return <CandidatePipeline onClassic={() => setClassic(true)} />;
+  if (pilot && !classic && !filteredView) return <CandidatePipeline onClassic={() => setClassic(true)} />;
   return (
     <>
-      {pilot && <div style={{ padding: "12px 0 0" }}><Button variant="secondary" onClick={() => setClassic(false)}>back to the pipeline</Button></div>}
-      <CandidatesManager token={token} />
+      {pilot && <div style={{ padding: "12px 0 0" }}><Button variant="secondary" onClick={() => { setClassic(false); navigate("/candidate"); }}>back to the pipeline</Button></div>}
+      <CandidatesManager key={search} token={token} initialStatus={status} applicationId={applicationId} />
     </>
   );
 }
@@ -324,12 +245,12 @@ export function EmployerInterviews() {
 }
 // FLAG_CAREER_TIMELINE: pilot employers also get "hiring by job" (their own jobs' funnel) above the reports
 export function EmployerReports() {
-  const { token, stats } = useOutletContext();
+  const { token } = useOutletContext();
   const pilot = !!useFlagsMe()?.careerTimeline;
   return (
     <>
       {pilot && <div style={{ padding: "16px 0 0" }}><JobFunnel /></div>}
-      <ReportsManager token={token} stats={stats} />
+      <ReportsManager token={token} />
     </>
   );
 }
@@ -339,22 +260,25 @@ const STATUS_TONE = { pending: "sand", reviewed: "blue", shortlisted: "yellow", 
 
 export function EmployerDashboard() {
   const navigate = useNavigate();
-  const { stats, recentApplications, upcomingInterviewsList, loading, refreshing, fetchError, fetchAllData, companyName } = useOutletContext();
+  const { stats, recentApplications, upcomingInterviewsList, loading, refreshing, fetchAllData, companyName } = useOutletContext();
   // free trial / hiring plan: after the trial, "post a job" is locked until tdc grants a plan
   const [access, reloadAccess] = useHiringAccess();
   const locked = !!access.data && !access.data.canPost;
+  const partialFailure = !stats || !recentApplications || !upcomingInterviewsList;
+  const dateOptions = { timeZone: "Asia/Karachi" };
 
   if (loading) return <div className="tdcp k-page"><PageLoading label="Loading your dashboard..." /></div>;
 
   return (
     <div className="tdcp k-page emp-dash" data-screen="employer-dashboard">
-      <div className="k-head">
+      <div className="k-head emp-hero">
         <div>
           <p className="emp-hey"><img src={dotSorted} alt="" />hey {companyName}</p>
-          <h1>who are we hiring today<span className="dot" aria-hidden="true">?</span></h1>
+          <h1>Hiring overview<span className="dot" aria-hidden="true">.</span></h1>
+          <p>Review applications and see what is coming up next.</p>
         </div>
         <div className="k-actions">
-          <Button icon="plus" onClick={() => navigate("/employee-jobs")} disabled={locked} title={locked ? access.data.lock?.message : undefined} aria-describedby={locked ? "hiring-access-title" : undefined}>post a job</Button>
+          <Button icon="plus" onClick={() => navigate("/employee-jobs?create=1")} disabled={locked} title={locked ? access.data.lock?.message : undefined} aria-describedby={locked ? "hiring-access-title" : undefined}>post a job</Button>
         </div>
       </div>
 
@@ -364,19 +288,19 @@ export function EmployerDashboard() {
       {/* First Hire Free (FLAG_EMPLOYER_FIRST_HIRE_FREE): renders nothing outside the pilot */}
       <FreeHireCard />
 
-      {fetchError && (
+      {partialFailure && (
         <div className="k-note bad emp-error" role="alert">
-          <span>{fetchError}</span>
+          <span>Some dashboard data could not load.</span>
           <Button variant="secondary" size="sm" icon="refresh" loading={refreshing} onClick={fetchAllData}>Retry</Button>
         </div>
       )}
 
-      <div className="k-stats">
+      {stats ? <div className="k-stats">
         <StatCard label="jobs posted" value={stats.totalJobs} sub={[`${stats.activeJobs} live`, stats.closedJobs ? `${stats.closedJobs} closed` : null, stats.pendingJobs ? `${stats.pendingJobs} waiting for verification` : null].filter(Boolean).join(" · ")} icon="briefcase" tone="coral" onClick={() => navigate("/employee-jobs")} />
         <StatCard label="applications" value={stats.totalApplications} sub={`${stats.pendingApplications} pending`} icon="users" tone="blue" onClick={() => navigate("/candidate")} />
-        <StatCard label="shortlisted" value={stats.shortlistedCandidates} sub="ready for interview" icon="star" tone="orange" onClick={() => navigate("/candidate")} />
+        <StatCard label="shortlisted" value={stats.shortlistedCandidates} sub="ready for interview" icon="star" tone="orange" onClick={() => navigate("/candidate?status=shortlisted")} />
         <StatCard label="hired" value={stats.hiredCandidates} sub="successfully placed" icon="trophy" tone="green" onClick={() => navigate("/reports")} />
-      </div>
+      </div> : <div className="k-card emp-section-note">Hiring totals are unavailable.</div>}
 
       <div className="emp-dash-grid">
         <section className="k-card emp-list">
@@ -384,16 +308,16 @@ export function EmployerDashboard() {
             <h2>recent applications</h2>
             <Link to="/candidate" className="emp-see">see all</Link>
           </div>
-          {recentApplications.length > 0 ? (
+          {!recentApplications ? <p className="emp-section-note">Recent applications could not load.</p> : recentApplications.length > 0 ? (
             recentApplications.map((app, index) => (
-              <div className="emp-row" key={app._id || index}>
+              <Link className="emp-row emp-application-link" to={`/candidate?application=${encodeURIComponent(app._id)}`} key={app._id || index}>
                 <span className="emp-i" aria-hidden="true">{(app.fullName?.charAt(0) || "A").toLowerCase()}</span>
                 <div className="emp-row-text">
                   <b>{app.fullName || "Unknown"}</b>
                   <span className="k-muted">{[app.jobId?.title || "Position", `${app.yearsOfExperience || 0}y exp`, app.appliedAt ? new Date(app.appliedAt).toLocaleDateString() : "Recently"].join(" · ")}</span>
                 </div>
                 <Pill tone={STATUS_TONE[app.status || "pending"] || "sand"}>{app.status || "pending"}</Pill>
-              </div>
+              </Link>
             ))
           ) : (
             <EmptyState icon="users" tone="blue" title="No recent applications" text="Applications will appear here" />
@@ -405,19 +329,19 @@ export function EmployerDashboard() {
             <h2>upcoming interviews</h2>
             <Link to="/interviews" className="emp-see">see all</Link>
           </div>
-          {upcomingInterviewsList.length > 0 ? (
+          {!upcomingInterviewsList ? <p className="emp-section-note">Upcoming interviews could not load.</p> : upcomingInterviewsList.length > 0 ? (
             upcomingInterviewsList.map((interview, index) => {
               const d = interview.interviewDate ? new Date(interview.interviewDate) : null;
               return (
                 <div className="emp-row" key={interview.interviewId || interview.applicationId || interview._id || index}>
                   <span className="emp-date" aria-hidden="true">
-                    <b>{d ? d.getDate() : "??"}</b>
-                    <span>{d ? d.toLocaleString("default", { month: "short" }) : "TBD"}</span>
+                    <b>{d ? d.toLocaleDateString("en-PK", { ...dateOptions, day: "numeric" }) : "??"}</b>
+                    <span>{d ? d.toLocaleDateString("en-PK", { ...dateOptions, month: "short" }) : "TBD"}</span>
                   </span>
                   <div className="emp-row-text">
                     <b>{interview.fullName || "Candidate"}</b>
                     <span className="k-muted">{[interview.jobId?.title || "Position", interview.jobId?.department].filter(Boolean).join(" · ")}</span>
-                    <span className="k-muted">{d ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Time TBD"}</span>
+                    <span className="k-muted">{d ? `${d.toLocaleTimeString("en-PK", { ...dateOptions, hour: "2-digit", minute: "2-digit" })} PKT` : "Time TBD"}</span>
                   </div>
                   {interview.meetingLink ? (
                     <a href={interview.meetingLink} target="_blank" rel="noopener noreferrer" className="k-btn secondary sm" aria-label={`join the interview with ${interview.fullName || "the candidate"}`}><Ico kind="play" tone="plain" size={16} />Join</a>

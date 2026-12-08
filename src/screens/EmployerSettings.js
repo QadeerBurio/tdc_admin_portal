@@ -2,8 +2,8 @@
 // My Profile modal showed), the profile image, and a change-password form.
 // Company details change through the tdc team; the writes here are POST /api/profile/update-profile
 // { profileImage } and POST /api/auth/change-password { currentPassword, newPassword }.
-import React, { useState } from "react";
-import { useOutletContext } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { Link, useOutletContext } from "react-router-dom";
 import axios from "axios";
 import { AccountSettingsLayout, AccountSettingsHeading } from "../portal/AccountSettingsLayout";
 import { Button, Field, Input, Facts, Pill, toast } from "../portal/kit";
@@ -23,11 +23,26 @@ const validatePassword = (pass) => {
 };
 
 export default function EmployerSettings() {
-  const { token, employeeData, companyName, displayName, logoUrl, stats } = useOutletContext() || {};
+  const { token, employeeData, companyName, displayName, logoUrl } = useOutletContext() || {};
   const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
   const [pwError, setPwError] = useState("");
   const [pwSaving, setPwSaving] = useState(false);
+  const [stats, setStats] = useState(null);
   const config = { headers: { Authorization: `Bearer ${token}` } };
+
+  useEffect(() => {
+    if (!token) return;
+    const controller = new AbortController();
+    axios.get(`${API}/jobs/stats`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+    }).then(({ data }) => {
+      if (!controller.signal.aborted) setStats(data);
+    }).catch(() => {
+      if (!controller.signal.aborted) setStats(null);
+    });
+    return () => controller.abort();
+  }, [token]);
 
   const changePassword = async (e) => {
     e.preventDefault();
@@ -65,9 +80,13 @@ export default function EmployerSettings() {
           ["phone", employeeData?.phone],
           ["city", employeeData?.city],
           ["website", employeeData?.websiteUrl ? <a href={employeeData.websiteUrl} target="_blank" rel="noopener noreferrer">{employeeData.websiteUrl}</a> : null],
-          ["jobs posted", stats?.totalJobs ?? 0],
-          ["hires", stats?.hiredCandidates ?? 0],
+          ["jobs posted", stats?.totalJobs ?? "Unavailable"],
+          ["hires", stats?.hiredApplications ?? "Unavailable"],
         ]} />
+        <div className="k-row">
+          <Link className="k-btn secondary sm" to="/company-verification">Company verification</Link>
+          <Link className="k-btn secondary sm" to="/reports">Hiring reports</Link>
+        </div>
         <div className="k-note ps-support">
           to change your company details, email <a href="mailto:hello@gettdc.pk">hello@gettdc.pk</a>
         </div>

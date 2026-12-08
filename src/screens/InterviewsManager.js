@@ -95,10 +95,19 @@ const InterviewsManager = ({ token }) => {
 
   const fetchApplicationsForScheduling = async () => {
     try {
-      const res = await axios.get(`${API_ORIGIN}/api/jobs/candidates/all?status=shortlisted`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setApplications(res.data);
+      const shortlisted = [];
+      let page = 1;
+      let totalPages;
+      do {
+        const { data } = await axios.get(`${API_ORIGIN}/api/jobs/candidates/all`, {
+          headers: { Authorization: `Bearer ${token}` },
+          params: { status: "shortlisted", page, limit: 100 },
+        });
+        shortlisted.push(...data.candidates);
+        totalPages = data.totalPages;
+        page += 1;
+      } while (page <= totalPages);
+      setApplications(shortlisted);
     } catch (err) {
       console.error("Error fetching applications:", err);
     }
@@ -275,7 +284,8 @@ const InterviewsManager = ({ token }) => {
   const formatTime = (date) => {
     return new Date(date).toLocaleTimeString(undefined, {
       hour: '2-digit',
-      minute: '2-digit'
+      minute: '2-digit',
+      timeZoneName: 'short'
     });
   };
 
@@ -459,8 +469,8 @@ const InterviewsManager = ({ token }) => {
               ))}
             </Select>
           </Field>
-          <Field label="date and time *" htmlFor="ei-date">
-            <DateInput id="ei-date" withTime value={interviewDate} onChange={(e) => setInterviewDate(e.target.value)} min={new Date().toISOString().slice(0, 16)} />
+          <Field label="date and time *" hint="Uses your device time zone." htmlFor="ei-date">
+            <DateInput id="ei-date" withTime value={interviewDate} onChange={(e) => setInterviewDate(e.target.value)} min={toLocalInput(new Date())} />
           </Field>
           <Field label="meeting link (optional)" htmlFor="ei-link">
             <Input id="ei-link" type="url" placeholder="https://meet.google.com/… or https://zoom.us/j/…" value={meetingLink} onChange={(e) => setMeetingLink(e.target.value)} />
@@ -484,7 +494,7 @@ const InterviewsManager = ({ token }) => {
           <Button icon="check" disabled={!rescheduleTarget?.value} onClick={submitReschedule}>reschedule</Button>
         </>}
       >
-        <Field label="new date and time" htmlFor="ei-new-date">
+        <Field label="new date and time" hint="Uses your device time zone." htmlFor="ei-new-date">
           <DateInput id="ei-new-date" withTime value={rescheduleTarget?.value || ""} onChange={(e) => setRescheduleTarget({ ...rescheduleTarget, value: e.target.value })} />
         </Field>
       </Modal>

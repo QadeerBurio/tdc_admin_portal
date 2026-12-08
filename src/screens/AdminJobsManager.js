@@ -11,6 +11,7 @@
 // and reopening one follows the trial / plan lock (30 more days).
 import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
+import { useSearchParams } from "react-router-dom";
 import Ico from "../portal/Ico";
 import { PageHeader, PageLoading, Button, IconButton, Field, Input, Textarea, Select, Checkbox, SearchInput, Segmented, StatCard, Tabs, Modal, EmptyState, Pill, Card, Facts, FileUpload, toast, confirmDialog } from "../portal/kit";
 import "./styles/AdminJobsManager.css";
@@ -21,6 +22,8 @@ import { HiringAccessBanner, useHiringAccess } from "./HiringAccess";
 import hiringAccessApi from "../services/hiringAccessApi";
 
 const AdminJobsManager = ({ userRole, userName }) => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [profileLoading, setProfileLoading] = useState(true);
   const [jobs, setJobs] = useState([]);
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -44,7 +47,8 @@ const AdminJobsManager = ({ userRole, userName }) => {
   useEffect(() => {
     axios.get(`${API_ORIGIN}/api/auth/me`, { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } })
       .then((r) => { const u = r.data?.user || r.data || {}; setProfile({ companyName: u.companyName || u.brandName || "", logo: u.logo || "" }); })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setProfileLoading(false));
     loadCompany();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -502,6 +506,18 @@ const AdminJobsManager = ({ userRole, userName }) => {
     setFormData((f) => ({ ...f, companyName: f.companyName || profile.companyName, companyLogo: f.companyLogo || profile.logo }));
     setShowJobModal(true);
   };
+  useEffect(() => {
+    if (isAdmin || searchParams.get("create") !== "1" || loading || profileLoading || access.loading) return;
+    if (!locked) openNewJob();
+    setSearchParams(params => {
+      const next = new URLSearchParams(params);
+      next.delete("create");
+      return next;
+    }, { replace: true });
+    // The query is consumed once after the form defaults and posting access are ready.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdmin, searchParams, loading, profileLoading, access.loading, locked, setSearchParams]);
+
   const jobBadges = (job) => (
     <>
       {job.urgent && <Pill tone="red"><Ico kind="flame" tone="plain" size={11} />Urgent</Pill>}
