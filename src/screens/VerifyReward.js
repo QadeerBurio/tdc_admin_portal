@@ -3,18 +3,27 @@
 // Layout: Header, stats (always visible), tabs (verify/history), content.
 // Rule: brand-locked codes only work at that brand · platform-wide codes work anywhere.
 
-import React, { useState, useContext, useEffect, useMemo } from "react";
+import React, { useState, useContext, useEffect, useMemo, useCallback, useRef } from "react";
 import { AuthContext } from "../context/AuthContext";
 import axios from "axios";
 import Ico from "../portal/Ico";
-import { Button, Field, IconButton, Input, SearchInput, Segmented, StatCard, Tabs, Table, EmptyState, Pill, Facts } from "../portal/kit";
-import "./styles/BrandPortal.css";
+import { Button, Field, IconButton, Input, SearchInput, Segmented, StatCard, Tabs, EmptyState, PageLoading, Pill } from "../portal/kit";
+import "./styles/VerifyReward.css";
 import { API_ORIGIN } from "../config/api";
 
 const API_BASE = `${API_ORIGIN}/api`;
 const STATUS_TONE = { active: "blue", used: "green", expired: "sand", cancelled: "red" };
 
-const money = (amount) => `PKR ${amount.toLocaleString('en-PK', { maximumFractionDigits: 2 })}`;
+const money = (amount) => `PKR ${Number(amount).toLocaleString("en-PK", { maximumFractionDigits: 2 })}`;
+const dateLabel = (date) => date
+  ? new Date(date).toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric" })
+  : null;
+const statusLabel = (status) => ({ active: "Ready to use", used: "Used", expired: "Expired", cancelled: "Cancelled" })[status] || "Unknown";
+const rewardCost = (points) => points === 0 ? "Free to claim" : `${Number(points || 0).toLocaleString()} pts`;
+const rewardBenefit = (benefit) => benefit?.kind === "percent" ? `${benefit.value}% off`
+  : benefit?.kind === "amount" ? `${money(benefit.value)} off`
+    : benefit?.kind === "item" ? `Free item: ${benefit.item}` : null;
+const HISTORY_PAGE_SIZE = 20;
 
 const VerifyReward = () => {
   const { token, user } = useContext(AuthContext);
@@ -38,53 +47,59 @@ const VerifyReward = () => {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [showFilters, setShowFilters] = useState(false);
+  const [historyError, setHistoryError] = useState(false);
+  const [historyLimit, setHistoryLimit] = useState(HISTORY_PAGE_SIZE);
+  const [statsError, setStatsError] = useState(false);
+  const codeInput = useRef(null);
 
   const isBrand = user?.role === "brand";
 
-  useEffect(() => {
-    if (isBrand) {
-      loadStats();
-      loadHistory();
-    }
-  }, [isBrand]);
-
-  const loadStats = async () => {
+  const loadStats = useCallback(async () => {
     try {
       const res = await axios.get(`${API_BASE}/engagement/brand/redeem-stats`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       setStats(res.data);
-    } catch (e) {
-      console.error("[redeem-stats]", e?.message);
+      setStatsError(false);
+    } catch {
+      setStatsError(true);
     }
-  };
+  }, [token]);
 
-  const loadHistory = async () => {
+  const loadHistory = useCallback(async () => {
     setHistoryLoading(true);
+    setHistoryError(false);
     try {
       const res = await axios.get(`${API_BASE}/engagement/brand/redemptions`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       setHistory(res.data?.items || []);
-    } catch (e) {
-      console.error("[redeem-history]", e?.message);
+    } catch {
+      setHistoryError(true);
     } finally {
       setHistoryLoading(false);
     }
-  };
+  }, [token]);
+
+  useEffect(() => {
+    if (isBrand && token) {
+      loadStats();
+      loadHistory();
+    }
+  }, [isBrand, token, loadStats, loadHistory]);
 
   const benefit = lookup?.redemption?.reward?.benefit;
   const needsBill = benefit?.kind === "percent" || benefit?.kind === "amount";
   const billNumber = Number(billAmount);
   const paisa = Math.round(billNumber * 100);
   const validBill = Number.isSafeInteger(paisa) && billNumber === paisa / 100 && paisa > 0 && paisa <= 100000000;
+  const eligiblePaisa = benefit?.maxBillAmount != null ? Math.min(paisa, benefit.maxBillAmount * 100) : paisa;
   const discount = needsBill && validBill
-    ? (benefit.kind === "percent" ? Math.round(paisa * benefit.value / 100) : Math.min(paisa, benefit.value * 100)) / 100
+    ? (benefit.kind === "percent" ? Math.round(eligiblePaisa * benefit.value / 100) : Math.min(paisa, benefit.value * 100)) / 100
     : null;
 
   const handleLookup = async () => {
-    if (!code.trim()) return;
+    if (!code.trim() || loading || actionLoading) return;
     setLoading(true);
     setError(null);
     setLookup(null);
@@ -107,7 +122,7 @@ const VerifyReward = () => {
   };
 
   const handleUse = async () => {
-    if (!lookup?.valid || !lookup?.redemption?._id || (needsBill && !validBill)) return;
+    if (loading || actionLoading || !lookup?.valid || !lookup?.redemption?._id || (needsBill && !validBill)) return;
     setActionLoading(true);
     setError(null);
 
@@ -117,9 +132,10 @@ const VerifyReward = () => {
         needsBill ? { billAmount: billNumber } : {},
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      setSuccess(res.data);
+      setSuccess({ ...res.data, rewardTitle: lookup.redemption.reward?.title });
       setCode("");
       setLookup(null);
+      setBillAmount("");
       loadStats();
       loadHistory();
     } catch (e) {
@@ -132,9 +148,11 @@ const VerifyReward = () => {
 
   const handleReset = () => {
     setCode("");
+    setBillAmount("");
     setLookup(null);
     setError(null);
     setSuccess(null);
+    codeInput.current?.focus();
   };
 
   // ─── Filtered history ────────────────────────────────
@@ -174,244 +192,179 @@ const VerifyReward = () => {
     return counts;
   }, [history]);
 
-  const fmtDate = (d, opts) => (d ? new Date(d).toLocaleDateString(undefined, opts) : "–");
-
-  // ─── Verify Content ────────────────────────────────
-  const renderVerifyContent = () => (
-    <div className="bv-grid">
-      <section className="k-card bv-pane">
-        <div>
-          <h2 className="br-h2">redeem a customer code</h2>
-          <p className="k-hint">codes for your brand or platform-wide will verify</p>
-        </div>
-
-        <div className="vr-input-row">
-          <Input
-            className="vr-code"
-            aria-label="reward code"
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-            placeholder="TDC-XXXX-XXXX"
-            maxLength={14}
-            onKeyDown={(e) => e.key === "Enter" && handleLookup()}
-            autoFocus
-          />
-          <Button
-            icon="search"
-            onClick={handleLookup}
-            loading={loading}
-            disabled={loading || !code.trim()}
-          >
-            {loading ? "checking" : "verify"}
-          </Button>
-        </div>
-
-        {error && (
-          <div className="k-note bad vr-note" role="alert">
-            <div>
-              <b>not valid</b>
-              <div>{error}</div>
-            </div>
-            <IconButton icon="close" label="dismiss" variant="ghost" size="sm" onClick={() => setError(null)} />
-          </div>
-        )}
-
-        {success && (
-          <div className="k-note ok vr-note" role="status">
-            <div>
-              <b>marked as used. sorted.</b>
-              <div>Code <strong>{success.redemption?.code}</strong> confirmed.</div>
-              {success.redemption?.bill && <div>{money(success.redemption.bill.discountAmount)} discount applied. {money(success.redemption.bill.amountDue)} due.</div>}
-            </div>
-            <IconButton icon="close" label="dismiss" variant="ghost" size="sm" onClick={() => setSuccess(null)} />
-          </div>
-        )}
-
-        {lookup && (
-          <div className={`vr-result ${lookup.valid ? "ok" : "fail"}`}>
-            <div className="vr-result-head">
-              <Ico kind={lookup.valid ? "checkCircle" : "xCircle"} tone={lookup.valid ? "green" : "red"} size={40} />
-              <div>
-                <b>{lookup.valid ? "valid code. sorted." : lookup.reason || "invalid"}</b>
-                <div className="k-muted">
-                  {lookup.valid
-                    ? "confirm reward then click mark as used"
-                    : "code is not usable"}
-                </div>
-              </div>
-            </div>
-
-            {lookup.redemption && (
-              <Facts rows={[
-                ["code", <span className="vr-mono">{lookup.redemption.code}</span>],
-                ["reward", lookup.redemption.reward?.title],
-                ["brand", lookup.redemption.reward?.brand ? lookup.redemption.reward.brand : "platform-wide"],
-                ...(lookup.redemption.reward?.kind ? [["kind", lookup.redemption.reward.kind.replace(/_/g, " ")]] : []),
-                ...(lookup.redemption.reward?.description ? [["description", lookup.redemption.reward.description]] : []),
-                ["customer", lookup.redemption.user?.name],
-                ...(lookup.redemption.user?.rollNo ? [["roll no", lookup.redemption.user.rollNo]] : []),
-                ...(lookup.redemption.user?.email ? [["email", lookup.redemption.user.email]] : []),
-                ["claim cost", lookup.redemption.costPoints === 0 ? "Free" : `${lookup.redemption.costPoints} pts`],
-                ...(benefit ? [["benefit", benefit.kind === "percent" ? `${benefit.value}% off` : benefit.kind === "amount" ? `${money(benefit.value)} off` : `Free item / ${benefit.item}`]] : []),
-                ["expires", new Date(lookup.redemption.expiresAt).toLocaleDateString()],
-                ["status", <Pill tone={lookup.valid ? "green" : STATUS_TONE[lookup.redemption.status] || "sand"}>{lookup.redemption.status}</Pill>],
-              ]} />
-            )}
-
-            {lookup.valid && needsBill && (
-              <div className="k-card pad">
-                <Field label="Original bill (PKR)" htmlFor="vr-bill">
-                  <Input id="vr-bill" type="number" min="0.01" max="1000000" step="0.01" value={billAmount}
-                    onChange={(event) => setBillAmount(event.target.value)} />
-                </Field>
-                {discount !== null && <Facts rows={[
-                  ["discount", money(discount)],
-                  ["amount due", money((paisa - Math.round(discount * 100)) / 100)],
-                ]} />}
-              </div>
-            )}
-
-            <div className="k-row">
-              <Button variant="secondary" onClick={handleReset}>
-                {lookup.valid ? "cancel" : "try another"}
-              </Button>
-              {lookup.valid && (
-                <Button icon="check" onClick={handleUse} loading={actionLoading} disabled={actionLoading || (needsBill && !validBill)}>
-                  {actionLoading ? "marking" : "mark as used"}
-                </Button>
-              )}
-            </div>
-          </div>
-        )}
-      </section>
-
-      <section className="k-card bv-pane">
-        <h2 className="br-h2">how it works</h2>
-        <ol className="vr-how">
-          <li><span>1</span>customer opens the tdc app and shows the code from "my rewards".</li>
-          <li><span>2</span>type the code above and press verify.</li>
-          <li><span>3</span>brand-locked codes only work at that brand · platform-wide codes work anywhere</li>
-          <li><span>4</span>give them their reward (discount / free item / perk)</li>
-          <li><span>5</span>press "mark as used". done.</li>
-        </ol>
-      </section>
-    </div>
-  );
-
-  // ─── History Content ───────────────────────────────
-  const columns = [
-    { key: "code", label: "code", render: (r) => <span className="vr-mono">{r.code}</span> },
-    { key: "user", label: "customer", render: (r) => (
-      <div className="vr-cell">
-        <b>{r.user?.name || "–"}</b>
-        {r.user?.rollNo && <span className="k-muted">Roll: {r.user.rollNo}</span>}
-      </div>
-    ) },
-    { key: "reward", label: "reward", render: (r) => (
-      <div className="vr-cell">
-        <span>{r.rewardTitle || "reward"}</span>
-        <span className="k-muted">{r.costPoints} pts</span>
-      </div>
-    ) },
-    { key: "createdAt", label: "date", render: (r) => fmtDate(r.createdAt, { month: "short", day: "numeric", year: "numeric" }) },
-    { key: "expiresAt", label: "expires", render: (r) => fmtDate(r.expiresAt, { month: "short", day: "numeric" }) },
-    { key: "status", label: "status", render: (r) => <Pill tone={STATUS_TONE[r.status] || "sand"}>{r.status}</Pill> },
-  ];
-
-  const renderHistoryContent = () => (
-    <>
-      <div className="k-toolbar">
-        <SearchInput
-          className="k-grow"
-          aria-label="search history"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="search by code, name, roll no, reward…"
-        />
-        <Button variant={showFilters ? "primary" : "secondary"} icon="filter" onClick={() => setShowFilters(!showFilters)}>
-          filters{statusFilter !== "all" ? ` · ${statusFilter}` : ""}
-        </Button>
-        <IconButton icon="refresh" label="refresh history" onClick={loadHistory} />
-      </div>
-
-      {showFilters && (
-        <Segmented
-          label="filter by status"
-          value={statusFilter}
-          onChange={setStatusFilter}
-          options={["all", "active", "used", "expired", "cancelled"].map((st) => ({ value: st, label: st, count: statusCounts[st] || 0 }))}
-        />
-      )}
-
-      <Table
-        columns={columns}
-        rows={filteredHistory.slice(0, 100)}
-        loading={historyLoading && history.length === 0}
-        minWidth={760}
-        empty={
-          <EmptyState
-            icon="clock"
-            tone="purple"
-            title={history.length === 0 ? "no redemptions yet." : "no results match your filters."}
-            text={history.length === 0 ? "codes you verify will appear here." : "try clearing the search or filters."}
-          />
-        }
-      />
-
-      {filteredHistory.length > 100 && (
-        <p className="k-hint">showing 100 of {filteredHistory.length} redemptions</p>
-      )}
-    </>
-  );
-
-  // ─── Stats (always visible) ────────────────────────
-  const s = stats || {
-    total: 0,
-    active: 0,
-    used: 0,
-    expired: 0,
-    cancelled: 0,
-    pointsLiability: 0,
-  };
+  const redemption = lookup?.redemption;
+  const reward = redemption?.reward;
+  const checkoutDue = discount === null ? null : (paisa - Math.round(discount * 100)) / 100;
 
   return (
-    <div className="tdcp k-page" data-screen="brand-reward">
-      <div className="k-head">
-        <div className="br-title">
-          <Ico kind="gift" tone="purple" size={56} />
-          <div>
-            <h1>verify reward<span className="dot" aria-hidden="true">.</span></h1>
-            <p>for crew perks students unlock with points. different from the student discount.</p>
+    <div className="tdcp k-page verify-reward" data-screen="brand-reward">
+      <header className="vr-hero">
+        <Ico kind="gift" tone="yellow" size={56} />
+        <div>
+          <h1>Verify reward<span className="dot" aria-hidden="true">.</span></h1>
+          <p>Check a student's reward code and confirm it when they use it.</p>
+        </div>
+      </header>
+
+      {isBrand && stats && (
+        <div className="k-stats vr-stats" role="group" aria-label="Reward totals">
+          <StatCard icon="gift" tone="yellow" label="Total codes" value={stats.total} />
+          <StatCard icon="clock" tone="blue" label="Active" value={stats.active} />
+          <StatCard icon="check" tone="green" label="Used" value={stats.used} />
+          <StatCard icon="alert" tone="sand" label="Expired" value={stats.expired} />
+          <StatCard icon="coin" tone="purple" label="Points redeemed" value={(stats.pointsLiability || 0).toLocaleString()} />
+        </div>
+      )}
+
+      {statsError && <div className="k-note vr-message" role="status">
+        <span>Reward totals could not load.</span>
+        <Button size="sm" variant="secondary" onClick={loadStats}>Retry totals</Button>
+      </div>}
+
+      {isBrand && (
+        <Tabs label="reward sections" value={activeTab} onChange={(tab) => {
+          setActiveTab(tab);
+          if (tab === "history") loadHistory();
+        }} tabs={[
+          { id: "verify", label: "Check a code", icon: "ticket" },
+          { id: "history", label: "Redemption history", icon: "clock", count: history.length || null },
+        ]} />
+      )}
+
+      {activeTab === "verify" ? (
+        <div className="vr-layout">
+          <section className="k-card vr-panel" aria-labelledby="vr-check-title">
+            <h2 id="vr-check-title">Check a reward code</h2>
+            <form className="vr-form" onSubmit={(event) => { event.preventDefault(); handleLookup(); }}>
+              <Field label="Reward code" htmlFor="vr-reward-code">
+                <Input id="vr-reward-code" ref={codeInput} className="vr-code-input" value={code}
+                  onChange={(event) => {
+                    setCode(event.target.value.toUpperCase());
+                    setLookup(null);
+                    setSuccess(null);
+                    setError(null);
+                  }}
+                  placeholder="TDC-XXXX-XXXX" autoComplete="off" spellCheck={false} maxLength={14}
+                  disabled={loading || actionLoading} />
+              </Field>
+              <Button type="submit" icon="search" loading={loading} disabled={!code.trim() || actionLoading}>Check code</Button>
+            </form>
+
+            {error && (
+              <div className="k-note bad vr-message" role="alert">
+                <span>{error}</span>
+                <IconButton icon="close" label="Dismiss error" variant="ghost" size="sm" onClick={() => setError(null)} />
+              </div>
+            )}
+
+            {success && (
+              <div className="vr-success" role="status">
+                <Ico kind="checkCircle" tone="green" size={38} />
+                <div>
+                  <h3>Reward marked as used</h3>
+                  <p>{success.rewardTitle || "Reward"} / <span className="vr-mono">{success.redemption?.code}</span></p>
+                  {success.redemption?.bill && <p>{money(success.redemption.bill.discountAmount)} off. <strong>{money(success.redemption.bill.amountDue)} due.</strong></p>}
+                  <Button size="sm" variant="secondary" onClick={handleReset}>Check another code</Button>
+                </div>
+              </div>
+            )}
+
+            {lookup && (
+              <section className="vr-result-panel" aria-labelledby="vr-result-title">
+                <div className="vr-result-banner">
+                  <Ico kind={lookup.valid ? "checkCircle" : "alert"} tone={lookup.valid ? "green" : "orange"} size={36} />
+                  <div>
+                    <h3 id="vr-result-title">{reward?.title || "Reward details"}</h3>
+                    <p>{lookup.valid ? (rewardBenefit(benefit) || reward?.kind?.replace(/_/g, " ") || "Ready to use")
+                      : `This code cannot be used${lookup.reason ? ` (${lookup.reason})` : ""}.`}</p>
+                  </div>
+                  <Pill tone={lookup.valid ? "green" : STATUS_TONE[redemption?.status] || "sand"}>{statusLabel(lookup.reason === "expired" ? "expired" : redemption?.status)}</Pill>
+                </div>
+
+                {redemption && (
+                  <>
+                    {!!reward?.description && <p className="vr-description">{reward.description}</p>}
+                    <dl className="vr-details">
+                      <div><dt>Student</dt><dd>{redemption.user?.name || "Student"}{redemption.user?.rollNo && <small>{redemption.user.rollNo}</small>}</dd></div>
+                      <div><dt>Reward code</dt><dd className="vr-mono">{redemption.code}</dd></div>
+                      <div><dt>Issued for</dt><dd>{reward?.brand || "Any participating brand"}</dd></div>
+                      <div><dt>Expires</dt><dd>{dateLabel(redemption.expiresAt) || "Unknown"}</dd></div>
+                      <div><dt>Claim cost</dt><dd>{rewardCost(redemption.costPoints)}</dd></div>
+                    </dl>
+                  </>
+                )}
+
+                {lookup.valid && needsBill && (
+                  <section className="vr-bill" aria-labelledby="vr-bill-title">
+                    <h3 id="vr-bill-title">Bill breakdown</h3>
+                    <Field label="Original bill (PKR)" htmlFor="vr-bill" hint={benefit.maxBillAmount != null
+                    ? `The discount applies to the first ${money(benefit.maxBillAmount)} of this bill.`
+                    : "Enter the amount before applying this reward."}>
+                      <Input id="vr-bill" type="number" min="0.01" max="1000000" step="0.01" value={billAmount}
+                        placeholder="0.00" disabled={actionLoading} onChange={(event) => setBillAmount(event.target.value)} />
+                    </Field>
+                    <dl className="vr-bill-totals">
+                      <div><dt>Reward discount</dt><dd>{discount === null ? "Enter bill" : money(discount)}</dd></div>
+                      <div><dt>Amount due</dt><dd>{checkoutDue === null ? "Enter bill" : money(checkoutDue)}</dd></div>
+                    </dl>
+                  </section>
+                )}
+
+                <div className="vr-actions">
+                  <Button variant="secondary" disabled={actionLoading} onClick={handleReset}>{lookup.valid ? "Clear code" : "Try another code"}</Button>
+                  {lookup.valid && (
+                    <Button icon="check" onClick={handleUse} loading={actionLoading} disabled={needsBill && !validBill}>Mark as used</Button>
+                  )}
+                </div>
+              </section>
+            )}
+          </section>
+
+          <aside className="k-card vr-panel vr-help" aria-labelledby="vr-help-title">
+            <Ico kind="ticket" tone="purple" size={40} />
+            <h2 id="vr-help-title">At the counter</h2>
+            <ol>
+              <li>Ask the student to open <strong>Rewards / My rewards</strong> in the tdc app.</li>
+              <li>Check the code and review the reward details. Enter the original bill for a discount reward.</li>
+              <li>Give the reward, then select <strong>Mark as used</strong>.</li>
+            </ol>
+          </aside>
+        </div>
+      ) : (
+        <section className="k-card vr-panel" aria-labelledby="vr-history-title" aria-busy={historyLoading}>
+          <div className="vr-history-head">
+            <div><h2 id="vr-history-title">Redemption history</h2><p>{filteredHistory.length.toLocaleString()} matching {filteredHistory.length === 1 ? "code" : "codes"}</p></div>
+            <Button size="sm" variant="secondary" icon="refresh" onClick={loadHistory} disabled={historyLoading}>Refresh</Button>
           </div>
-        </div>
-      </div>
-
-      {isBrand && (
-        <div className="k-stats">
-          <StatCard icon="gift" tone="yellow" label="total" value={s.total} />
-          <StatCard icon="check" tone="green" label="used" value={s.used} />
-          <StatCard icon="clock" tone="blue" label="active" value={s.active} />
-          <StatCard icon="alert" tone="sand" label="expired" value={s.expired} />
-          <StatCard icon="coin" tone="purple" label="points redeemed" value={(s.pointsLiability || 0).toLocaleString()} />
-        </div>
+          <div className="vr-history-filters">
+            <SearchInput aria-label="Search history" value={searchQuery} placeholder="Search code, student or reward"
+              onChange={(event) => { setSearchQuery(event.target.value); setHistoryLimit(HISTORY_PAGE_SIZE); }} />
+            <Segmented label="filter by status" value={statusFilter} onChange={(status) => { setStatusFilter(status); setHistoryLimit(HISTORY_PAGE_SIZE); }}
+              options={["all", "active", "used", "expired", "cancelled"].map(st => ({
+                value: st, label: st === "all" ? "All" : statusLabel(st), count: statusCounts[st],
+              }))} />
+          </div>
+          {historyError && <div className="k-note bad vr-message" role="alert"><span>Redemption history could not load.</span><Button size="sm" variant="secondary" onClick={loadHistory}>Retry</Button></div>}
+          {historyLoading && history.length === 0 ? <PageLoading label="Loading redemptions..." minHeight={120} /> : filteredHistory.length > 0 ? (
+            <ul className="vr-history-list">
+              {filteredHistory.slice(0, historyLimit).map(item => (
+                <li key={item._id} className="vr-history-row">
+                  <div><b>{item.rewardTitle || "Reward"}</b><span className="vr-mono">{item.code}</span></div>
+                  <div><b>{item.user?.name || "Student"}</b><span>{item.user?.rollNo || rewardCost(item.costPoints)}</span></div>
+                  <div><span>Issued {dateLabel(item.createdAt) || "Unknown"}</span>
+                    {item.bill?.discountAmount != null && <span>{money(item.bill.discountAmount)} off / {money(item.bill.amountDue)} due</span>}
+                  </div>
+                  <Pill tone={STATUS_TONE[item.status] || "sand"}>{statusLabel(item.status)}</Pill>
+                </li>
+              ))}
+            </ul>
+          ) : !historyError && (
+            <EmptyState icon="clock" tone="purple" title={history.length ? "No matching codes" : "No redemption history yet"}
+              text={history.length ? "Try another search or status." : "Reward codes will appear here as students claim and use them."} />
+          )}
+          {filteredHistory.length > historyLimit && <Button variant="secondary" onClick={() => setHistoryLimit(limit => limit + HISTORY_PAGE_SIZE)}>Show more codes</Button>}
+        </section>
       )}
-
-      {isBrand && (
-        <Tabs
-          label="reward sections"
-          value={activeTab}
-          onChange={(t) => {
-            setActiveTab(t);
-            if (t === "history") loadHistory();
-          }}
-          tabs={[
-            { id: "verify", label: "verify", icon: "ticket" },
-            { id: "history", label: "history", icon: "clock", count: history.length > 0 ? history.length : null },
-          ]}
-        />
-      )}
-
-      {activeTab === "verify" ? renderVerifyContent() : renderHistoryContent()}
     </div>
   );
 };

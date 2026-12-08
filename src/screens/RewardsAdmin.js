@@ -57,8 +57,6 @@ export default function RewardsAdmin() {
   const [redemptions, setRedemptions] = useState([]);
   const [redemptionsLoading, setRedemptionsLoading] = useState(false);
 
-  // Brand picker state
-  const [brandQuery, setBrandQuery] = useState('');
   const [studentQuery, setStudentQuery] = useState('');
   const [studentMatches, setStudentMatches] = useState([]);
   const [studentSearchStatus, setStudentSearchStatus] = useState('');
@@ -74,13 +72,15 @@ export default function RewardsAdmin() {
     claimMode: 'points',
     benefitKind: '',
     benefitValue: '',
+    maxBillAmount: '',
     benefitItem: '',
     stock: '',
     perUserLimit: 1,
     validDays: 30,
     kind: 'promo_code',
     active: true,
-    brand: '',
+    brandScope: 'all',
+    brands: [],
     audience: 'all',
     students: [],
     universities: [],
@@ -142,27 +142,14 @@ export default function RewardsAdmin() {
       (s, r) => s + (r.stats?.redeemed || 0),
       0
     );
-    const brandLocked = rewards.filter((r) => !!r.brand).length;
+    const brandLocked = rewards.filter((r) => Array.isArray(r.brands) ? r.brands.length > 0 : !!r.brand).length;
     return { total, active, totalRedeemed, brandLocked };
   }, [rewards]);
-
-  // ─── Filtered brands for the dropdown ─────────────────
-  const filteredBrands = useMemo(() => {
-    if (!brandQuery.trim()) return brands;
-    const q = brandQuery.toLowerCase().trim();
-    return brands.filter(
-      (b) =>
-        b.name?.toLowerCase().includes(q) ||
-        b.category?.toLowerCase().includes(q) ||
-        b.city?.toLowerCase().includes(q)
-    );
-  }, [brands, brandQuery]);
 
   // ─── Openers ──────────────────────────────────────────
   const openCreate = () => {
     setEditing(null);
     setForm(emptyForm);
-    setBrandQuery('');
     changeStudentQuery('');
     setImageFile(null);
     setImageError('');
@@ -180,19 +167,20 @@ export default function RewardsAdmin() {
       claimMode: r.claimMode || 'points',
       benefitKind: r.benefit?.kind || '',
       benefitValue: r.benefit?.value ?? '',
+      maxBillAmount: r.benefit?.maxBillAmount ?? '',
       benefitItem: r.benefit?.item || '',
       stock: r.stock ?? '',
       perUserLimit: r.perUserLimit ?? 1,
       validDays: r.validDays ?? 30,
       kind: r.kind || 'promo_code',
       active: r.active !== false,
-      brand: r.brand?._id || r.brand || '',
+      brandScope: (Array.isArray(r.brands) ? r.brands.length : r.brand) ? 'selected' : 'all',
+      brands: Array.isArray(r.brands) ? r.brands.map(brand => brand._id || brand) : r.brand ? [r.brand._id || r.brand] : [],
       audience: r.recipientStudent || Object.values(r.audience || {}).some(values => Array.isArray(values) && values.length) ? 'targeted' : 'all',
       students: r.audience?.students?.length ? r.audience.students : r.recipientStudent ? [r.recipientStudent] : [],
       universities: r.audience?.universities || [],
       cities: r.audience?.cities || [],
     });
-    setBrandQuery('');
     changeStudentQuery('');
     setImageFile(null);
     setImageError('');
@@ -248,11 +236,17 @@ export default function RewardsAdmin() {
     if (form.claimMode === 'points' && (!Number.isSafeInteger(costPoints) || costPoints < 1)) return toast('Enter a positive whole number of points.', 'bad');
     if (!imageFile && form.image && !/^https:\/\//i.test(form.image.trim())) return toast('Enter an image link starting with https://.', 'bad');
     if (missingTarget) return toast('Select at least one student, university or city.', 'bad');
+    if (form.brandScope === 'selected' && !form.brands.length) return toast('Select at least one brand.', 'bad');
+    const hasBillLimit = form.benefitKind === 'percent' && form.maxBillAmount !== '';
+    const maxBillAmount = Number(form.maxBillAmount);
+    if (hasBillLimit && (!Number.isSafeInteger(maxBillAmount) || maxBillAmount < 1 || maxBillAmount > 1000000)) {
+      return toast('Enter a whole PKR bill limit from 1 to 1,000,000.', 'bad');
+    }
     const value = Number(form.benefitValue);
     const item = form.benefitItem.trim();
     const benefit = !form.benefitKind ? null
       : form.benefitKind === 'item' ? { kind: 'item', item }
-        : { kind: form.benefitKind, value };
+        : { kind: form.benefitKind, value, ...(hasBillLimit ? { maxBillAmount } : {}) };
     if (benefit && (benefit.kind === 'item' ? !item : !Number.isSafeInteger(value) || value < 1 || value > (benefit.kind === 'percent' ? 100 : 1000000))) {
       return toast('Enter a valid benefit before saving.', 'bad');
     }
@@ -270,7 +264,7 @@ export default function RewardsAdmin() {
       validDays: Number(form.validDays || 30),
       kind: form.kind,
       active: !!form.active,
-      brand: form.brand && form.brand.trim() ? form.brand : null,
+      brands: form.brandScope === 'selected' ? form.brands : [],
     };
 
     if (editing && payload.stock === (editing.stock ?? null)) delete payload.stock;
@@ -344,7 +338,12 @@ export default function RewardsAdmin() {
   };
 
   // ─── Helpers ──────────────────────────────────────────
-  const selectedBrand = brands.find((b) => b._id === form.brand);
+  const brandOptions = brands.map(brand => ({
+    value: brand._id, label: brand.name, hint: [brand.category, brand.city].filter(Boolean).join(' / '),
+  }));
+  for (const id of form.brands) {
+    if (!brandOptions.some(option => option.value === id)) brandOptions.push({ value: id, label: 'Previously selected brand' });
+  }
 
   if (loading) return <div className="tdcp k-page"><PageLoading label="loading rewards…" /></div>;
 
@@ -461,34 +460,25 @@ export default function RewardsAdmin() {
           </div>
         </section>
 
-        <Field label={selectedBrand ? `brand · ${selectedBrand.name}` : 'brand (leave empty = any brand can redeem)'}>
-          <Dropdown
-            searchable={brands.length > 6}
-            placeholder="platform-wide (any brand)"
-            value={form.brand || ''}
-            onChange={(v) => {
-              setForm({ ...form, brand: v });
-              setBrandQuery('');
-            }}
-            options={[
-              { value: '', label: 'platform-wide (any brand)' },
-              ...filteredBrands.map((b) => ({ value: b._id, label: b.name, hint: [b.category, b.city].filter(Boolean).join(' · ') })),
-            ]}
-          />
-          {selectedBrand && (
-            <div className="rw-brand">
-              {selectedBrand.logo ? <img src={selectedBrand.logo} alt="" /> : <span className="rw-brand-ph">{selectedBrand.name.charAt(0)}</span>}
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <b>{selectedBrand.name}</b>
-                <div className="k-hint">
-                  {selectedBrand.category}
-                  {selectedBrand.city ? ` · ${selectedBrand.city}` : ''}
-                </div>
-              </div>
-              <Button size="sm" variant="secondary" onClick={() => setForm({ ...form, brand: '' })}>clear</Button>
-            </div>
-          )}
-        </Field>
+        <section className="rw-audience" aria-labelledby="rw-brands-title">
+          <div className="rw-audience-heading">
+            <Ico kind="store" tone="purple" size={32} />
+            <h3 id="rw-brands-title">Where the code works</h3>
+          </div>
+          <Field label="Brand access" htmlFor="rw-brand-scope">
+            <Select id="rw-brand-scope" value={form.brandScope}
+              onChange={event => setForm({ ...form, brandScope: event.target.value })}>
+              <option value="all">All brands</option>
+              <option value="selected">Selected brands</option>
+            </Select>
+          </Field>
+          {form.brandScope === 'selected' ? (
+            <Field label="Eligible brands" htmlFor="rw-brands" hint="Select one or more brands. A code can be used once at any selected brand.">
+              <Dropdown id="rw-brands" multiple searchable placeholder="Search and select brands"
+                value={form.brands} options={brandOptions} onChange={brands => setForm({ ...form, brands })} />
+            </Field>
+          ) : <p className="k-hint">Any brand can verify and accept this code.</p>}
+        </section>
 
         <section className="rw-audience" aria-labelledby="rw-image-title">
           <div className="rw-audience-heading">
@@ -511,7 +501,7 @@ export default function RewardsAdmin() {
           <div className="rw-audience-heading"><Ico kind="gift" tone="yellow" size={32} /><h3 id="rw-benefit-title">Benefit and claim cost</h3></div>
           <div className="rw-two">
             <Field label="Reward benefit" htmlFor="rw-benefit">
-              <Select id="rw-benefit" value={form.benefitKind} onChange={e => setForm({ ...form, benefitKind: e.target.value, benefitValue: '', benefitItem: '' })}>
+              <Select id="rw-benefit" value={form.benefitKind} onChange={e => setForm({ ...form, benefitKind: e.target.value, benefitValue: '', benefitItem: '', maxBillAmount: '' })}>
                 <option value="">Written perk</option><option value="percent">Percentage discount</option>
                 <option value="amount">Fixed PKR discount</option><option value="item">Free item</option>
               </Select>
@@ -522,6 +512,16 @@ export default function RewardsAdmin() {
               <Field label={form.benefitKind === 'percent' ? 'Percentage off' : 'PKR off'} htmlFor="rw-value">
                 <Input id="rw-value" type="number" min={1} max={form.benefitKind === 'percent' ? 100 : 1000000}
                   value={form.benefitValue} onChange={e => setForm({ ...form, benefitValue: e.target.value })} />
+              </Field>
+            )}
+            {form.benefitKind === 'percent' && (
+              <Field label="Maximum bill amount (PKR)" htmlFor="rw-max-bill"
+                hint="Optional. The percentage applies only to this portion of the original bill.">
+                <Input id="rw-max-bill" type="number" min={1} max={1000000} step={1} placeholder="No limit"
+                  value={form.maxBillAmount} onChange={e => setForm({ ...form, maxBillAmount: e.target.value })} />
+                {!!form.maxBillAmount && Number(form.benefitValue) > 0 && (
+                  <span className="k-hint">Maximum discount: PKR {(Number(form.maxBillAmount) * Number(form.benefitValue) / 100).toLocaleString('en-PK', { maximumFractionDigits: 2 })}</span>
+                )}
               </Field>
             )}
             <Field label="Claim cost" htmlFor="rw-claim">
@@ -616,8 +616,8 @@ const RewardCard = ({
   const usedR = r.stats?.used || 0;
   const expiredR = r.stats?.expired || 0;
 
-  const brandName =
-    r.brand?.brandName || r.brand?.name || (r.brand ? 'Brand' : null);
+  const eligibleBrands = Array.isArray(r.brands) ? r.brands : r.brand ? [r.brand] : [];
+  const brandNames = eligibleBrands.map(brand => brand.brandName || brand.name || 'Brand');
 
   return (
     <article className="k-card rw-card">
@@ -627,8 +627,8 @@ const RewardCard = ({
           <div className="k-hint">{r.kind?.replace(/_/g, ' ') || 'promo code'}</div>
           <h3 className="rw-title" title={r.title}>{r.title}</h3>
           {!!r.description && <p className="rw-desc" title={r.description}>{r.description}</p>}
-          {brandName ? (
-            <Pill tone="purple"><Ico kind="store" tone="plain" size={12} />{brandName}</Pill>
+          {brandNames.length ? (
+            <Pill tone="purple"><Ico kind="store" tone="plain" size={12} />{brandNames.length === 1 ? brandNames[0] : `${brandNames.length} brands`}</Pill>
           ) : (
             <Pill tone="sand"><Ico kind="globe" tone="plain" size={12} />platform-wide · any brand</Pill>
           )}
@@ -641,6 +641,7 @@ const RewardCard = ({
       <div className="k-row" style={{ gap: 6 }}>
         <Pill tone="ink"><Ico kind="star" tone="plain" size={12} />{r.claimMode === 'free' ? 'Free' : `${r.costPoints} pts`}</Pill>
         {r.benefit && <Pill tone="green">{benefitLabel(r.benefit)}</Pill>}
+        {r.benefit?.maxBillAmount != null && <Pill tone="sand">Up to PKR {r.benefit.maxBillAmount.toLocaleString()} of the bill</Pill>}
         <Pill tone="sand">
           {stockLeft === null
             ? 'unlimited'
