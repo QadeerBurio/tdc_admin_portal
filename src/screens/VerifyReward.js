@@ -97,7 +97,7 @@ const VerifyReward = () => {
   const belowMinimum = validBill && benefit?.minBillAmount != null && paisa < benefit.minBillAmount * 100;
   const canUseBill = validBill && !belowMinimum;
   const discount = needsBill && canUseBill
-    ? (benefit.kind === "percent" ? Math.round(eligiblePaisa * benefit.value / 100) : Math.min(paisa, benefit.value * 100)) / 100
+    ? (benefit.kind === "percent" ? Math.min(Math.round(eligiblePaisa * benefit.value / 100), (benefit.maxDiscountAmount ?? Infinity) * 100) : Math.min(paisa, benefit.value * 100)) / 100
     : null;
 
   const handleLookup = async () => {
@@ -307,6 +307,7 @@ const VerifyReward = () => {
                       <Input id="vr-bill" type="number" min="0.01" max="1000000" step="0.01" value={billAmount}
                         placeholder="0.00" disabled={actionLoading} onChange={(event) => setBillAmount(event.target.value)} />
                     </Field>
+                    {benefit.maxDiscountAmount != null && <p>Maximum discount {money(benefit.maxDiscountAmount)}</p>}
                     {belowMinimum && <p role="alert">This bill is below the reward minimum of {money(benefit.minBillAmount)}.</p>}
                     <dl className="vr-bill-totals">
                       <div><dt>Reward discount</dt><dd>{discount === null ? (belowMinimum ? "Below minimum" : "Enter bill") : money(discount)}</dd></div>
