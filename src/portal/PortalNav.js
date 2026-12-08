@@ -112,10 +112,10 @@ export const BRAND_MENU = [
       ["dashboard", "dashboard", "home", "orange", "/home"],
       ["discounts", "discounts", "tag", "red", "/discount"],
       ["branches", "branches", "pin", "sky", "/Branches"],
-      ["verify", "verify student", "qr", "green", "/verifyclaim"],
+      ["verify", "verify discount", "qr", "green", "/verifyclaim"],
+      ["reward", "verify reward", "gift", "purple", "/verifyrward"],
       ["loyalty", "loyalty", "star", "yellow", "/loyalty"], // shown only when FLAG_LOYALTY_V2 is on for the brand (Home.js)
       ["surprise", "surprise boxes", "gift", "orange", "/surprise-boxes"], // shown only when FLAG_SURPLUS_BOXES is on for the brand (Home.js)
-      ["reward", "verify reward", "gift", "purple", "/verifyrward"],
       ["redemptions", "redemptions", "receipt", "blue", "/savinghistory"],
       ["insights", "insights", "chart", "green", "/insights"],
       ["store", "store connect", "store", "sky", "/store-connect"], // shown only when storeConnectV1 is on for the brand (Home.js)
