@@ -13,3 +13,11 @@
 .tdcp .rw-brand img, .tdcp .rw-brand-ph { width: 40px; height: 40px; border-radius: 13px; object-fit: cover; flex: 0 0 40px; }
 .tdcp .rw-brand-ph { background: var(--yellow); display: inline-flex; align-items: center; justify-content: center; font-family: var(--heading); font-weight: 800; }
 @media (max-width: 480px) { .tdcp .rw-two { grid-template-columns: 1fr; } }
+.tdcp .rw-audience { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); }
+.tdcp .rw-audience-heading, .tdcp .rw-selected-student { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tdcp .rw-audience-heading h3, .tdcp .rw-audience p { margin: 0; }
+.tdcp .rw-selected-student { justify-content: space-between; overflow-wrap: anywhere; }
+.tdcp .rw-student-options { max-height: 180px; overflow-y: auto; margin: 0; padding: 4px; list-style: none; }
+.tdcp .rw-student-options button { display: block; width: 100%; padding: 10px; text-align: start; font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; overflow-wrap: anywhere; }
+.tdcp .rw-student-options li + li { margin-top: 4px; }
+.tdcp .rw-student-options button:hover { background: var(--yellow-soft); }

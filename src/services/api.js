@@ -145,6 +145,9 @@ listRewards: () =>
 listBrands: () =>
   api.get('/engagement/brands').then((r) => r.data),
 
+searchRewardStudents: (q, signal) =>
+  api.get('/admin/engagement/reward-students', { params: { q }, signal }).then((r) => r.data),
+
 createReward: (payload) =>
   api.post('/admin/engagement/rewards', payload).then((r) => r.data),
 

@@ -6,6 +6,12 @@ import Ico from '../portal/Ico';
 import { PageHeader, PageLoading, Button, Field, Input, Textarea, Select, Dropdown, Checkbox, StatCard, Modal, Table, EmptyState, Pill, toast, confirmDialog } from '../portal/kit';
 import './styles/RewardsAdmin.css';
 
+function studentLabel(student) {
+  return typeof student === 'object' && student
+    ? [student.name || 'Student', student.rollNo, student.university].filter(Boolean).join(' \u00b7 ')
+    : 'Selected student';
+}
+
 const KINDS = ['promo_code', 'brand_perk', 'tdc_card_discount'];
 const STATUS_TONE = { active: 'yellow', used: 'ink', expired: 'sand', cancelled: 'red' };
 
@@ -24,6 +30,10 @@ export default function RewardsAdmin() {
 
   // Brand picker state
   const [brandQuery, setBrandQuery] = useState('');
+  const [studentQuery, setStudentQuery] = useState('');
+  const [studentMatches, setStudentMatches] = useState([]);
+  const [studentSearchStatus, setStudentSearchStatus] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const emptyForm = {
     title: '',
@@ -35,7 +45,9 @@ export default function RewardsAdmin() {
     validDays: 30,
     kind: 'promo_code',
     active: true,
-    brand: '', // '' = platform-wide
+    brand: '',
+    audience: 'all',
+    student: null,
   };
   const [form, setForm] = useState(emptyForm);
 
@@ -61,6 +73,29 @@ export default function RewardsAdmin() {
   useEffect(() => {
     load();
   }, []);
+
+  useEffect(() => {
+    const q = studentQuery.trim();
+    if (!open || form.audience !== 'student' || form.student || q.length < 2) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const matches = await engagementApi.searchRewardStudents(q, controller.signal);
+        if (controller.signal.aborted) return;
+        setStudentMatches(matches);
+        setStudentSearchStatus(matches.length ? '' : 'No students match this search.');
+      } catch {
+        if (!controller.signal.aborted) setStudentSearchStatus('Could not search. Change your search to try again.');
+      }
+    }, 250);
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [open, form.audience, form.student, studentQuery]);
+
+  const changeStudentQuery = (value) => {
+    setStudentQuery(value);
+    setStudentMatches([]);
+    setStudentSearchStatus(value.trim().length >= 2 ? 'Searching students...' : '');
+  };
 
   // ─── Stats ────────────────────────────────────────────
   const stats = useMemo(() => {
@@ -91,6 +126,7 @@ export default function RewardsAdmin() {
     setEditing(null);
     setForm(emptyForm);
     setBrandQuery('');
+    changeStudentQuery('');
     setOpen(true);
   };
 
@@ -107,28 +143,38 @@ export default function RewardsAdmin() {
       kind: r.kind || 'promo_code',
       active: r.active !== false,
       brand: r.brand?._id || r.brand || '',
+      audience: r.recipientStudent ? 'student' : 'all',
+      student: r.recipientStudent || null,
     });
     setBrandQuery('');
+    changeStudentQuery('');
     setOpen(true);
   };
 
   // ─── Save ─────────────────────────────────────────────
   const save = async () => {
-    if (!form.title.trim()) return toast('title required');
+    if (saving) return;
+    if (!form.title.trim()) return toast('Enter a reward title.', 'bad');
+    const costPoints = Number(form.costPoints);
+    if (!Number.isSafeInteger(costPoints) || costPoints < 1) return toast('Enter a positive whole number of points.', 'bad');
+    if (form.audience === 'student' && !form.student) return toast('Select a student for this reward.', 'bad');
 
     const payload = {
       title: form.title.trim(),
       description: form.description || '',
       image: form.image || '',
-      costPoints: Number(form.costPoints) || 0,
+      costPoints,
       stock: form.stock === '' ? null : Number(form.stock),
       perUserLimit: Number(form.perUserLimit || 1),
       validDays: Number(form.validDays || 30),
       kind: form.kind,
       active: !!form.active,
       brand: form.brand && form.brand.trim() ? form.brand : null,
+      recipientStudent: form.audience === 'student' ? form.student._id || form.student : null,
     };
 
+    if (editing && payload.stock === (editing.stock ?? null)) delete payload.stock;
+    setSaving(true);
     try {
       if (editing) {
         await engagementApi.updateReward(editing._id, payload);
@@ -138,7 +184,9 @@ export default function RewardsAdmin() {
       setOpen(false);
       load();
     } catch (e) {
-      toast(e?.response?.data?.message || 'failed');
+      toast(e?.response?.data?.message || 'Could not save the reward.', 'bad');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -202,7 +250,7 @@ export default function RewardsAdmin() {
     <div className="tdcp k-page" data-screen="rewards">
       <PageHeader
         title="rewards"
-        sub="brand perks students unlock with crew points."
+        sub="Create Crew Points rewards for all students or one selected student."
         actions={<Button icon="plus" onClick={openCreate}>new reward</Button>}
       />
 
@@ -242,7 +290,7 @@ export default function RewardsAdmin() {
         title={editing ? 'edit reward' : 'create reward'}
         footer={<>
           <Button variant="secondary" onClick={() => setOpen(false)}>cancel</Button>
-          <Button onClick={save}>{editing ? 'save changes' : 'create reward'}</Button>
+          <Button onClick={save} loading={saving} disabled={saving}>{editing ? 'save changes' : 'create reward'}</Button>
         </>}
       >
         <Field label="title" htmlFor="rw-title">
@@ -252,6 +300,50 @@ export default function RewardsAdmin() {
         <Field label="description" htmlFor="rw-desc">
           <Textarea id="rw-desc" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="short line about the perk" />
         </Field>
+
+        <section className="rw-audience" aria-labelledby="rw-audience-title">
+          <div className="rw-audience-heading">
+            <Ico kind="users" tone="yellow" size={32} />
+            <h3 id="rw-audience-title">Reward audience</h3>
+          </div>
+          <Field label="Who can see and redeem this reward?" htmlFor="rw-audience">
+            <Select id="rw-audience" value={form.audience} onChange={(e) => {
+              setForm({ ...form, audience: e.target.value, student: null });
+              changeStudentQuery('');
+            }}>
+              <option value="all">All students</option>
+              <option value="student">One specific student</option>
+            </Select>
+          </Field>
+          {form.audience === 'student' && (form.student ? (
+            <div className="rw-selected-student">
+              <strong>{studentLabel(form.student)}</strong>
+              <Button size="sm" variant="secondary" onClick={() => {
+                setForm({ ...form, student: null });
+                changeStudentQuery('');
+              }}>Change student</Button>
+            </div>
+          ) : (
+            <>
+              <Field label="Find a student" hint="Search by name, email, roll number or account ID." htmlFor="rw-student-search">
+                <Input id="rw-student-search" type="search" value={studentQuery} onChange={(e) => changeStudentQuery(e.target.value)} />
+              </Field>
+              {studentSearchStatus && <p className="k-hint" role="status">{studentSearchStatus}</p>}
+              {studentMatches.length > 0 && (
+                <ul className="rw-student-options" aria-label="Matching students">
+                  {studentMatches.map((student) => (
+                    <li key={student._id}>
+                      <button type="button" onClick={() => {
+                        setForm({ ...form, student });
+                        changeStudentQuery('');
+                      }}>{studentLabel(student)}</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          ))}
+        </section>
 
         <Field label={selectedBrand ? `brand · ${selectedBrand.name}` : 'brand (leave empty = any brand can redeem)'}>
           <Dropdown
@@ -288,9 +380,9 @@ export default function RewardsAdmin() {
 
         <div className="rw-two">
           <Field label="cost (pts)" htmlFor="rw-cost">
-            <Input id="rw-cost" type="number" value={form.costPoints} onChange={(e) => setForm({ ...form, costPoints: e.target.value })} />
+            <Input id="rw-cost" type="number" min={1} step={1} value={form.costPoints} onChange={(e) => setForm({ ...form, costPoints: e.target.value })} />
           </Field>
-          <Field label="stock (empty = ∞)" htmlFor="rw-stock">
+          <Field label="remaining stock (empty = ∞)" htmlFor="rw-stock">
             <Input id="rw-stock" type="number" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} />
           </Field>
           <Field label="per-user limit" htmlFor="rw-limit">
@@ -385,6 +477,9 @@ const RewardCard = ({
           ) : (
             <Pill tone="sand"><Ico kind="globe" tone="plain" size={12} />platform-wide · any brand</Pill>
           )}
+          <Pill tone={r.recipientStudent ? 'yellow' : 'blue'}>
+            {r.recipientStudent ? studentLabel(r.recipientStudent) : 'All students'}
+          </Pill>
         </div>
       </div>
 
