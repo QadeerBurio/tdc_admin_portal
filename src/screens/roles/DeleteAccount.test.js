@@ -43,6 +43,7 @@ test("what we keep: every record kept with its time limit (or none)", () => {
   expect(kept).toMatch(/180 days after the event ends/);
   expect(kept).toMatch(/400 days/);
   expect(kept).toMatch(/90 days/);
+  expect(kept).toMatch(/server logs and backups.*Meta and Sentry.*removed when they expire under our normal cycle/);
   expect((kept.match(/no time limit/g) || []).length).toBeGreaterThanOrEqual(5);
 });
 

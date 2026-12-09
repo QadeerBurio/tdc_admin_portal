@@ -159,6 +159,7 @@ export default function DeleteAccount() {
           <li><b>Reports</b> you made or that were made about you: kept without your name for safety and abuse prevention; open reports about you are closed. Kept with no time limit.</li>
           <li><b>Safety checks</b> on posts and comments (what our automatic checks decided): deleted automatically 90 days after the check.</li>
           <li><b>For brand accounts</b>: your sales totals and each redemption (with the student, without your brand): kept for students' savings history and our totals. Kept with no time limit.</li>
+          <li><b>Copies in our server logs and backups, and with the services we use for app measurement and crash reports (Meta and Sentry)</b>: removed when they expire under our normal cycle.</li>
           <li><b>A record of the deletion</b> itself (the deleted account's id, its type, the time, and how many items were deleted; no name or email): kept with no time limit, so we can show the deletion was done.</li>
         </ul>
 
