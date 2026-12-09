@@ -351,11 +351,12 @@ export function WebFooter() {
       </div>
       <div className="wrap footer-base">
         <span>© {new Date().getFullYear()} tdc, part of MSB Group.</span>
-        <span style={{ display: "flex", gap: 18 }}>
+        <span style={{ display: "flex", flexWrap: "wrap", columnGap: 18 }}>
           <a href={LINKS.instagram}>Instagram</a>
           <a href={LINKS.linkedin}>LinkedIn</a>
           <Link to="/privacy">privacy</Link>
           <Link to="/child-safety">Child Safety Standards</Link>
+          <Link to="/delete-account">delete account</Link>
         </span>
       </div>
     </footer>
