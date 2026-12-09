@@ -50,8 +50,10 @@ test("a failed load says so, and try again loads it", async () => {
   expect(await screen.findByText("Modern")).toBeInTheDocument();
 });
 
-test("the page needs analytics.view and is in the general menu", () => {
+// the page left the admin menu on 7 Dec (5861941, owner); it still needs analytics.view, and if it comes back to the
+// menu it belongs in "general"
+test("the page needs analytics.view (and, when in the menu, it is in general)", () => {
   expect(PAGE_PERMISSIONS.resume_metrics).toBe("analytics.view");
-  const general = ADMIN_MENU.find((g) => g.title === "general");
-  expect(general.items.some(([id, label]) => id === "resume_metrics" && label === "resume metrics")).toBe(true);
+  const groups = ADMIN_MENU.filter((g) => g.items.some(([id]) => id === "resume_metrics")).map((g) => g.title);
+  expect(groups.every((t) => t === "general")).toBe(true);
 });
