@@ -4,7 +4,7 @@
 //   too; tab counts; a row opens the drawer (details, documents, branches, offers, contact, history with admin and
 //   reason); reject / request info need a reason (shown, nothing sent); with one, the request carries it and the
 //   row updates in place (no page reload); bulk approve sends the selected ids with one reason; empty + error states
-// - metrics: every group, an "i" per metric whose tooltip is the server's definition (focus and Escape), the range
+// - metrics (a tab of overview since owner 5861941): every group, an "i" per metric whose tooltip is the server's definition (focus and Escape), the range
 //   presets and a custom range reach the server, CSV per section, the error state with "try again"
 // - overview: KPI cards with the change, "needs your action" counts with buttons that open their pages ("not set up"
 //   when the server has no count), quick actions, charts with a table alternative
@@ -230,7 +230,8 @@ http.createServer((q, s) => {
 
   // ======== metrics
   console.log("-- metrics");
-  await menu("engagement_metrics"); await sleep(2000);
+  const metricsTab = () => ev(`[...document.querySelectorAll('[data-screen="admin-metrics"] [role=tab]')].find((x) => x.innerText.trim() === "metrics")?.click(); true`);
+  await menu("business_overview"); await sleep(1500); await metricsTab(); await sleep(2000);
   t = await text();
   check("every group: students, brands, loyalty, surprise boxes, careers, engagement", ["students", "brands", "loyalty", "surprise boxes", "careers", "engagement"].every((g) => new RegExp(`\\n${g}\\n`, "i").test(`\n${t}\n`) || t.toLowerCase().includes(g)), t.slice(0, 200));
   check("metrics: sign-ups, verified, active 7/30, redemptions, revenue, members, orders, no-shows, hires, push opens", ["sign-ups", "verified", "active (7 days)", "active (30 days)", "redemptions", "revenue through tdc", "members", "no-shows", "hires", "push opens"].every((w) => t.toLowerCase().includes(w)));
@@ -284,7 +285,8 @@ http.createServer((q, s) => {
   check("'open' on brand approvals goes to that page", await ev(`!!document.querySelector("[data-screen=brand-approvals]")`));
   await menu("business_overview"); await sleep(1500);
   await ev(`document.querySelector("button[aria-label='open student verifications']").click(); true`); await sleep(1500);
-  check("'open' on student verifications goes to that page", await ev(`document.querySelector('.tdcp-nav [aria-current="page"]')?.dataset.page === "student_verifications"`));
+  // student verifications is not a menu item (owner 62d8809): the page is open when its heading shows
+  check("'open' on student verifications goes to that page", await ev(`[...document.querySelectorAll(".tdcp-main h1")].some((x) => /student verifications/i.test(x.innerText))`));
   await menu("business_overview"); await sleep(1500);
   await clickText("send push test"); await sleep(1500);
   check("quick action 'send push test' opens push test", await ev(`document.querySelector('.tdcp-nav [aria-current="page"]')?.dataset.page === "engagement_test_push"`));
@@ -299,9 +301,10 @@ http.createServer((q, s) => {
   // phone width
   console.log("-- phone width");
   await viewport(pg, 390, 844, true, 2);
-  for (const [label, item] of [["overview", "business_overview"], ["metrics", "engagement_metrics"], ["brand approvals", "brand_approval"]]) {
+  for (const [label, item] of [["overview", "business_overview"], ["metrics", "business_overview"], ["brand approvals", "brand_approval"]]) {
     await ev(`document.querySelector('[aria-label="open menu"]')?.click(); true`); await sleep(400);
     await menu(item); await sleep(1500);
+    if (label === "metrics") { await metricsTab(); await sleep(1500); }
     const over = await ev(`document.documentElement.scrollWidth - window.innerWidth`);
     check(`${label} on a phone: no horizontal page scroll`, over <= 1, `${over}px`);
     await audit(`${label} (phone)`);

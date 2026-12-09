@@ -119,11 +119,11 @@ export default function DeleteAccount() {
         <ol style={ul}>
           <li>Open the tdc app and sign in.</li>
           <li>Go to the <b>profile</b> tab and tap <b>settings</b>.</li>
-          <li>Scroll to the bottom and tap <b>log out</b>.</li>
           <li>Tap <b>delete account</b>, then <b>continue</b>, then <b>still delete</b>.</li>
           <li>Type <b>{PHRASE}</b> and tap <b>delete permanently</b>.</li>
         </ol>
-        <p>Your account is deleted straight away and you're signed out. Brand, employer and event organizer accounts that use the partner portal can use the form below.</p>
+        <p className="muted" style={{ fontSize: 15 }}>In older versions of the app, <b>delete account</b> is under <b>settings</b> → <b>log out</b>.</p>
+        <p>Your account is deleted straight away and you're signed out. A suspended or banned account can be deleted too. Brand, employer and event organizer accounts that use the partner portal can use the form below.</p>
 
         <h2 id="web" style={h2}>Delete without the app</h2>
         <p>Enter the email address of your tdc account. We'll email you a 6-digit code. Enter the code, type <b>{PHRASE}</b>, and your account is deleted straight away, the same way as in the app. If no tdc account uses the email, no code is sent.</p>
@@ -159,6 +159,8 @@ export default function DeleteAccount() {
           <li><b>Reports</b> you made or that were made about you: kept without your name for safety and abuse prevention; open reports about you are closed. Kept with no time limit.</li>
           <li><b>Safety checks</b> on posts and comments (what our automatic checks decided): deleted automatically 90 days after the check.</li>
           <li><b>For brand accounts</b>: your sales totals and each redemption (with the student, without your brand): kept for students' savings history and our totals. Kept with no time limit.</li>
+          <li><b>If your account was suspended or banned</b>: a scrambled (hashed) copy of your email address and phone number, which can't be turned back into them, so they can't be used to sign up again. For a suspension, kept until it would have ended; for a ban, kept with no time limit.</li>
+          <li><b>Event organizer verification documents</b> (the letter or ID card you uploaded to apply): deleted 90 days after your application is decided, or 180 days after you uploaded them if it's never decided.</li>
           <li><b>Copies in our server logs and backups, and with the services we use for app measurement and crash reports (Meta and Sentry)</b>: removed when they expire under our normal cycle.</li>
           <li><b>A record of the deletion</b> itself (the deleted account's id, its type, the time, and how many items were deleted; no name or email): kept with no time limit, so we can show the deletion was done.</li>
         </ul>

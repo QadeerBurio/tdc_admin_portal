@@ -35,6 +35,8 @@ http.createServer((q, s) => {
   else if (k === "GET /api/career/employers/me/applications") out = ok({ enabled: true, jobs: [{ id: J1, title: "Backend dev" }, { id: J2, title: "Designer" }], applications: [] });
   else if (k === "GET /api/career/employers/me/interviews") out = ok({ interviews: list.filter((i) => (!p.jobId || i.job.id === p.jobId) && (!p.status || i.status === p.status)) });
   else if (k === "GET /api/jobs/interviews/all") out = [];
+  // the classic page's "schedule" list: paged, like the server (jobs.routes GET /candidates/all with ?page)
+  else if (k === "GET /api/jobs/candidates/all") out = { candidates: [], total: 0, page: 1, totalPages: 1, counts: {} };
   else out = q.method === "GET" ? [] : { success: true };
   s.writeHead(200, h);
   s.end(JSON.stringify(out));

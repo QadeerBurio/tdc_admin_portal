@@ -1,7 +1,7 @@
 // node universities-unmatched-ui-check.js <buildDir>    (or: node scripts/portal-checks/run.js)
 // Admin → universities → "unmatched names" (feat/uni-match), against a mock API, at desktop and phone size:
 // - counts on top (unmatched names, students affected, matched today)
-// - grouped: high confidence first (all ticked), then medium / low (suggestion + dropdown), then none (add as new / pick)
+// - grouped: high confidence first (owner 3a80dc8: only exact matches ticked; "select all" ticks the rest), then medium / low (suggestion + dropdown), then none (add as new / pick)
 // - nothing is written by opening the page, ticking boxes or opening the confirm: only the confirm's button writes
 // - "match all selected": the confirm shows the count, students and up to 5 examples ("and N more"); one bulk call
 //   with every ticked name and its suggestion; the list reloads without them
@@ -22,8 +22,8 @@ const UETL = U("u4", "University of Engineering & Technology, Lahore", "UET", "L
 const UETP = U("u5", "University of Engineering & Technology, Peshawar", "UET", "Peshawar");
 const GCU = U("u6", "Government College University, Lahore", "GCU", "Lahore");
 const START = () => [
-  ...["IOBM", "iobm karachi", "Inst of Business Mgmt", "  iObM  KARACHI "].map((n, i) => ({ id: `h${i}`, name: n, students: 3 + i, confidence: "high", score: 1, reason: "short name / initials", suggestion: IOBM, alternatives: [] })),
-  ...["NED Univ", "NED University of Engineering and Technology — Karachi"].map((n, i) => ({ id: `n${i}`, name: n, students: 2, confidence: "high", score: 1, reason: "a known other name", suggestion: NED, alternatives: [] })),
+  ...["IOBM", "iobm karachi", "Inst of Business Mgmt", "  iObM  KARACHI "].map((n, i) => ({ id: `h${i}`, name: n, students: 3 + i, confidence: "high", exact: true, score: 1, reason: "short name / initials", suggestion: IOBM, alternatives: [] })),
+  ...["NED Univ", "NED University of Engineering and Technology — Karachi"].map((n, i) => ({ id: `n${i}`, name: n, students: 2, confidence: "high", exact: true, score: 1, reason: "a known other name", suggestion: NED, alternatives: [] })),
   { id: "k0", name: "Karachi University", students: 5, confidence: "high", score: 1, reason: "a known other name", suggestion: KU, alternatives: [] },
   { id: "m0", name: "UET", students: 4, confidence: "medium", score: 1, reason: "short name / initials, but also close to University of Engineering & Technology, Peshawar", suggestion: UETL, alternatives: [{ ...UETP, score: 1 }] },
   { id: "m1", name: "Govt College Lahore", students: 1, confidence: "medium", score: 0.77, reason: "nearly the same words", suggestion: GCU, alternatives: [] },
@@ -130,12 +130,15 @@ http.createServer((q, s) => {
     })()`);
     check(`${label}: counts: 11 unmatched names, 34 students affected, 2 matched today`, page.counts.some((c) => /unmatched names 11/.test(c)) && page.counts.some((c) => /students affected 34/.test(c)) && page.counts.some((c) => /matched today 2/.test(c)), JSON.stringify(page.counts));
     check(`${label}: grouped high → medium / low → none`, page.heads.join(" | ") === "high confidence · 7 | medium and low confidence · 3 | no likely match · 1", page.heads.join(" | "));
-    check(`${label}: 7 high names, all ticked`, page.high === 7 && page.ticked === 7);
+    check(`${label}: 7 high names, the 6 exact ones ticked (Karachi University is not exact)`, page.high === 7 && page.ticked === 6 && (await ev(`!document.querySelector('[aria-label="select Karachi University"]').checked && [...document.querySelectorAll('${SCREEN} button')].some((x) => x.innerText.trim() === "Select exact matches (6)")`)));
     check(`${label}: medium / low names each have a dropdown; add as new on the rest`, page.selects === 3 && page.addNew === 4, JSON.stringify(page));
     check(`${label}: no page scroll sideways`, page.sideways <= 0, String(page.sideways));
     await audit(`${label} unmatched names`, SCREEN);
 
-    // untick one, open the confirm: nothing written yet
+    // select all, untick one, open the confirm: nothing written yet
+    await ev(`[...document.querySelectorAll('${SCREEN} label')].find((x) => x.innerText.trim() === "select all (7)").click(); true`);
+    await sleep(150);
+    check(`${label}: select all: "match all selected (7)"`, await ev(`[...document.querySelectorAll('${SCREEN} button')].some((x) => x.innerText.trim() === "match all selected (7)")`));
     await ev(`document.querySelector('[aria-label="select Karachi University"]').click(); true`);
     await sleep(150);
     check(`${label}: unticking one: "match all selected (6)"`, await clickButton(/^match all selected \(6\)$/));
