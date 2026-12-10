@@ -146,7 +146,11 @@ export default function DeleteAccount() {
           <li>Your chats with the tdc AI assistant.</li>
           <li>For brand accounts: your offers and their images, promo codes, branches, campaigns, rewards (students' unused reward codes are cancelled and their points refunded) and your connected online store.</li>
         </ul>
-        <p id="partners"><b>Employer and event organizer accounts:</b> deleting removes your account (name, email, phone number and password), your notifications, your applications, your connections and your sign-in codes. Job posts, company details, events and other things you created stay until you ask us to delete them: email <a href={`mailto:${LINKS.privacy}`}>{LINKS.privacy}</a> and we'll delete them.</p>
+        <p id="partners"><b>Employer and event organizer accounts</b>, as well as everything above:</p>
+        <ul style={ul}>
+          <li>For employers: your job posts are taken down for good (your contact details on them are removed), your company details and company verification with its documents, your hiring access and plan requests, and the ratings you gave or got. Interviews still to come are cancelled and open job offers withdrawn; the students involved, and students with an open application, are told.</li>
+          <li>For event organizers: your upcoming events are cancelled first and everyone registered is told (for a paid event, the people who paid are owed a refund, as with any cancelled event). Then your workspace, its drafts, its team and its invites, and your verification documents are deleted; your team is told. Your place in other organizers' teams is removed.</li>
+        </ul>
 
         <h2 id="kept" style={h2}>What we keep and for how long</h2>
         <p>Some records stay so that other people's totals and history stay right. They are no longer linked to you: your id is replaced with a random one that leads nowhere, and your name and contact details are removed.</p>
@@ -160,6 +164,8 @@ export default function DeleteAccount() {
           <li><b>Safety checks</b> on posts and comments (what our automatic checks decided): deleted automatically 90 days after the check.</li>
           <li><b>For brand accounts</b>: your sales totals and each redemption (with the student, without your brand): kept for students' savings history and our totals. Kept with no time limit.</li>
           <li><b>If your account was suspended or banned</b>: a scrambled (hashed) copy of your email address and phone number, which can't be turned back into them, so they can't be used to sign up again. For a suspension, kept until it would have ended; for a ban, kept with no time limit.</li>
+          <li><b>For employers</b>: students' applications, interviews and offers stay in their own history (the job title and company name stay; you're removed). <b>Hiring fee records</b> (amounts and dates, no name): kept for 6 years for tax records, then deleted.</li>
+          <li><b>For event organizers</b>: past events and their tickets stay for the people who went, and a cancelled event stays so people can see it was cancelled. Open refunds and disputes on paid events stay until they're settled. <b>Your acceptance of the organizer agreement</b> (version, date and workspace name, no name): kept for 6 years as proof of the terms, then deleted. The workspace activity log (what was submitted, approved or published and when, no names or contact details) is kept with no time limit.</li>
           <li><b>Event organizer verification documents</b> (the letter or ID card you uploaded to apply): deleted 90 days after your application is decided, or 180 days after you uploaded them if it's never decided.</li>
           <li><b>Copies in our server logs and backups, and with the services we use for app measurement and crash reports (Meta and Sentry)</b>: removed when they expire under our normal cycle.</li>
           <li><b>A record of the deletion</b> itself (the deleted account's id, its type, the time, and how many items were deleted; no name or email): kept with no time limit, so we can show the deletion was done.</li>
