@@ -27,7 +27,7 @@ test("the menu: groups in order, names, no duplicates", () => {
     ["all students", "all brands", "all employers", "all event creators", "all travelers", "universities", "student cards"],
     ["jobs & internships", "scholarships", "admissions", "events", "event reviews", "event disputes", "open refunds", "travel", "AI travel plans", "rewards"], // feat/admissions; Event Creator (+ 3b disputes, open refunds)
     ["brand approvals", "offers", "loyalty programs", "loyalty exceptions", "surprise boxes", "brand revenue", "store connections"], // feat/store-connect
-    ["company verifications", "hiring overview", "hiring funnel", "hire disputes", "ratings reports", "first hire free", "hiring plans"],
+    ["company verifications", "hiring overview", "hiring funnel", "hire disputes", "ratings reports", "job reports", "first hire free", "hiring plans"],
     ["daily drops", "push test"],
     ["crew inbox", "crew partners", "crew campaigns", "crew credentials"],
     ["safety"],

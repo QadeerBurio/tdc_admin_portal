@@ -64,6 +64,7 @@ export const ADMIN_MENU = [
       ["hiring_funnel", "hiring funnel", "chart", "green"],
       ["hire_disputes", "hire disputes", "alert", "red"],
       ["ratings_reports", "ratings reports", "star", "yellow"],
+      ["job_reports", "job reports", "alert", "orange"],
       ["free_hire_trials", "first hire free", "trophy", "green"],
       ["hiring_plans", "hiring plans", "coin", "blue"],
     ],

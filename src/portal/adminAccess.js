@@ -48,6 +48,7 @@ export const PAGE_PERMISSIONS = {
   hiring_funnel: "hiring.manage",
   hire_disputes: "disputes.manage",
   ratings_reports: "ratings.moderate",
+  job_reports: "jobs.manage",
   free_hire_trials: "plans.manage",
   hiring_plans: "plans.manage",
   engagement_drops: "drops.manage",
