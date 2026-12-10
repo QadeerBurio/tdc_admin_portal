@@ -2,6 +2,7 @@
 // Rewards (design/portal/AdRewards): brand perks students unlock with crew points.
 import React, { useEffect, useState, useMemo } from 'react';
 import { engagementApi } from '../services/api';
+import VoucherCampaigns from "./VoucherCampaigns";
 import Ico from '../portal/Ico';
 import { PageHeader, PageLoading, Button, Field, FileUpload, Input, Textarea, Select, Dropdown, Checkbox, StatCard, Modal, Table, EmptyState, Pill, toast, confirmDialog } from '../portal/kit';
 import './styles/RewardsAdmin.css';
@@ -40,7 +41,7 @@ function AudiencePicker({ label, selected, options, onChange }) {
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const toPakistanInput = value => value ? new Date(Date.parse(value) + 5 * 3600000).toISOString().slice(0, 16) : '';
 const fromPakistanInput = value => value ? `${value}:00+05:00` : undefined;
-const emptyVoucher = { claimStartsAt: '', claimEndsAt: '', hardEndsAt: '', blackoutDates: '',  totalStock: '', dailyCap: '', minimumOrder: '', universityStock: {}, branchIds: [], weekdays: [], startTime: '', endTime: '', dineInOnly: false };
+const emptyVoucher = { poolOnly: false, claimStartsAt: '', claimEndsAt: '', hardEndsAt: '', blackoutDates: '',  totalStock: '', dailyCap: '', minimumOrder: '', universityStock: {}, branchIds: [], weekdays: [], startTime: '', endTime: '', dineInOnly: false };
 
 const KINDS = ['promo_code', 'brand_perk', 'tdc_card_discount'];
 const STATUS_TONE = { active: 'yellow', used: 'ink', expired: 'sand', cancelled: 'red' };
@@ -754,6 +755,10 @@ export default function RewardsAdmin() {
               <Field label="From (Pakistan time)" htmlFor="rw-voucher-start"><Input id="rw-voucher-start" type="time" value={form.voucher.startTime || ''} onChange={event => setVoucher('startTime', event.target.value)} /></Field>
               <Field label="Until (Pakistan time)" htmlFor="rw-voucher-end"><Input id="rw-voucher-end" type="time" value={form.voucher.endTime || ''} onChange={event => setVoucher('endTime', event.target.value)} /></Field>
             </div>
+            {(!editing || editing.voucher?.version === 2) && (
+              <Checkbox checked={form.voucher.poolOnly} onChange={event => setVoucher('poolOnly', event.target.checked)}
+                label="Use in campaign pools only" />
+            )}
             <Checkbox checked={form.voucher.dineInOnly} onChange={event => setVoucher('dineInOnly', event.target.checked)} label="Dine-in only" />
             <p className="k-hint">Use Verify Reward at the counter. New vouchers require a scan from the student app.</p>
             {audienceError && form.audience !== 'targeted' && <p className="k-hint" role="alert">{audienceError}</p>}
@@ -783,6 +788,8 @@ export default function RewardsAdmin() {
 
         <Checkbox checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} label={<b>{form.active ? "Active" : "Paused"}</b>} />
       </Modal>
+
+      <VoucherCampaigns vouchers={rewards.filter(reward => reward.voucher?.version === 2 && reward.voucher?.poolOnly)} />
 
       {/* redemptions */}
       <Modal

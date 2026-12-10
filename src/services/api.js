@@ -139,6 +139,12 @@ export const engagementApi = {
     api.get(`/admin/engagement/drops/${dayKey}/results`).then((r) => r.data),
 
   // ─── Rewards (admin) ───
+listVoucherGroups: () => api.get('/admin/engagement/voucher-groups').then(r => r.data),
+createVoucherGroup: (payload) => api.post('/admin/engagement/voucher-groups', payload).then(r => r.data),
+listVoucherCampaigns: () => api.get('/admin/engagement/voucher-campaigns').then(r => r.data),
+createVoucherCampaign: (payload) => api.post('/admin/engagement/voucher-campaigns', payload).then(r => r.data),
+setVoucherCampaignActive: (id, active) => api.patch(`/admin/engagement/voucher-campaigns/${id}`, { active }).then(r => r.data),
+
 listRewards: () =>
   api.get('/admin/engagement/rewards').then((r) => r.data),
 
