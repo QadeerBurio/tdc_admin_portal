@@ -1,0 +1,63 @@
+.tdcp .bv-overview, .tdcp .bv-panel { display: grid; gap: 16px; min-width: 0; }
+.tdcp .bv-panel {
+  padding: clamp(16px, 3vw, 26px);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--card);
+}
+.tdcp .bv-header, .tdcp .bv-card-heading {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.tdcp .bv-header > div, .tdcp .bv-card-heading h3 { flex: 1 1 180px; min-width: 0; }
+.tdcp .bv-panel h2, .tdcp .bv-panel h3, .tdcp .bv-breakdown h4 { margin: 0; }
+.tdcp .bv-header p, .tdcp .bv-card p, .tdcp .bv-breakdown p { margin: 4px 0 0; color: var(--muted); }
+.tdcp .bv-grid, .tdcp .bv-breakdown .rw-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 12px;
+}
+.tdcp .bv-card, .tdcp .bv-breakdown .rw-brand-row {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.tdcp .bv-card > button { justify-self: start; }
+.tdcp .bv-filter { max-width: 260px; }
+.tdcp .bv-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.tdcp .bv-metrics > div, .tdcp .bv-note {
+  margin: 0;
+  padding: 12px;
+  background: var(--sand);
+  border-radius: 12px;
+}
+.tdcp .bv-metrics dd { margin: 4px 0 0; font-size: clamp(16px, 2vw, 22px); }
+.tdcp .bv-note[role="alert"] { border: 1px solid var(--line); }
+.tdcp .bv-dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.tdcp .bv-dates .k-field { flex: 1 1 150px; min-width: 0; max-width: 230px; }
+.tdcp .bv-scroll, .tdcp .bv-breakdown .rw-brand-row { overflow-x: auto; }
+.tdcp .bv-panel table { width: 100%; border-collapse: collapse; text-align: start; }
+.tdcp .bv-panel th, .tdcp .bv-panel td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: start; }
+.tdcp .bv-breakdown { padding: 14px; border: 1px solid var(--line); border-radius: 14px; }
+.tdcp .bv-breakdown summary { cursor: pointer; font-weight: 700; }
+.tdcp .bv-breakdown .rw-two { margin-top: 12px; }
+@media (max-width: 520px) {
+  .tdcp .bv-dates .k-field { max-width: none; }
+}
