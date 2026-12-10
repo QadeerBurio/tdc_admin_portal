@@ -83,6 +83,7 @@ export default function RewardsAdmin() {
     active: true,
     brandScope: 'all',
     brands: [],
+    brandTerms: {},
     redemptionMode: 'shared',
     genders: [],
     audience: 'all',
@@ -182,6 +183,11 @@ export default function RewardsAdmin() {
       active: r.active !== false,
       brandScope: (Array.isArray(r.brands) ? r.brands.length : r.brand) ? 'selected' : 'all',
       brands: Array.isArray(r.brands) ? r.brands.map(brand => brand._id || brand) : r.brand ? [r.brand._id || r.brand] : [],
+      brandTerms: Object.fromEntries((r.brandTerms || []).map(row => [studentId(row.brand), {
+        percentage: row.benefit?.value ?? '', minimum: row.benefit?.minBillAmount ?? '',
+        maximum: row.benefit?.maxDiscountAmount ?? '', stock: row.stock ?? '',
+        limit: row.perUserLimit ?? '', terms: row.terms || '',
+      }])),
       redemptionMode: r.redemptionMode || 'shared',
       genders: r.audience?.genders || [],
       audience: r.recipientStudent || Object.values(r.audience || {}).some(values => Array.isArray(values) && values.length) ? 'targeted' : 'all',
@@ -265,6 +271,33 @@ export default function RewardsAdmin() {
       return toast('Enter a valid benefit before saving.', 'bad');
     }
 
+    const brandTerms = [];
+    if (form.brandScope === 'selected' && form.brands.length >= 2) {
+      for (const brand of form.brands) {
+        const row = form.brandTerms[brand];
+        if (!row) continue;
+        const { percentage, minimum, maximum, stock, limit, terms } = row;
+        const has = value => value !== '' && value != null;
+        const numbers = [[percentage, 1, 100], [minimum, 1, 1000000], [maximum, 1, 1000000], [stock, 0, 1000000], [limit, 1, 1000000]];
+        if (numbers.some(([value, min, max]) => has(value) && (!Number.isSafeInteger(Number(value)) || Number(value) < min || Number(value) > max))) {
+          return toast('Check the whole-number amounts in the brand settings.', 'bad');
+        }
+        if (!has(percentage) && (has(minimum) || has(maximum))) {
+          return toast('Enter a brand percentage to set its own order minimum or discount cap.', 'bad');
+        }
+        if (![percentage, stock, limit, terms?.trim()].some(has)) continue;
+        brandTerms.push({
+          brand, ...(has(stock) ? { stock: Number(stock) } : {}),
+          ...(form.redemptionMode === 'per_brand' && has(limit) ? { perUserLimit: Number(limit) } : {}),
+          ...(terms?.trim() ? { terms: terms.trim() } : {}),
+          ...(has(percentage) ? { benefit: { kind: 'percent', value: Number(percentage),
+            ...(has(minimum) ? { minBillAmount: Number(minimum) } : {}),
+            ...(has(maximum) ? { maxDiscountAmount: Number(maximum) } : {}),
+          } } : {}),
+        });
+      }
+    }
+
     const payload = {
       title: form.title.trim(),
       description: form.description || '',
@@ -276,6 +309,7 @@ export default function RewardsAdmin() {
       stock: form.stock === '' ? null : Number(form.stock),
       perUserLimit: form.redemptionMode === 'per_brand' ? 1 : Number(form.perUserLimit || 1),
       redemptionMode: form.redemptionMode,
+      brandTerms,
       validDays: Number(form.validDays || 30),
       kind: form.kind,
       active: !!form.active,
@@ -506,6 +540,42 @@ export default function RewardsAdmin() {
                 <option value="per_brand">One use at each selected brand</option>
               </Select>
             </Field>
+          )}
+          {form.brandScope === 'selected' && form.brands.length >= 2 && (
+            <div className="rw-brand-settings">
+              <h4>Terms and stock by brand</h4>
+              <p className="k-hint">Leave the percentage blank to use the campaign discount. With a brand percentage, its order minimum and maximum discount are optional. Blank stock adds no brand cap.</p>
+              {form.brands.map((id, index) => {
+                const row = form.brandTerms[id] || {};
+                const name = brandOptions.find(option => option.value === id)?.label || 'Selected brand';
+                const setValue = (key, value) => setForm(previous => ({
+                  ...previous, brandTerms: { ...previous.brandTerms, [id]: { ...previous.brandTerms[id], [key]: value } },
+                }));
+                const fields = [
+                  ['percentage', 'Discount (%)', 1, 100],
+                  ['minimum', 'Minimum order (PKR)', 1, 1000000],
+                  ['maximum', 'Maximum discount (PKR)', 1, 1000000],
+                  ['stock', 'Total brand stock', 0, 1000000],
+                  ...(form.redemptionMode === 'per_brand' ? [['limit', 'Uses per student', 1, 1000000]] : []),
+                ];
+                return (
+                  <fieldset className="rw-brand-row" key={id}>
+                    <legend>{name}</legend>
+                    <div className="rw-two">
+                      {fields.map(([key, label, min, max]) => (
+                        <Field key={key} label={label} htmlFor={`rw-brand-${index}-${key}`}>
+                          <Input id={`rw-brand-${index}-${key}`} type="number" min={min} max={max} step={1}
+                            value={row[key] ?? ''} onChange={event => setValue(key, event.target.value)} />
+                        </Field>
+                      ))}
+                    </div>
+                    <Field label="Additional terms" htmlFor={`rw-brand-${index}-terms`} hint="Displayed to students and the verifying brand. For example, dine-in only.">
+                      <Input id={`rw-brand-${index}-terms`} maxLength={500} value={row.terms ?? ''} onChange={event => setValue('terms', event.target.value)} />
+                    </Field>
+                  </fieldset>
+                );
+              })}
+            </div>
           )}
         </section>
 

@@ -22,3 +22,8 @@
 .tdcp .rw-student-options li + li { margin-top: 4px; }
 .tdcp .rw-student-options button:hover { background: var(--yellow-soft); }
 .tdcp .rw-audience-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+.rw-brand-settings { display: grid; gap: 12px; margin-top: 10px; }
+.rw-brand-settings h4 { margin: 0; }
+.rw-brand-row { margin: 0; min-width: 0; border: 1px solid var(--line, #e9e0d5); border-radius: 12px; padding: 12px; }
+.rw-brand-row legend { padding: 0 6px; font-weight: 700; }

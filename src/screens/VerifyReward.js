@@ -296,6 +296,7 @@ const VerifyReward = () => {
                   </>
                 )}
 
+                {!!lookup.redemption?.reward?.terms && <p>{lookup.redemption.reward.terms}</p>}
                 {lookup.valid && needsBill && (
                   <section className="vr-bill" aria-labelledby="vr-bill-title">
                     <h3 id="vr-bill-title">Bill breakdown</h3>

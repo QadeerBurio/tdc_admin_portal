@@ -529,6 +529,7 @@ const VerifyClaim = () => {
       {reward.title} / {reward.benefit.kind === "percent" ? `${reward.benefit.value}% off` : `PKR ${reward.benefit.value} off`}
       {reward.benefit.maxDiscountAmount != null ? `, up to PKR ${reward.benefit.maxDiscountAmount.toLocaleString()} off` : ""}
       {reward.benefit.minBillAmount != null ? ` on bills of PKR ${reward.benefit.minBillAmount.toLocaleString()} or more` : ""}
+      {reward.terms ? ` ? ${reward.terms}` : ""}
       {reward.benefit.maxBillAmount != null ? ` on the first PKR ${reward.benefit.maxBillAmount.toLocaleString()}` : ""}
     </Pill>
   ));
