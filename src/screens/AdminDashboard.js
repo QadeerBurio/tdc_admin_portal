@@ -19,6 +19,8 @@ import LoyaltyExceptions from "./LoyaltyExceptions";
 import HiringFunnel from "./HiringFunnel";
 import HireDisputes from "./HireDisputes";
 import { RatingsReports } from "./CareerRatings";
+import AdminJobReports from "./AdminJobReports";
+import jobReportsApi from "../services/jobReportsApi";
 import ratingsApi from "../services/ratingsApi";
 import { careerApi } from "../services/careerApi";
 import SurplusOps from "./SurplusOps";
@@ -293,7 +295,8 @@ export default function AdminDashboard() {
       countOf(careerApi.adminDisputes(), (d) => (Array.isArray(d?.disputes) ? d.disputes.length : null)),
       countOf(ratingsApi.adminReports("open"), (d) => (Array.isArray(d) ? d.length : null)),
       countOf(hiringAccessApi.overview(), (d) => (typeof d?.counts?.openRequests === "number" ? d.counts.openRequests : null)),
-    ]).then(([company, disputes, reports, plans]) => { if (live) setWaiting({ company_verifications: company, hire_disputes: disputes, ratings_reports: reports, hiring_plans: plans }); });
+      countOf(jobReportsApi.list("open"), (d) => (Array.isArray(d?.jobs) ? d.jobs.length : null)),
+    ]).then(([company, disputes, reports, plans, jobReports]) => { if (live) setWaiting({ company_verifications: company, hire_disputes: disputes, ratings_reports: reports, hiring_plans: plans, job_reports: jobReports }); });
     return () => { live = false; };
   }, [activePage]); // refreshed when the admin moves between pages (after deciding one, the count drops)
 
@@ -530,6 +533,7 @@ export default function AdminDashboard() {
       case "hiring_funnel": return <HiringFunnel />;
       case "hire_disputes": return <HireDisputes />;
       case "ratings_reports": return <RatingsReports />;
+      case "job_reports": return <AdminJobReports />;
       case "universities": return <AdminUniversities />;
       case "features": return <AdminFeatures />;
       case "safety": return <AdminSafety />;
