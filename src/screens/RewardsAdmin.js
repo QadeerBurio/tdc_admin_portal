@@ -44,7 +44,7 @@ const fromPakistanInput = value => value ? `${value}:00+05:00` : undefined;
 const itemKinds = ['item', 'bogo', 'combo', 'upgrade', 'entry', 'custom'];
 const valueKinds = ['percent', 'amount', 'combo', 'cashback'];
 const cappedKinds = ['percent', 'combo', 'bogo'];
-const emptyVoucher = { regularDiscountPercent: "", weeklyCap: "", genderStock: {}, branchStock: {}, orderModes: [], eligibleItems: '', excludedItems: '', poolOnly: false, claimStartsAt: '', claimEndsAt: '', hardEndsAt: '', blackoutDates: '',  totalStock: '', dailyCap: '', minimumOrder: '', universityStock: {}, branchIds: [], weekdays: [], startTime: '', endTime: '', dineInOnly: false };
+const emptyVoucher = { validHours: "", regularDiscountPercent: "", weeklyCap: "", genderStock: {}, branchStock: {}, orderModes: [], eligibleItems: '', excludedItems: '', poolOnly: false, claimStartsAt: '', claimEndsAt: '', hardEndsAt: '', blackoutDates: '',  totalStock: '', dailyCap: '', minimumOrder: '', universityStock: {}, branchIds: [], weekdays: [], startTime: '', endTime: '', dineInOnly: false };
 
 const KINDS = ['promo_code', 'brand_perk', 'tdc_card_discount'];
 const STATUS_TONE = { active: 'yellow', used: 'ink', expired: 'sand', cancelled: 'red' };
@@ -342,7 +342,7 @@ export default function RewardsAdmin() {
           universityStock.reduce((sum, row) => sum + row.stock, 0) !== totalStock)) {
         return toast('University allocations must be positive and add up to total stock.', 'bad');
       }
-      voucher = { ...form.voucher,
+      voucher = { ...form.voucher, validHours: form.voucher.validHours ? Number(form.voucher.validHours) : undefined,
         regularDiscountPercent: ['percent', 'amount'].includes(form.benefitKind) && form.voucher.regularDiscountPercent
           ? Number(form.voucher.regularDiscountPercent) : undefined,
         weeklyCap: form.voucher.weeklyCap ? Number(form.voucher.weeklyCap) : undefined,
@@ -847,9 +847,15 @@ export default function RewardsAdmin() {
           <Field label="per-user limit" htmlFor="rw-limit">
             <Input id="rw-limit" type="number" disabled={form.redemptionMode === 'per_brand'} value={form.redemptionMode === 'per_brand' ? 1 : form.perUserLimit} onChange={(e) => setForm({ ...form, perUserLimit: e.target.value })} />
           </Field>
-          <Field label="Days until code expires after claim" htmlFor="rw-days">
+          {form.voucherType && (!editing || editing.voucher?.version === 2) && (
+            <Field label="Validity in hours after claim" htmlFor="rw-valid-hours" hint="Optional. Enter 6 for a six-hour voucher. Leave blank to use days.">
+              <Input id="rw-valid-hours" type="number" min={1} max={8760} step={1} value={form.voucher.validHours ?? ''}
+                onChange={event => setVoucher('validHours', event.target.value)} />
+            </Field>
+          )}
+          {(!form.voucherType || !form.voucher.validHours) && <Field label="Days until code expires after claim" htmlFor="rw-days">
             <Input id="rw-days" type="number" value={form.validDays} onChange={(e) => setForm({ ...form, validDays: e.target.value })} />
-          </Field>
+          </Field>}
         </div>
 
         <Field label="kind" htmlFor="rw-kind">
@@ -959,7 +965,7 @@ const RewardCard = ({
         </Pill>
         <Pill tone="sand">{r.redemptionMode === 'per_brand' ? '1 use per brand' : `limit ${r.perUserLimit}/user`}</Pill>
         {r.voucher && <Pill tone="sand">{r.stats?.stockLeft ?? 0} of {r.voucher.totalStock} vouchers left</Pill>}
-        <Pill tone="sand">{r.validDays}d valid</Pill>
+        <Pill tone="sand">{r.voucher?.validHours ? `${r.voucher.validHours}h` : `${r.validDays}d`} valid</Pill>
         <Pill tone={r.active ? 'yellow' : 'sand'} dot>{r.active ? 'active' : 'inactive'}</Pill>
       </div>
 

@@ -108,3 +108,13 @@
   .tdcp.verify-reward .vr-history-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tdcp.verify-reward .vr-history-row .k-pill { justify-self: start; }
 }
+
+.tdcp.verify-reward .vr-section-heading p { margin: 4px 0 0; color: var(--muted); }
+.tdcp.verify-reward .vr-qr-option { display: grid; justify-items: start; gap: 8px; border: 1px solid var(--line); padding: 16px; border-radius: 16px; background: var(--card); }
+.tdcp.verify-reward .vr-qr-primary { background: var(--yellow-soft); color: #211b10; }
+.tdcp.verify-reward .vr-qr-option p { margin: 0; color: var(--muted); }
+.tdcp.verify-reward .vr-qr-primary p { color: #594821; }
+.tdcp.verify-reward .vr-qr-option button { align-self: end; margin-top: 4px; }
+.tdcp.verify-reward .vr-legacy { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.tdcp.verify-reward .vr-legacy summary { cursor: pointer; font-weight: 700; }
+.tdcp.verify-reward .vr-legacy form { margin-top: 12px; }
