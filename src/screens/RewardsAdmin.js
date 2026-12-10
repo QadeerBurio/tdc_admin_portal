@@ -41,7 +41,10 @@ function AudiencePicker({ label, selected, options, onChange }) {
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const toPakistanInput = value => value ? new Date(Date.parse(value) + 5 * 3600000).toISOString().slice(0, 16) : '';
 const fromPakistanInput = value => value ? `${value}:00+05:00` : undefined;
-const emptyVoucher = { poolOnly: false, claimStartsAt: '', claimEndsAt: '', hardEndsAt: '', blackoutDates: '',  totalStock: '', dailyCap: '', minimumOrder: '', universityStock: {}, branchIds: [], weekdays: [], startTime: '', endTime: '', dineInOnly: false };
+const itemKinds = ['item', 'bogo', 'combo', 'upgrade', 'entry', 'custom'];
+const valueKinds = ['percent', 'amount', 'combo', 'cashback'];
+const cappedKinds = ['percent', 'combo', 'bogo'];
+const emptyVoucher = { regularDiscountPercent: "", weeklyCap: "", genderStock: {}, branchStock: {}, orderModes: [], eligibleItems: '', excludedItems: '', poolOnly: false, claimStartsAt: '', claimEndsAt: '', hardEndsAt: '', blackoutDates: '',  totalStock: '', dailyCap: '', minimumOrder: '', universityStock: {}, branchIds: [], weekdays: [], startTime: '', endTime: '', dineInOnly: false };
 
 const KINDS = ['promo_code', 'brand_perk', 'tdc_card_discount'];
 const STATUS_TONE = { active: 'yellow', used: 'ink', expired: 'sand', cancelled: 'red' };
@@ -82,6 +85,8 @@ export default function RewardsAdmin() {
     maxDiscountAmount: '',
     legacyMaxBillAmount: null,
     benefitItem: '',
+    buyQty: 1,
+    getQty: 1,
     stock: '',
     perUserLimit: 1,
     validDays: 30,
@@ -179,6 +184,8 @@ export default function RewardsAdmin() {
       costPoints: r.costPoints ?? 500,
       claimMode: r.claimMode || 'points',
       benefitKind: r.benefit?.kind || '',
+      buyQty: r.benefit?.buyQty ?? 1,
+      getQty: r.benefit?.getQty ?? 1,
       benefitValue: r.benefit?.value ?? '',
       minBillAmount: r.benefit?.minBillAmount ?? '',
       maxDiscountAmount: r.benefit?.maxDiscountAmount ?? '',
@@ -200,6 +207,9 @@ export default function RewardsAdmin() {
       voucher: r.voucher ? { ...emptyVoucher, ...r.voucher,
         claimStartsAt: toPakistanInput(r.voucher.claimStartsAt), claimEndsAt: toPakistanInput(r.voucher.claimEndsAt),
         hardEndsAt: toPakistanInput(r.voucher.hardEndsAt), blackoutDates: (r.voucher.blackoutDates || []).join(', '),
+        eligibleItems: (r.voucher.eligibleItems || []).join('\n'), excludedItems: (r.voucher.excludedItems || []).join('\n'),
+        genderStock: Object.fromEntries((r.voucher.genderStock || []).map(row => [row.gender, row.stock])),
+        branchStock: Object.fromEntries((r.voucher.branchStock || []).map(row => [row.branch, row.stock])),
         universityStock: Object.fromEntries((r.voucher.universityStock || []).map(row => [row.university, row.stock])) } : emptyVoucher,
       redemptionMode: r.redemptionMode || 'shared',
       genders: r.audience?.genders || [],
@@ -273,7 +283,7 @@ export default function RewardsAdmin() {
     if (form.redemptionMode === 'per_brand' && (form.brandScope !== 'selected' || form.brands.length < 2)) return toast('Select at least two brands for one redemption per brand.', 'bad');
     const hasBillLimit = form.benefitKind === 'percent' && form.minBillAmount !== '';
     const minBillAmount = Number(form.minBillAmount);
-    const hasMaxDiscount = form.benefitKind === 'percent' && form.maxDiscountAmount !== '';
+    const hasMaxDiscount = cappedKinds.includes(form.benefitKind) && form.maxDiscountAmount !== '';
     const maxDiscountAmount = Number(form.maxDiscountAmount);
     if (hasMaxDiscount && (!Number.isSafeInteger(maxDiscountAmount) || maxDiscountAmount < 1 || maxDiscountAmount > 1000000)) {
       return toast('Enter a whole PKR maximum discount from 1 to 1,000,000.', 'bad');
@@ -283,10 +293,15 @@ export default function RewardsAdmin() {
     }
     const value = Number(form.benefitValue);
     const item = form.benefitItem.trim();
-    const benefit = !form.benefitKind ? null
-      : form.benefitKind === 'item' ? { kind: 'item', item }
-        : { kind: form.benefitKind, value, ...(hasMaxDiscount ? { maxDiscountAmount } : {}), ...(hasBillLimit ? { minBillAmount } : form.benefitKind === 'percent' && form.legacyMaxBillAmount != null ? { maxBillAmount: form.legacyMaxBillAmount } : {}) };
-    if (benefit && (benefit.kind === 'item' ? !item : !Number.isSafeInteger(value) || value < 1 || value > (benefit.kind === 'percent' ? 100 : 1000000))) {
+    const benefit = form.benefitKind ? { kind: form.benefitKind,
+      ...(valueKinds.includes(form.benefitKind) ? { value } : {}),
+      ...(itemKinds.includes(form.benefitKind) ? { item } : {}),
+      ...(form.benefitKind === 'bogo' ? { buyQty: Number(form.buyQty), getQty: Number(form.getQty) } : {}),
+      ...(hasMaxDiscount ? { maxDiscountAmount } : {}),
+      ...(hasBillLimit ? { minBillAmount } : form.benefitKind === 'percent' && form.legacyMaxBillAmount != null ? { maxBillAmount: form.legacyMaxBillAmount } : {}),
+    } : null;
+    if (benefit && ((itemKinds.includes(benefit.kind) && !item) ||
+        (valueKinds.includes(benefit.kind) && (!Number.isSafeInteger(value) || value < 1 || value > (benefit.kind === 'percent' ? 100 : 1000000))))) {
       return toast('Enter a valid benefit before saving.', 'bad');
     }
 
@@ -327,7 +342,14 @@ export default function RewardsAdmin() {
           universityStock.reduce((sum, row) => sum + row.stock, 0) !== totalStock)) {
         return toast('University allocations must be positive and add up to total stock.', 'bad');
       }
-      voucher = { ...form.voucher, ...(!editing ? { version: 2 } : {}), totalStock, universityStock,
+      voucher = { ...form.voucher,
+        regularDiscountPercent: ['percent', 'amount'].includes(form.benefitKind) && form.voucher.regularDiscountPercent
+          ? Number(form.voucher.regularDiscountPercent) : undefined,
+        weeklyCap: form.voucher.weeklyCap ? Number(form.voucher.weeklyCap) : undefined,
+        genderStock: Object.entries(form.voucher.genderStock).filter(([, stock]) => stock !== '').map(([gender, stock]) => ({ gender, stock: Number(stock) })),
+        branchStock: Object.entries(form.voucher.branchStock).filter(([branch, stock]) => stock !== '' && form.voucher.branchIds.includes(branch))
+          .map(([branch, stock]) => ({ branch, stock: Number(stock) })), eligibleItems: form.voucher.eligibleItems.split(/\r?\n/).map(item => item.trim()).filter(Boolean),
+        excludedItems: form.voucher.excludedItems.split(/\r?\n/).map(item => item.trim()).filter(Boolean), ...(!editing ? { version: 2 } : {}), totalStock, universityStock,
         claimStartsAt: fromPakistanInput(form.voucher.claimStartsAt), claimEndsAt: fromPakistanInput(form.voucher.claimEndsAt),
         hardEndsAt: fromPakistanInput(form.voucher.hardEndsAt), blackoutDates: form.voucher.blackoutDates.split(',').map(value => value.trim()).filter(Boolean),
         minimumOrder: form.benefitKind === 'percent' || !form.voucher.minimumOrder ? undefined : Number(form.voucher.minimumOrder),
@@ -656,12 +678,18 @@ export default function RewardsAdmin() {
               <Select id="rw-benefit" value={form.benefitKind} onChange={e => setForm({ ...form, benefitKind: e.target.value, benefitValue: '', benefitItem: '', minBillAmount: '', maxDiscountAmount: '', legacyMaxBillAmount: null })}>
                 <option value="">Written perk</option><option value="percent">Percentage discount</option>
                 <option value="amount">Fixed PKR discount</option><option value="item">Free item</option>
+                {form.voucherType && (!editing || editing.voucher?.version === 2) && <>
+                  <option value="bogo">Buy X, get Y free</option><option value="combo">Combo price</option>
+                  <option value="upgrade">Upgrade</option><option value="entry">Free entry or ticket</option>
+                  <option value="cashback">Crew Points cashback</option><option value="custom">Custom benefit</option>
+                </>}
               </Select>
             </Field>
-            {form.benefitKind === 'item' ? (
-              <Field label="Item name" htmlFor="rw-item"><Input id="rw-item" maxLength={120} value={form.benefitItem} onChange={e => setForm({ ...form, benefitItem: e.target.value })} /></Field>
-            ) : form.benefitKind && (
-              <Field label={form.benefitKind === 'percent' ? 'Percentage off' : 'PKR off'} htmlFor="rw-value">
+            {itemKinds.includes(form.benefitKind) && (
+              <Field label="Item, package or benefit name" htmlFor="rw-item"><Input id="rw-item" maxLength={120} value={form.benefitItem} onChange={e => setForm({ ...form, benefitItem: e.target.value })} /></Field>
+            )}
+            {valueKinds.includes(form.benefitKind) && (
+              <Field label={{ percent: 'Percentage off', amount: 'PKR off', combo: 'Combo price (PKR)', cashback: 'Crew Points awarded' }[form.benefitKind]} htmlFor="rw-value">
                 <Input id="rw-value" type="number" min={1} max={form.benefitKind === 'percent' ? 100 : 1000000}
                   value={form.benefitValue} onChange={e => setForm({ ...form, benefitValue: e.target.value })} />
               </Field>
@@ -676,8 +704,12 @@ export default function RewardsAdmin() {
                 )}
               </Field>
             )}
-            {form.benefitKind === 'percent' && (
-              <Field label="Maximum discount (PKR)" htmlFor="rw-max-discount"
+            {form.benefitKind === 'bogo' && <>
+              <Field label="Buy quantity" htmlFor="rw-buy-qty"><Input id="rw-buy-qty" type="number" min={1} max={50} value={form.buyQty} onChange={e => setForm({ ...form, buyQty: e.target.value })} /></Field>
+              <Field label="Free quantity" htmlFor="rw-get-qty"><Input id="rw-get-qty" type="number" min={1} max={50} value={form.getQty} onChange={e => setForm({ ...form, getQty: e.target.value })} /></Field>
+            </>}
+            {cappedKinds.includes(form.benefitKind) && (
+              <Field label="Maximum discount (PKR)"  htmlFor="rw-max-discount"
                 hint="Optional. Caps how much the student saves per redemption.">
                 <Input id="rw-max-discount" type="number" min={1} max={1000000} step={1} placeholder={form.voucherType ? "Default PKR 1,000" : "No maximum"}
                   value={form.maxDiscountAmount} onChange={e => setForm({ ...form, maxDiscountAmount: e.target.value })} />
@@ -729,10 +761,47 @@ export default function RewardsAdmin() {
                   onChange={event => setVoucher('universityStock', { ...form.voucher.universityStock, [id]: event.target.value })} />
               </Field>
             ))}
+            {(!editing || editing.voucher?.version === 2) && (
+              <div className="rw-two">
+                <Field label="Eligible items or categories" htmlFor="rw-voucher-eligible" hint="One item or category per line. Leave blank for the whole bill.">
+                  <Textarea id="rw-voucher-eligible" value={form.voucher.eligibleItems} onChange={event => setVoucher('eligibleItems', event.target.value)} />
+                </Field>
+                <Field label="Excluded items or categories" htmlFor="rw-voucher-excluded" hint="One item or category per line.">
+                  <Textarea id="rw-voucher-excluded" value={form.voucher.excludedItems} onChange={event => setVoucher('excludedItems', event.target.value)} />
+                </Field>
+              </div>
+            )}
+            {(!editing || editing.voucher?.version === 2) && ['percent', 'amount'].includes(form.benefitKind) && (
+              <Field label="Allowed regular counter discount (%)" htmlFor="rw-regular-discount"
+                hint="Optional. Enter the agreed regular discount for this brand. Staff can apply both in one QR confirmation.">
+                <Input id="rw-regular-discount" type="number" min={1} max={100} step={1} value={form.voucher.regularDiscountPercent ?? ''}
+                  onChange={event => setVoucher('regularDiscountPercent', event.target.value)} />
+              </Field>
+            )}
             <Field label="Valid branches" htmlFor="rw-voucher-branches" hint="Leave blank to accept at any branch of this brand.">
               <Dropdown id="rw-voucher-branches" multiple searchable value={form.voucher.branchIds} onChange={ids => setVoucher('branchIds', ids)}
                 options={(audienceOptions.branches || []).map(branch => ({ value: branch._id, label: branch.name }))} />
             </Field>
+            {(!editing || editing.voucher?.version === 2) && (
+              <div className="rw-two">
+                <Field label="Weekly stock cap" htmlFor="rw-week-cap" hint="Optional. Resets Monday in Pakistan.">
+                  <Input id="rw-week-cap" type="number" min={1} value={form.voucher.weeklyCap ?? ''} onChange={e => setVoucher('weeklyCap', e.target.value)} />
+                </Field>
+                {['Female', 'Male'].map(gender => (
+                  <Field key={gender} label={`${gender} stock allocation`} htmlFor={`rw-gender-${gender}`}>
+                    <Input id={`rw-gender-${gender}`} type="number" min={1} value={form.voucher.genderStock[gender] ?? ''}
+                      onChange={e => setVoucher('genderStock', { ...form.voucher.genderStock, [gender]: e.target.value })} />
+                  </Field>
+                ))}
+                {form.voucher.branchIds.map((branch, index) => (
+                  <Field key={branch} label={`Stock at ${(audienceOptions.branches || []).find(item => item._id === branch)?.name || 'selected branch'}`} htmlFor={`rw-stock-branch-${index}`}>
+                    <Input id={`rw-stock-branch-${index}`} type="number" min={1} value={form.voucher.branchStock[branch] ?? ''}
+                      onChange={e => setVoucher('branchStock', { ...form.voucher.branchStock, [branch]: e.target.value })} />
+                  </Field>
+                ))}
+                <p className="k-hint">Leave allocations blank to share stock. Each allocation split must add up to total stock. Branch stock is consumed at redemption.</p>
+              </div>
+            )}
             <div className="rw-two">
               {[
                 ['claimStartsAt', 'Claim window opens'],
@@ -759,7 +828,14 @@ export default function RewardsAdmin() {
               <Checkbox checked={form.voucher.poolOnly} onChange={event => setVoucher('poolOnly', event.target.checked)}
                 label="Use in campaign pools only" />
             )}
-            <Checkbox checked={form.voucher.dineInOnly} onChange={event => setVoucher('dineInOnly', event.target.checked)} label="Dine-in only" />
+            {(!editing || editing.voucher?.version === 2) && (
+              <Field label="Eligible order types" htmlFor="rw-voucher-order-mode" hint="Leave blank for any order type confirmed at the counter.">
+                <Dropdown id="rw-voucher-order-mode" multiple value={form.voucher.orderModes} onChange={modes => setForm(previous => ({
+                  ...previous, voucher: { ...previous.voucher, orderModes: modes, dineInOnly: modes.length === 1 && modes[0] === 'dine_in' },
+                }))} options={[{ value: 'dine_in', label: 'Dine-in' }, { value: 'takeaway', label: 'Takeaway' }, { value: 'delivery', label: 'Delivery order handled at the counter' }]} />
+              </Field>
+            )}
+            {(!form.voucher.orderModes?.length) && <Checkbox checked={form.voucher.dineInOnly} onChange={event => setVoucher('dineInOnly', event.target.checked)} label="Dine-in only" />}
             <p className="k-hint">Use Verify Reward at the counter. New vouchers require a scan from the student app.</p>
             {audienceError && form.audience !== 'targeted' && <p className="k-hint" role="alert">{audienceError}</p>}
           </section>

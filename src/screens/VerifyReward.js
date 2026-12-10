@@ -7,6 +7,7 @@ import React, { useState, useContext, useEffect, useMemo, useCallback, useRef } 
 import { AuthContext } from "../context/AuthContext";
 import axios from "axios";
 import Ico from "../portal/Ico";
+import BrandVoucherOverview from "./BrandVoucherOverview";
 import VoucherScanner from "./VoucherScanner";
 import { Button, Field, IconButton, Input, Select, Checkbox, SearchInput, Segmented, StatCard, Tabs, EmptyState, PageLoading, Pill } from "../portal/kit";
 import "./styles/VerifyReward.css";
@@ -23,7 +24,10 @@ const statusLabel = (status) => ({ active: "Ready to use", used: "Used", expired
 const rewardCost = (points) => points === 0 ? "Free to claim" : `${Number(points || 0).toLocaleString()} pts`;
 const rewardBenefit = (benefit) => benefit?.kind === "percent" ? `${benefit.value}% off`
   : benefit?.kind === "amount" ? `${money(benefit.value)} off`
-    : benefit?.kind === "item" ? `Free item: ${benefit.item}` : null;
+    : benefit?.kind === "item" ? `Free item: ${benefit.item}`
+      : benefit?.kind === "bogo" ? `Buy ${benefit.buyQty}, get ${benefit.getQty} free: ${benefit.item}`
+        : benefit?.kind === "combo" ? `${benefit.item || "Combo"} for ${money(benefit.value)}`
+          : benefit?.kind === "cashback" ? `${benefit.value} Crew Points cashback` : benefit?.item || null;
 const HISTORY_PAGE_SIZE = 20;
 
 const VerifyReward = () => {
@@ -36,6 +40,8 @@ const VerifyReward = () => {
   const [billAmount, setBillAmount] = useState("");
   const [branchId, setBranchId] = useState("");
   const [dineIn, setDineIn] = useState(false);
+  const [basket, setBasket] = useState({});
+  const setBasketField = (field, value) => setBasket(previous => ({ ...previous, [field]: value }));
   const [scanning, setScanning] = useState(false);
   const [lookup, setLookup] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -94,18 +100,44 @@ const VerifyReward = () => {
 
   const benefit = lookup?.redemption?.reward?.benefit;
   const voucher = lookup?.redemption?.reward?.voucher;
-  const voucherReady = (!voucher?.branchIds?.length || !!branchId) && (!voucher?.dineInOnly || dineIn);
-  const needsBill = benefit?.kind === "percent" || benefit?.kind === "amount" || voucher?.minimumOrder != null;
+  const qrVoucher = voucher?.version === 2;
+  const scopedItems = qrVoucher && !!(voucher.eligibleItems?.length || voucher.excludedItems?.length);
+  const measuredOffer = ["combo", "bogo"].includes(benefit?.kind);
+  const monetary = measuredOffer || ["percent", "amount"].includes(benefit?.kind);
+  const needsSubtotal = measuredOffer || (scopedItems && monetary);
+  const needsConfirmation = qrVoucher && ["item", "upgrade", "entry", "custom"].includes(benefit?.kind);
+  const voucherReady = (!voucher?.branchIds?.length || !!branchId) && (!voucher?.dineInOnly || dineIn || basket.orderMode === "dine_in") &&
+    (!voucher?.orderModes?.length || voucher.orderModes.includes(basket.orderMode)) &&
+    (!(scopedItems || measuredOffer) || basket.itemsConfirmed) && (!needsConfirmation || basket.fulfilled);
+  const needsBill = monetary || voucher?.minimumOrder != null;
   const minimumOrder = benefit?.minBillAmount ?? voucher?.minimumOrder;
   const billNumber = Number(billAmount);
   const paisa = Math.round(billNumber * 100);
   const validBill = Number.isSafeInteger(paisa) && billNumber === paisa / 100 && paisa > 0 && paisa <= 100000000;
-  const eligiblePaisa = benefit?.maxBillAmount != null ? Math.min(paisa, benefit.maxBillAmount * 100) : paisa;
+  const subtotal = needsSubtotal ? Number(basket.eligibleSubtotal) : billNumber;
+  const subtotalPaisa = Math.round(subtotal * 100);
+  const eligiblePaisa = benefit?.maxBillAmount != null ? Math.min(subtotalPaisa, benefit.maxBillAmount * 100) : subtotalPaisa;
   const belowMinimum = validBill && minimumOrder != null && paisa < minimumOrder * 100;
-  const canUseBill = validBill && !belowMinimum;
-  const discount = needsBill && canUseBill
-    ? (benefit.kind === "percent" ? Math.min(Math.round(eligiblePaisa * benefit.value / 100), (benefit.maxDiscountAmount ?? Infinity) * 100) : benefit.kind === "amount" ? Math.min(paisa, benefit.value * 100) : 0) / 100
-    : null;
+  const freeValue = Number(basket.freeItemsTotal);
+  const quantity = Number(basket.itemQuantity);
+  const validSubtotal = !needsSubtotal || (subtotal > 0 && subtotal <= billNumber && subtotal === subtotalPaisa / 100);
+  const validOffer = benefit?.kind === "combo" ? subtotal > benefit.value
+    : benefit?.kind !== "bogo" || (Number.isSafeInteger(quantity) && quantity >= benefit.buyQty + benefit.getQty && freeValue > 0 && freeValue <= subtotal);
+  const canUseBill = validBill && !belowMinimum && validSubtotal && validOffer;
+  const cap = (benefit?.maxDiscountAmount ?? Infinity) * 100;
+  let discount = null;
+  if (needsBill && canUseBill) {
+    switch (benefit?.kind) {
+      case "percent": discount = Math.min(Math.round(eligiblePaisa * benefit.value / 100), cap) / 100; break;
+      case "amount": discount = Math.min(eligiblePaisa, benefit.value * 100) / 100; break;
+      case "combo": discount = Math.min(eligiblePaisa - benefit.value * 100, cap) / 100; break;
+      case "bogo": discount = Math.min(Math.round(freeValue * 100), cap) / 100; break;
+      default: discount = 0;
+    }
+  }
+
+  const regularDiscount = discount !== null && basket.applyRegularDiscount && voucher?.regularDiscountPercent
+    ? Math.min(paisa - Math.round(discount * 100), Math.round(paisa * voucher.regularDiscountPercent / 100)) / 100 : 0;
 
   const handleLookup = useCallback(async (qr) => {
     if ((!qr && !code.trim()) || loading || actionLoading) return;
@@ -123,6 +155,7 @@ const VerifyReward = () => {
       );
       setBranchId("");
       setDineIn(false);
+      setBasket({});
       setLookup(res.data);
     } catch (e) {
       const data = e?.response?.data;
@@ -142,7 +175,10 @@ const VerifyReward = () => {
     try {
       const res = await axios.post(
         `${API_BASE}/engagement/brand/redemptions/${lookup.redemption._id}/use`,
-        { ...(needsBill ? { billAmount: billNumber } : {}), ...(voucher ? { branchId, dineIn } : {}), confirmation: lookup.confirmation },
+        { ...(needsBill ? { billAmount: billNumber } : {}), ...(voucher ? { branchId, dineIn, orderMode: basket.orderMode, applyRegularDiscount: basket.applyRegularDiscount, itemsConfirmed: basket.itemsConfirmed, fulfilled: basket.fulfilled,
+          ...(needsSubtotal ? { eligibleSubtotal: subtotal } : {}),
+          ...(benefit?.kind === "bogo" ? { freeItemsTotal: freeValue, itemQuantity: quantity } : {}),
+        } : {}), confirmation: lookup.confirmation },
         { headers: { Authorization: `Bearer ${token}` } }
       );
       setSuccess({ ...res.data, rewardTitle: lookup.redemption.reward?.title });
@@ -207,7 +243,7 @@ const VerifyReward = () => {
 
   const redemption = lookup?.redemption;
   const reward = redemption?.reward;
-  const checkoutDue = discount === null ? null : (paisa - Math.round(discount * 100)) / 100;
+  const checkoutDue = discount === null ? null : (paisa - Math.round((discount + regularDiscount) * 100)) / 100;
 
   return (
     <div className="tdcp k-page verify-reward" data-screen="brand-reward">
@@ -240,11 +276,12 @@ const VerifyReward = () => {
           if (tab === "history") loadHistory();
         }} tabs={[
           { id: "verify", label: "Check a code", icon: "ticket" },
+          { id: "campaigns", label: "Voucher campaigns", icon: "gift" },
           { id: "history", label: "Redemption history", icon: "clock", count: history.length || null },
         ]} />
       )}
 
-      {activeTab === "verify" ? (
+      {activeTab === "campaigns" && isBrand ? <BrandVoucherOverview token={token} /> : activeTab === "verify" ? (
         <div className="vr-layout">
           <section className="k-card vr-panel" aria-labelledby="vr-check-title">
             <h2 id="vr-check-title">Check a reward code</h2>
@@ -312,7 +349,10 @@ const VerifyReward = () => {
                 {!!lookup.redemption?.reward?.terms && <p>{lookup.redemption.reward.terms}</p>}
                 {lookup.valid && voucher && (
                   <section className="vr-bill" aria-label="Voucher rules">
-                    <p>Apply this voucher by itself.</p>
+                    {voucher.regularDiscountPercent ? <Checkbox checked={!!basket.applyRegularDiscount}
+                      onChange={event => setBasketField("applyRegularDiscount", event.target.checked)}
+                      label={`Also apply the agreed ${voucher.regularDiscountPercent}% regular counter discount`} />
+                      : <p>Apply this voucher by itself.</p>}
                     {!!voucher.weekdays?.length && <p>Valid days {voucher.weekdays.map(day => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][day]).join(", ")}</p>}
                     {!!voucher.startTime && <p>{voucher.startTime}?{voucher.endTime} Pakistan time</p>}
                     {!!voucher.branchIds?.length && (
@@ -323,7 +363,21 @@ const VerifyReward = () => {
                         </Select>
                       </Field>
                     )}
-                    {voucher.dineInOnly && <Checkbox checked={dineIn} onChange={event => setDineIn(event.target.checked)} label="I confirm this is a dine-in order" />}
+                    {!!voucher.eligibleItems?.length && <p>Eligible items or categories: {voucher.eligibleItems.join(", ")}</p>}
+                    {!!voucher.excludedItems?.length && <p>Excluded items or categories: {voucher.excludedItems.join(", ")}</p>}
+                    {(scopedItems || measuredOffer) && <Checkbox checked={!!basket.itemsConfirmed} onChange={event => setBasketField("itemsConfirmed", event.target.checked)}
+                      label="I confirm the eligible items and exclusions against the order" />}
+                    {needsConfirmation && <Checkbox checked={!!basket.fulfilled} onChange={event => setBasketField("fulfilled", event.target.checked)}
+                      label="I confirm the promised item, upgrade or entry was provided" />}
+                    {!!voucher.orderModes?.length && (
+                      <Field label="Order type" htmlFor="vr-voucher-order-mode">
+                        <Select id="vr-voucher-order-mode" value={basket.orderMode || ""} onChange={event => setBasketField("orderMode", event.target.value)}>
+                          <option value="">Choose order type</option>
+                          {voucher.orderModes.map(mode => <option key={mode} value={mode}>{{ dine_in: "Dine-in", takeaway: "Takeaway", delivery: "Delivery" }[mode]}</option>)}
+                        </Select>
+                      </Field>
+                    )}
+                    {voucher.dineInOnly && !voucher.orderModes?.length && <Checkbox checked={dineIn} onChange={event => setDineIn(event.target.checked)} label="I confirm this is a dine-in order" />}
                   </section>
                 )}
                 {lookup.valid && needsBill && (
@@ -339,8 +393,20 @@ const VerifyReward = () => {
                     </Field>
                     {benefit.maxDiscountAmount != null && <p>Maximum discount {money(benefit.maxDiscountAmount)}</p>}
                     {belowMinimum && <p role="alert">This bill is below the reward minimum of {money(minimumOrder)}.</p>}
+                    {needsSubtotal && <Field label="Eligible subtotal (PKR)" htmlFor="vr-voucher-subtotal">
+                      <Input id="vr-voucher-subtotal" type="number" min="0.01" step="0.01" value={basket.eligibleSubtotal || ""} onChange={event => setBasketField("eligibleSubtotal", event.target.value)} />
+                    </Field>}
+                    {benefit?.kind === "bogo" && <>
+                      <Field label="Eligible quantity, including free items" htmlFor="vr-voucher-quantity">
+                        <Input id="vr-voucher-quantity" type="number" min={benefit.buyQty + benefit.getQty} step={1} value={basket.itemQuantity || ""} onChange={event => setBasketField("itemQuantity", event.target.value)} />
+                      </Field>
+                      <Field label="Total price of the free items (PKR)" htmlFor="vr-voucher-free-items">
+                        <Input id="vr-voucher-free-items" type="number" min="0.01" step="0.01" value={basket.freeItemsTotal || ""} onChange={event => setBasketField("freeItemsTotal", event.target.value)} />
+                      </Field>
+                    </>}
                     <dl className="vr-bill-totals">
                       <div><dt>Reward discount</dt><dd>{discount === null ? (belowMinimum ? "Below minimum" : "Enter bill") : money(discount)}</dd></div>
+                      {regularDiscount > 0 && <div><dt>Regular discount</dt><dd>{money(regularDiscount)}</dd></div>}
                       <div><dt>Amount due</dt><dd>{checkoutDue === null ? (belowMinimum ? "Below minimum" : "Enter bill") : money(checkoutDue)}</dd></div>
                     </dl>
                   </section>

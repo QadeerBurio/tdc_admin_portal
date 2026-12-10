@@ -143,6 +143,8 @@ listVoucherGroups: () => api.get('/admin/engagement/voucher-groups').then(r => r
 createVoucherGroup: (payload) => api.post('/admin/engagement/voucher-groups', payload).then(r => r.data),
 listVoucherCampaigns: () => api.get('/admin/engagement/voucher-campaigns').then(r => r.data),
 createVoucherCampaign: (payload) => api.post('/admin/engagement/voucher-campaigns', payload).then(r => r.data),
+reviewVoucherCampaign: (id, action) => api.post(`/admin/engagement/voucher-campaigns/${id}/review`, { action }).then(r => r.data),
+getVoucherCampaignReport: (id, params) => api.get(`/admin/engagement/voucher-campaigns/${id}/report`, { params }).then(r => r.data),
 setVoucherCampaignActive: (id, active) => api.patch(`/admin/engagement/voucher-campaigns/${id}`, { active }).then(r => r.data),
 
 listRewards: () =>

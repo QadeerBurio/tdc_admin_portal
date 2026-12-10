@@ -1,9 +1,22 @@
 import React, { useEffect, useState } from "react";
+import VoucherReportDetails from "./VoucherReportDetails";
+import QRCode from "qrcode";
 import { engagementApi } from "../services/api";
 import { Button, Checkbox, Dropdown, Field, Input, Modal, Select, Textarea, toast } from "../portal/kit";
 
-const empty = { title: "", description: "", strategy: "fixed", pool: [], weights: {}, universities: [], groups: [],
-  gender: "", startsAt: "", endsAt: "", issueLimit: "", active: false };
+const empty = { title: "", description: "", scope: "single", distribution: "open", unlockCode: "", triggerKind: "live", triggerValue: "", strategy: "fixed", pool: [], weights: {}, universities: [], groups: [], excludedGroups: [], poolGroups: {},
+  gender: "", match: "all", rules: [], exclusions: [], exclusiveGroup: "", priority: "0", payer: "brand", brandPercent: "50", costPerRedemption: "", internalApproval: false, brandApproval: false, giftable: false, completionPoints: "", repeat: false, uses: "4", unlimited: false, frequency: "week", cooldownDays: "0", drawAt: "", startsAt: "", endsAt: "", issueLimit: "", active: false };
+const ruleTypes = [
+  ["verified", "Verified student"], ["current_student", "Current student"], ["alumni", "Alumni"],
+  ["app_opens", "App opens"], ["active_days", "Distinct days with an app open"],
+  ["last_active", "Active within"], ["inactive", "Inactive for"],
+  ["streak", "Current streak"], ["referrals", "Verified referrals"],
+  ["badge_count", "Badge count"], ["badge", "Specific badge"], ["level", "Crew level"],
+  ["signup_before", "Signed up before"], ["signup_after", "Signed up on or after"],
+];
+const hasWindow = metric => ["app_opens", "active_days", "last_active", "inactive"].includes(metric);
+const hasCount = metric => ["app_opens", "active_days", "streak", "referrals", "badge_count"].includes(metric);
+const hasValue = metric => ["badge", "level", "signup_before", "signup_after"].includes(metric);
 const emptyGroup = { name: "", kind: "rule", universities: [], cities: [], gender: "", students: [], csv: "" };
 const dateValue = value => value ? `${value}:00+05:00` : undefined;
 
@@ -18,6 +31,10 @@ export default function VoucherCampaigns({ vouchers }) {
   const [students, setStudents] = useState([]);
   const [form, setForm] = useState(empty);
   const [open, setOpen] = useState(false);
+  const [eventQr, setEventQr] = useState("");
+  const [report, setReport] = useState(null);
+  const [reportCampaign, setReportCampaign] = useState(null);
+  const [range, setRange] = useState({ from: "", to: "" });
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState("");
 
@@ -42,7 +59,7 @@ export default function VoucherCampaigns({ vouchers }) {
   }, [open, groupOpen]);
 
   useEffect(() => {
-    if (!groupOpen || group.kind !== "manual" || studentQuery.trim().length < 2) return;
+    if ((!open && (!groupOpen || group.kind !== "manual")) || studentQuery.trim().length < 2) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
       engagementApi.searchRewardStudents(studentQuery.trim(), controller.signal).then(result => {
@@ -50,7 +67,18 @@ export default function VoucherCampaigns({ vouchers }) {
       }).catch(() => { if (!controller.signal.aborted) toast("Could not find students.", "bad"); });
     }, 250);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [groupOpen, group.kind, studentQuery]);
+  }, [open, groupOpen, group.kind, studentQuery]);
+
+  useEffect(() => {
+    let current = true;
+    setEventQr("");
+    const code = form.unlockCode.trim().toUpperCase();
+    if (form.distribution === "event_qr" && /^[A-Z0-9-]{6,40}$/.test(code)) {
+      QRCode.toDataURL(`tdc-voucher-event:${code}`, { width: 340, margin: 3 })
+        .then(url => { if (current) setEventQr(url); }).catch(() => {});
+    }
+    return () => { current = false; };
+  }, [form.distribution, form.unlockCode]);
 
   const set = (key, value) => setForm(previous => ({ ...previous, [key]: value }));
   async function save() {
@@ -58,11 +86,24 @@ export default function VoucherCampaigns({ vouchers }) {
     setBusy(true);
     try {
       await engagementApi.createVoucherCampaign({
-        title: form.title, description: form.description, strategy: form.strategy, active: form.active,
-        startsAt: dateValue(form.startsAt), endsAt: dateValue(form.endsAt),
+        title: form.title, description: form.description, scope: form.scope, distribution: form.distribution, unlockCode: form.unlockCode, strategy: form.strategy, active: form.active,
+        trigger: form.distribution === "auto" ? {
+          kind: form.triggerKind,
+          value: ["inactive", "streak", "referral"].includes(form.triggerKind) ? Number(form.triggerValue) : form.triggerValue,
+        } : undefined,
+        startsAt: dateValue(form.startsAt), endsAt: dateValue(form.endsAt), drawAt: dateValue(form.drawAt),
+        giftable: form.giftable, exclusiveGroup: form.exclusiveGroup, priority: Number(form.priority),
+        funding: { payer: form.payer, brandPercent: Number(form.brandPercent), costPerRedemption: Number(form.costPerRedemption) },
+        approval: { internalRequired: form.internalApproval, brandRequired: form.brandApproval },
+        usage: form.scope === "single" && form.repeat ? {
+          uses: Number(form.uses), unlimited: form.unlimited, frequency: form.frequency, cooldownDays: Number(form.cooldownDays),
+        } : undefined,
+        completionPoints: form.scope === "pass" && form.completionPoints !== "" ? Number(form.completionPoints) : 0,
         issueLimit: form.issueLimit === "" ? undefined : Number(form.issueLimit),
-        groups: form.groups, audience: { universities: form.universities, genders: form.gender ? [form.gender] : [] },
-        pool: form.pool.map(reward => ({ reward, weight: Number(form.weights[reward] || 1) })),
+        eligibility: { match: form.match, rules: form.rules.map(rule => ({ ...rule, days: Number(rule.days), minimum: Number(rule.minimum) })),
+          excludedStudents: form.exclusions.map(item => item._id) },
+        groups: form.groups, excludedGroups: form.excludedGroups, audience: { universities: form.universities, genders: form.gender ? [form.gender] : [] },
+        pool: form.pool.map(reward => ({ reward, weight: Number(form.weights[reward] || 1), group: form.poolGroups[reward] || undefined })),
       });
       setOpen(false);
       await load();
@@ -78,8 +119,8 @@ export default function VoucherCampaigns({ vouchers }) {
     try {
       await engagementApi.setVoucherCampaignActive(item._id, !item.active);
       await load();
-    } catch {
-      toast("Could not change campaign status.", "bad");
+    } catch (error) {
+      toast(error?.response?.data?.message || "Could not change campaign status.", "bad");
     } finally {
       setBusy(false);
     }
@@ -102,6 +143,31 @@ export default function VoucherCampaigns({ vouchers }) {
     }
   }
 
+  async function review(item, action) {
+    setBusy(true);
+    try {
+      await engagementApi.reviewVoucherCampaign(item._id, action);
+      await load();
+    } catch (error) {
+      toast(error?.response?.data?.message || "Could not update approval.", "bad");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadReport(item, dates = {}) {
+    setReportCampaign(item);
+    setReport(null);
+    setBusy(true);
+    try {
+      setReport(await engagementApi.getVoucherCampaignReport(item._id, { from: dates.from || undefined, to: dates.to || undefined }));
+    } catch (error) {
+      toast(error?.response?.data?.message || "Could not load the report.", "bad");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const voucherOptions = vouchers.map(item => ({
     value: item._id, label: item.title, hint: item.brands?.[0]?.brandName || item.brands?.[0]?.name,
   }));
@@ -112,7 +178,7 @@ export default function VoucherCampaigns({ vouchers }) {
         <h3 id="rw-campaigns">Voucher campaigns</h3>
         <div className="k-row">
           <Button size="sm" variant="secondary" onClick={() => { setGroup(emptyGroup); setStudents([]); setStudentQuery(""); setGroupOpen(true); }}>Create group</Button>
-          <Button size="sm" variant="secondary" onClick={() => { setForm(empty); setOpen(true); }}>Create campaign</Button>
+          <Button size="sm" variant="secondary" onClick={() => { setForm(empty); setStudents([]); setStudentQuery(""); setOpen(true); }}>Create campaign</Button>
         </div>
       </div>
       {!vouchers.length && <p className="k-hint">Create a Brand voucher and select “Use in campaign pools only” to make it available here.</p>}
@@ -120,7 +186,15 @@ export default function VoucherCampaigns({ vouchers }) {
       {campaigns.map(item => (
         <div className="rw-brand-row k-row" key={item._id}>
           <strong>{item.title}</strong>
-          <span>{item.issued} issued · {item.redeemed} redeemed</span>
+          <span>{item.issued} issued &middot; {item.redeemed} redeemed</span>
+          {item.approval?.internalRequired && <span>Internal {item.approval.internalState}</span>}
+          {item.approval?.brandRequired && <span>{item.approval.brandApprovals.length}/{item.approval.requiredBrands.length} brands approved</span>}
+          {item.approval?.internalRequired && item.approval.internalState !== "approved" && (
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => review(item, item.approval.internalState === "draft" ? "submit" : "approve")}>
+              {item.approval.internalState === "draft" ? "Submit for review" : "Approve"}
+            </Button>
+          )}
+          <Button size="sm" variant="secondary" disabled={busy} onClick={() => { setRange({ from: "", to: "" }); loadReport(item); }}>View report</Button>
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => toggle(item)}>{item.active ? "Pause" : "Activate"}</Button>
         </div>
       ))}
@@ -133,18 +207,85 @@ export default function VoucherCampaigns({ vouchers }) {
           <Field label="Description" htmlFor="vc-description">
             <Textarea id="vc-description" value={form.description} maxLength={1000} onChange={event => set("description", event.target.value)} />
           </Field>
-          <Field label="Voucher assignment" htmlFor="vc-strategy">
+          <Field label="How students unlock the campaign" htmlFor="vc-distribution">
+            <Select id="vc-distribution" value={form.distribution} onChange={event => setForm({ ...form, distribution: event.target.value, strategy: event.target.value === "spin" ? "weighted" : ["auto", "draw"].includes(event.target.value) && form.strategy === "choose" ? "fixed" : form.strategy, scope: event.target.value === "spin" ? "single" : form.scope })}>
+              <option value="open">Open to eligible students</option>
+              <option value="promo">Promo code</option>
+              <option value="event_qr">Event QR</option>
+              <option value="auto">Issue automatically</option>
+              <option value="draw">Lucky draw</option>
+              <option value="spin">Spin to reveal</option>
+            </Select>
+          </Field>
+          {form.distribution === "auto" && (
+            <>
+              <Field label="Automatic issuance trigger" htmlFor="vc-trigger">
+                <Select id="vc-trigger" value={form.triggerKind} onChange={event => setForm({ ...form, triggerKind: event.target.value, triggerValue: "" })}>
+                  <option value="live">Campaign goes live</option>
+                  <option value="signup">Verified email signup</option>
+                  <option value="verified">University verification</option>
+                  <option value="birthday">Student birthday (opt-in)</option>
+                  <option value="profile_complete">Completion of all sorted cards</option>
+                  <option value="first_redemption">First deal redemption</option>
+                  <option value="event_ticket">Verified paid event ticket</option>
+                  <option value="inactive">Inactivity threshold</option>
+                  <option value="level">Crew level reached</option>
+                  <option value="badge">Badge earned</option>
+                  <option value="streak">Streak threshold</option>
+                  <option value="referral">Verified referral threshold (approval required)</option>
+                </Select>
+              </Field>
+              {!["live", "signup", "verified", "profile_complete", "first_redemption", "birthday"].includes(form.triggerKind) && (
+                <Field label={form.triggerKind === "event_ticket" ? "Paid event ID" : ["level", "badge"].includes(form.triggerKind) ? "Exact level or badge ID" : "Threshold"} htmlFor="vc-trigger-value">
+                  <Input id="vc-trigger-value" value={form.triggerValue} onChange={event => set("triggerValue", event.target.value)}
+                    type={["level", "badge", "event_ticket"].includes(form.triggerKind) ? "text" : "number"} min={1} max={365} />
+                </Field>
+              )}
+            </>
+          )}
+          {["promo", "event_qr"].includes(form.distribution) && (
+            <Field label="Campaign code" htmlFor="vc-unlock" hint="6?40 letters, numbers or hyphens. Keep a copy before saving.">
+              <Input id="vc-unlock" value={form.unlockCode} maxLength={40} autoComplete="off" onChange={event => set("unlockCode", event.target.value)} />
+            </Field>
+          )}
+          {eventQr && <a href={eventQr} download="voucher-event-qr.png"><img src={eventQr} width={124} height={124} alt="Event claim QR" /> Download event QR</a>}
+          <Field label="Voucher scope" htmlFor="vc-scope">
+            <Select id="vc-scope" value={form.scope} onChange={event => setForm({ ...form, scope: event.target.value, pool: [], strategy: "fixed" })}>
+              <option value="single">Single voucher</option>
+              <option value="pick_one">Multi-brand, pick one at redemption</option>
+              <option value="pass">Multi-brand pass, one use per brand</option>
+            </Select>
+          </Field>
+          {form.scope === "single" && (
+            <>
+              <Checkbox label="Allow repeat use of the assigned voucher" checked={form.repeat} onChange={event => set("repeat", event.target.checked)} />
+              {form.repeat && (
+                <div className="rw-two">
+                  <Checkbox label="Unlimited uses within validity and stock" checked={form.unlimited} onChange={event => set("unlimited", event.target.checked)} />
+                  {!form.unlimited && <Field label="Number of uses" htmlFor="vc-uses"><Input id="vc-uses" type="number" min={2} max={100} value={form.uses} onChange={event => set("uses", event.target.value)} /></Field>}
+                  <Field label="Redemption frequency" htmlFor="vc-frequency">
+                    <Select id="vc-frequency" value={form.frequency} onChange={event => set("frequency", event.target.value)}>
+                      <option value="any">Any time</option><option value="day">Once per day</option><option value="week">Once per week</option><option value="month">Once per month</option>
+                    </Select>
+                  </Field>
+                  <Field label="Days between uses" htmlFor="vc-cooldown"><Input id="vc-cooldown" type="number" min={0} max={365} value={form.cooldownDays} onChange={event => set("cooldownDays", event.target.value)} /></Field>
+                  <p className="k-hint">Each confirmed use consumes one brand stock unit.</p>
+                </div>
+              )}
+            </>
+          )}
+          {form.scope === "single" && <Field label="Voucher assignment" htmlFor="vc-strategy">
             <Select id="vc-strategy" value={form.strategy} onChange={event => setForm({ ...form, strategy: event.target.value, pool: [] })}>
               <option value="fixed">Fixed voucher</option>
-              <option value="choose">Student chooses one</option>
+              {!["auto", "draw", "spin"].includes(form.distribution) && <option value="choose">Student chooses one</option>}
               <option value="equal">Random, equal chance</option>
               <option value="weighted">Random, weighted</option>
               <option value="stock">Random, weighted by stock left</option>
             </Select>
-          </Field>
+          </Field>}
           <Field label="Voucher pool" htmlFor="vc-pool">
-            <Dropdown id="vc-pool" options={voucherOptions} multiple={form.strategy !== "fixed"}
-              value={form.strategy === "fixed" ? form.pool[0] || "" : form.pool}
+            <Dropdown id="vc-pool" options={voucherOptions} multiple={form.scope !== "single" || form.strategy !== "fixed"}
+              value={form.scope === "single" && form.strategy === "fixed" ? form.pool[0] || "" : form.pool}
               onChange={value => set("pool", Array.isArray(value) ? value : value ? [value] : [])} />
           </Field>
           {form.strategy === "weighted" && form.pool.map((id, index) => (
@@ -153,6 +294,18 @@ export default function VoucherCampaigns({ vouchers }) {
                 onChange={event => set("weights", { ...form.weights, [id]: event.target.value })} />
             </Field>
           ))}
+          {!!groups.length && form.pool.map((id, index) => (
+            <Field key={id} label={`Audience tier for ${voucherOptions.find(option => option.value === id)?.label || "voucher"}`} htmlFor={`vc-pool-group-${index}`}>
+              <Select id={`vc-pool-group-${index}`} value={form.poolGroups[id] || ""} onChange={event => set("poolGroups", { ...form.poolGroups, [id]: event.target.value })}>
+                <option value="">Any eligible student</option>
+                {groups.map(group => <option key={group._id} value={group._id}>{group.name}</option>)}
+              </Select>
+            </Field>
+          ))}
+          <Field label="Excluded groups" htmlFor="vc-excluded-groups" hint="Membership in an excluded group blocks the claim.">
+            <Dropdown id="vc-excluded-groups" multiple value={form.excludedGroups} onChange={value => set("excludedGroups", value)}
+              options={groups.map(item => ({ value: item._id, label: item.name }))} />
+          </Field>
           <Field label="Audience groups" htmlFor="vc-groups" hint="Students must belong to at least one selected group and match the campaign filters.">
             <Dropdown id="vc-groups" multiple value={form.groups} onChange={value => set("groups", value)}
               options={groups.map(item => ({ value: item._id, label: item.name }))} />
@@ -166,6 +319,48 @@ export default function VoucherCampaigns({ vouchers }) {
               <option value="">All</option><option value="Female">Female only</option><option value="Male">Male only</option>
             </Select>
           </Field>
+          <section className="rw-brand-settings" aria-label="Advanced campaign eligibility">
+            <Field label="Additional eligibility rules" htmlFor="vc-rule-mode">
+              <Select id="vc-rule-mode" value={form.match} onChange={event => set("match", event.target.value)}>
+                <option value="all">Match all rules</option><option value="any">Match any rule</option>
+              </Select>
+            </Field>
+            {form.rules.map((rule, index) => {
+              const updateRule = (key, value) => set("rules", form.rules.map(item => item.id === rule.id ? { ...item, [key]: value } : item));
+              return (
+                <fieldset className="rw-brand-row" key={rule.id}>
+                  <legend>Eligibility rule {index + 1}</legend>
+                  <Field label="Condition" htmlFor={`vc-rule-${index}`}>
+                    <Select id={`vc-rule-${index}`} value={rule.metric} onChange={event => updateRule("metric", event.target.value)}>
+                      {ruleTypes.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                    </Select>
+                  </Field>
+                  {hasWindow(rule.metric) && <Field label="Lookback days" htmlFor={`vc-days-${index}`}>
+                    <Input id={`vc-days-${index}`} type="number" min={1} max={365} value={rule.days} onChange={event => updateRule("days", event.target.value)} />
+                  </Field>}
+                  {hasCount(rule.metric) && <Field label="Minimum count" htmlFor={`vc-min-${index}`}>
+                    <Input id={`vc-min-${index}`} type="number" min={1} value={rule.minimum} onChange={event => updateRule("minimum", event.target.value)} />
+                  </Field>}
+                  {hasValue(rule.metric) && <Field label={rule.metric.startsWith("signup_") ? "Date (PKT)" : "Exact badge or level ID"} htmlFor={`vc-value-${index}`}>
+                    <Input id={`vc-value-${index}`} type={rule.metric.startsWith("signup_") ? "date" : "text"} value={rule.value} onChange={event => updateRule("value", event.target.value)} />
+                  </Field>}
+                  <Button size="sm" variant="secondary" onClick={() => set("rules", form.rules.filter(item => item.id !== rule.id))}>Remove rule</Button>
+                </fieldset>
+              );
+            })}
+            <Button size="sm" variant="secondary" disabled={form.rules.length >= 20}
+              onClick={() => set("rules", [...form.rules, { id: crypto.randomUUID(), metric: "verified", days: 7, minimum: 1, value: "" }])}>Add rule</Button>
+            <Field label="Search students to exclude" htmlFor="vc-exclusions-search">
+              <Input id="vc-exclusions-search" value={studentQuery} onChange={event => setStudentQuery(event.target.value)} />
+            </Field>
+            <Field label="Exclude a student" htmlFor="vc-exclusions">
+              <Dropdown id="vc-exclusions" value="" options={students.filter(item => !form.exclusions.some(member => member._id === item._id))
+                .map(item => ({ value: item._id, label: item.name, hint: item.rollNo }))}
+                onChange={id => { const item = students.find(member => member._id === id); if (item) set("exclusions", [...form.exclusions, item]); }} />
+            </Field>
+            <div className="k-row">{form.exclusions.map(item => <Button size="sm" variant="secondary" key={item._id}
+              onClick={() => set("exclusions", form.exclusions.filter(member => member._id !== item._id))}>{item.name} &times;</Button>)}</div>
+          </section>
           <div className="rw-two">
             <Field label="Claim window opens (PKT)" htmlFor="vc-start">
               <Input id="vc-start" type="datetime-local" value={form.startsAt} onChange={event => set("startsAt", event.target.value)} />
@@ -174,10 +369,82 @@ export default function VoucherCampaigns({ vouchers }) {
               <Input id="vc-end" type="datetime-local" value={form.endsAt} onChange={event => set("endsAt", event.target.value)} />
             </Field>
           </div>
-          <Field label="Total campaign issue limit" htmlFor="vc-limit">
+          {form.scope === "pass" && (
+            <Field label="Completion bonus (Crew Points)" htmlFor="vc-bonus" hint="Optional. Awarded after every brand in the pass is used.">
+              <Input id="vc-bonus" type="number" min={0} max={10000} value={form.completionPoints} onChange={event => set("completionPoints", event.target.value)} />
+            </Field>
+          )}
+          {form.distribution === "draw" && <Field label="Draw time (PKT)" htmlFor="vc-draw">
+            <Input id="vc-draw" type="datetime-local" value={form.drawAt} onChange={event => set("drawAt", event.target.value)} />
+          </Field>}
+          <Field label={form.distribution === "draw" ? "Maximum winners" : "Total campaign issue limit"} htmlFor="vc-limit">
             <Input id="vc-limit" type="number" min={1} value={form.issueLimit} onChange={event => set("issueLimit", event.target.value)} />
           </Field>
-          <Checkbox label="Enable claiming" checked={form.active} onChange={event => set("active", event.target.checked)} />
+          <div className="rw-two">
+            <Field label="Funded by" htmlFor="vc-payer">
+              <Select id="vc-payer" value={form.payer} onChange={event => set("payer", event.target.value)}>
+                <option value="brand">Brand</option><option value="tdc">tdc</option><option value="split">Split</option>
+              </Select>
+            </Field>
+            <Field label="Estimated cost per redemption (PKR)" htmlFor="vc-funding-cost">
+              <Input id="vc-funding-cost" type="number" min={0} value={form.costPerRedemption} onChange={event => set("costPerRedemption", event.target.value)} />
+            </Field>
+            {form.payer === "split" && <Field label="Brand share (%)" htmlFor="vc-funding-share">
+              <Input id="vc-funding-share" type="number" min={1} max={99} value={form.brandPercent} onChange={event => set("brandPercent", event.target.value)} />
+            </Field>}
+          </div>
+          <div className="rw-two">
+            <Field label="Mutually exclusive group" htmlFor="vc-exclusive-group" hint="Campaigns with the same group ID allow one claim in total per student.">
+              <Input id="vc-exclusive-group" value={form.exclusiveGroup} maxLength={48} onChange={event => set("exclusiveGroup", event.target.value)} />
+            </Field>
+            <Field label="Priority for open campaigns" htmlFor="vc-priority" hint="A higher eligible priority in the same group takes precedence.">
+              <Input id="vc-priority" type="number" min={0} max={1000} value={form.priority} onChange={event => set("priority", event.target.value)} />
+            </Field>
+          </div>
+          <Checkbox label="Allow one gift transfer to an eligible student" checked={form.giftable} onChange={event => set("giftable", event.target.checked)} />
+          <p className="k-hint">A recipient must verify the invited email and meet the campaign rules. Gifts do not earn referral credit.</p>
+          <Checkbox label="Require a second admin to approve" checked={form.internalApproval} onChange={event => set("internalApproval", event.target.checked)} />
+          <Checkbox label="Require approval from every participating brand" checked={form.brandApproval} onChange={event => set("brandApproval", event.target.checked)} />
+          <Checkbox label="Enable claiming when no approvals are required" checked={form.active} onChange={event => set("active", event.target.checked)} />
+        </Modal>
+      )}
+      {reportCampaign && (
+        <Modal open title={`${reportCampaign.title} report`} onClose={() => setReportCampaign(null)}>
+          <div className="rw-two">
+            <Field label="From (PKT)" htmlFor="vc-report-from"><Input id="vc-report-from" type="date" value={range.from} onChange={event => setRange({ ...range, from: event.target.value })} /></Field>
+            <Field label="To (PKT)" htmlFor="vc-report-to"><Input id="vc-report-to" type="date" value={range.to} onChange={event => setRange({ ...range, to: event.target.value })} /></Field>
+          </div>
+          <Button loading={busy} onClick={() => loadReport(reportCampaign, range)}>Apply dates</Button>
+          {report && (
+            <>
+              <p>{report.from} to {report.to} &middot; {report.redemptions} brand redemptions</p>
+              <p>{report.issued} issued &middot; {report.shown} first QR opens &middot; {report.expired} expired &middot; {report.revoked} revoked</p>
+              <p>Estimated cost PKR {report.funding.projectedCost.toLocaleString()} &middot; Brand PKR {report.funding.brandShare.toLocaleString()} &middot; tdc PKR {report.funding.tdcShare.toLocaleString()}</p>
+              {!!report.issueSources?.length && <section aria-label="Issuance sources">
+                <h4>Issuance sources</h4>
+                <ul>{report.issueSources.map(row => <li key={row.label}>{row.label.replaceAll("_", " ")} ? {row.count}</li>)}</ul>
+              </section>}
+              {report.context && <section aria-label="Campaign activity">
+                <h4>Campaign activity</h4>
+                {report.context.firstOpensFrom && <p>{report.context.firstOpens.toLocaleString()} app first opens during the campaign window across tdc.</p>}
+                {report.context.comparisonLimited ? <p>Choose a shorter reporting period to compare recipient activity.</p>
+                  : report.context.before && report.context.after ? (
+                    <>
+                      <p>{report.context.cohortSize} recipients with 30 days of follow-up.</p>
+                      <table className="vr-history-table">
+                        <thead><tr><th scope="col">Activity</th><th scope="col">30 days before</th><th scope="col">30 days after</th></tr></thead>
+                        <tbody>
+                          <tr><th scope="row">App opens</th><td>{report.context.before.appOpens}</td><td>{report.context.after.appOpens}</td></tr>
+                          <tr><th scope="row">Credited verified referrals</th><td>{report.context.before.verifiedReferrals}</td><td>{report.context.after.verifiedReferrals}</td></tr>
+                          <tr><th scope="row">Badges earned</th><td>{report.context.before.badgesEarned}</td><td>{report.context.after.badgesEarned}</td></tr>
+                        </tbody>
+                      </table>
+                    </>
+                  ) : <p>No recipients in this date range have 30 days of follow-up yet.</p>}
+              </section>}
+              <VoucherReportDetails report={report} />
+            </>
+          )}
         </Modal>
       )}
       {groupOpen && (
