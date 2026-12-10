@@ -55,6 +55,9 @@ test("what we keep: every record kept with its time limit (or none)", () => {
   expect(kept).toMatch(/Hiring fee records.*kept for 6 years for tax records, then deleted/);
   expect(kept).toMatch(/organizer agreement.*kept for 6 years as proof of the terms, then deleted/);
   expect(kept).toMatch(/Open refunds and disputes on paid events stay until they're settled/);
+  expect(kept).toMatch(/activity log.*your entries, and those of the workspaces you owned, are kept for 2 years, then deleted/);
+  expect(kept).not.toMatch(/activity log[^.]*no time limit/);
+  expect(kept).toMatch(/record of the deletion.*if a tdc admin deleted the account, the reason they gave/);
 });
 
 test("employer and organizer accounts: everything they created is deleted, upcoming events cancelled first", () => {

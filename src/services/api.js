@@ -248,8 +248,9 @@ export const usersApi = {
   // Delete an account for good: preview (counts, the name to type, enabled) and the delete itself
   deletePreview: (id) =>
     api.get(`/admin/users/${id}/delete-preview`).then((r) => r.data),
-  deleteAccount: (id, confirmName) =>
-    api.delete(`/admin/users/${id}`, { data: { confirmName } }).then((r) => r.data),
+  // reason: required by the server for employer and organizer accounts (preview.reasonRequired, reasonMin)
+  deleteAccount: (id, confirmName, reason) =>
+    api.delete(`/admin/users/${id}`, { data: reason ? { confirmName, reason } : { confirmName } }).then((r) => r.data),
 
   // Approve / toggle verification
   approveUser: (id) =>
