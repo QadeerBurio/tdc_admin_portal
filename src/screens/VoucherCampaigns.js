@@ -1,8 +1,23 @@
 import React, { useEffect, useState } from "react";
 import VoucherReportDetails from "./VoucherReportDetails";
+import Ico from "../portal/Ico";
 import QRCode from "qrcode";
 import { engagementApi } from "../services/api";
-import { Button, Checkbox, Dropdown, Field, Input, Modal, Select, Textarea, toast } from "../portal/kit";
+import { Button, Checkbox, Dropdown, Field, Input, Modal, Pill, Select, Textarea, toast } from "../portal/kit";
+
+const distributionLabels = {
+  open: "Open claim", promo: "Promo code", event_qr: "Event QR", auto: "Automatic issuance",
+  draw: "Lucky draw", spin: "Spin to reveal",
+};
+const scopeLabels = { single: "Single voucher", pick_one: "Pick one brand", pass: "Multi-brand pass" };
+const campaignDate = new Intl.DateTimeFormat("en-PK", { timeZone: "Asia/Karachi", dateStyle: "medium", timeStyle: "short" });
+
+function campaignStatus(item, now) {
+  if (item.endsAt && Date.parse(item.endsAt) <= now) return ["Ended", "sand"];
+  if (!item.active) return ["Inactive", "sand"];
+  if (item.startsAt && Date.parse(item.startsAt) > now) return ["Scheduled", "blue"];
+  return ["Live", "green"];
+}
 
 const empty = { title: "", description: "", scope: "single", distribution: "open", unlockCode: "", triggerKind: "live", triggerValue: "", strategy: "fixed", pool: [], weights: {}, universities: [], groups: [], excludedGroups: [], poolGroups: {},
   gender: "", match: "all", rules: [], exclusions: [], exclusiveGroup: "", priority: "0", payer: "brand", brandPercent: "50", costPerRedemption: "", internalApproval: false, brandApproval: false, giftable: false, completionPoints: "", repeat: false, uses: "4", unlimited: false, frequency: "week", cooldownDays: "0", drawAt: "", startsAt: "", endsAt: "", issueLimit: "", active: false };
@@ -22,6 +37,9 @@ const dateValue = value => value ? `${value}:00+05:00` : undefined;
 
 export default function VoucherCampaigns({ vouchers }) {
   const [campaigns, setCampaigns] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const [universities, setUniversities] = useState([]);
   const [cities, setCities] = useState([]);
   const [groups, setGroups] = useState([]);
@@ -39,6 +57,7 @@ export default function VoucherCampaigns({ vouchers }) {
   const [loadError, setLoadError] = useState("");
 
   async function load() {
+    setLoading(true);
     try {
       const [campaignList, groupList] = await Promise.all([engagementApi.listVoucherCampaigns(), engagementApi.listVoucherGroups()]);
       setCampaigns(campaignList);
@@ -46,6 +65,8 @@ export default function VoucherCampaigns({ vouchers }) {
       setLoadError("");
     } catch {
       setLoadError("Could not load voucher campaigns.");
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -168,32 +189,84 @@ export default function VoucherCampaigns({ vouchers }) {
     value: item._id, label: item.title, hint: item.brands?.[0]?.brandName || item.brands?.[0]?.name,
   }));
 
+  const now = Date.now();
+  const visibleCampaigns = campaigns.filter(item =>
+    (!statusFilter || campaignStatus(item, now)[0] === statusFilter) &&
+    (item.title || "").toLowerCase().includes(query.trim().toLowerCase()));
   return (
-    <section className="rw-audience" aria-labelledby="rw-campaigns">
-      <div className="rw-audience-heading">
-        <h3 id="rw-campaigns">Voucher campaigns</h3>
-        <div className="k-row">
+    <section className="rw-campaigns" aria-labelledby="rw-campaigns">
+      <header className="rw-campaigns-header">
+        <div className="rw-campaigns-title">
+          <Ico kind="gift" tone="yellow" size={44} />
+          <div>
+            <h2 id="rw-campaigns">Voucher campaigns</h2>
+            <p>Set how students receive vouchers, manage approvals, and track redemptions.</p>
+          </div>
+        </div>
+        <div className="rw-campaigns-actions">
           <Button size="sm" variant="secondary" onClick={() => { setGroup(emptyGroup); setStudents([]); setStudentQuery(""); setGroupOpen(true); }}>Create group</Button>
-          <Button size="sm" variant="secondary" onClick={() => { setForm(empty); setStudents([]); setStudentQuery(""); setOpen(true); }}>Create campaign</Button>
+          <Button size="sm" icon="plus" onClick={() => { setForm(empty); setStudents([]); setStudentQuery(""); setOpen(true); }}>Create campaign</Button>
         </div>
+      </header>
+      {!vouchers.length && <p className="rw-campaigns-note">To create a campaign, create a Brand voucher and enable "Use in campaign pools only".</p>}
+      {loadError && <p className="rw-campaigns-note" role="alert">{loadError} <Button size="sm" variant="secondary" onClick={load}>Retry</Button></p>}
+      {!!campaigns.length && (
+        <div className="rw-campaigns-filter">
+          <Field label="Search campaigns" htmlFor="vc-search"><Input id="vc-search" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Campaign name" /></Field>
+          <Field label="Status" htmlFor="vc-status">
+            <Select id="vc-status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}>
+              <option value="">All statuses</option>
+              {["Live", "Scheduled", "Inactive", "Ended"].map(status => <option key={status}>{status}</option>)}
+            </Select>
+          </Field>
+        </div>
+      )}
+      {loading && <p className="rw-campaigns-note" role="status">Loading campaigns...</p>}
+      {!loading && !loadError && !visibleCampaigns.length && (
+        <p className="rw-campaigns-note">{campaigns.length ? "No campaigns match these filters." : "No campaigns yet."}</p>
+      )}
+      <div className="rw-campaigns-grid">
+        {visibleCampaigns.map(item => {
+          const [status, tone] = campaignStatus(item, now);
+          const approval = item.approval;
+          const brandsApproved = approval?.brandApprovals?.length || 0;
+          const brandsRequired = approval?.requiredBrands?.length || 0;
+          const internalPending = approval?.internalRequired && approval.internalState !== "approved";
+          const brandPending = approval?.brandRequired && brandsApproved < brandsRequired;
+          return (
+            <article className="rw-campaign-card" key={item._id}>
+              <div className="rw-campaign-card-head">
+                <h3>{item.title}</h3>
+                <Pill tone={tone}>{status}</Pill>
+              </div>
+              <p className="rw-campaign-meta">{distributionLabels[item.distribution || "open"]} &middot; {scopeLabels[item.scope || "single"]}</p>
+              {(item.startsAt || item.endsAt) && <p className="rw-campaign-meta">
+                {item.startsAt ? `Opens ${campaignDate.format(new Date(item.startsAt))}` : ""}
+                {item.startsAt && item.endsAt ? " · " : ""}
+                {item.endsAt ? `Closes ${campaignDate.format(new Date(item.endsAt))}` : ""} (PKT)
+              </p>}
+              <dl className="rw-campaign-totals">
+                <div><dt>Issued</dt><dd>{Number(item.issued || 0).toLocaleString()}{item.issueLimit ? ` / ${item.issueLimit.toLocaleString()}` : ""}</dd></div>
+                <div><dt>Redeemed</dt><dd>{Number(item.redeemed || 0).toLocaleString()}</dd></div>
+              </dl>
+              {(approval?.internalRequired || approval?.brandRequired) && <div className="rw-campaign-approvals">
+                {approval.internalRequired && <Pill tone={internalPending ? "yellow" : "green"}>Internal {approval.internalState}</Pill>}
+                {approval.brandRequired && <Pill tone={brandPending ? "yellow" : "green"}>{brandsApproved}/{brandsRequired} brands approved</Pill>}
+              </div>}
+              <div className="rw-campaigns-actions rw-campaign-card-actions">
+                {internalPending && (
+                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => review(item, approval.internalState === "draft" ? "submit" : "approve")}>
+                    {approval.internalState === "draft" ? "Submit for review" : "Approve"}
+                  </Button>
+                )}
+                <Button size="sm" variant="secondary" disabled={busy} onClick={() => { setRange({ from: "", to: "" }); loadReport(item); }}>View report</Button>
+                <Button size="sm" variant="secondary" disabled={busy}
+                  onClick={() => toggle(item)}>{item.active ? "Pause" : "Activate"}</Button>
+              </div>
+            </article>
+          );
+        })}
       </div>
-      {!vouchers.length && <p className="k-hint">Create a Brand voucher and select “Use in campaign pools only” to make it available here.</p>}
-      {loadError && <p role="alert">{loadError} <Button size="sm" variant="secondary" onClick={load}>Retry</Button></p>}
-      {campaigns.map(item => (
-        <div className="rw-brand-row k-row" key={item._id}>
-          <strong>{item.title}</strong>
-          <span>{item.issued} issued &middot; {item.redeemed} redeemed</span>
-          {item.approval?.internalRequired && <span>Internal {item.approval.internalState}</span>}
-          {item.approval?.brandRequired && <span>{item.approval.brandApprovals.length}/{item.approval.requiredBrands.length} brands approved</span>}
-          {item.approval?.internalRequired && item.approval.internalState !== "approved" && (
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => review(item, item.approval.internalState === "draft" ? "submit" : "approve")}>
-              {item.approval.internalState === "draft" ? "Submit for review" : "Approve"}
-            </Button>
-          )}
-          <Button size="sm" variant="secondary" disabled={busy} onClick={() => { setRange({ from: "", to: "" }); loadReport(item); }}>View report</Button>
-          <Button size="sm" variant="secondary" disabled={busy} onClick={() => toggle(item)}>{item.active ? "Pause" : "Activate"}</Button>
-        </div>
-      ))}
       {open && (
         <Modal open title="Create voucher campaign" onClose={() => setOpen(false)}
           footer={<Button onClick={save} loading={busy}>Save campaign</Button>}>

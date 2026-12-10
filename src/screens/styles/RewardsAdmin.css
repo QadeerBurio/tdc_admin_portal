@@ -27,3 +27,19 @@
 .rw-brand-settings h4 { margin: 0; }
 .rw-brand-row { margin: 0; min-width: 0; border: 1px solid var(--line, #e9e0d5); border-radius: 12px; padding: 12px; }
 .rw-brand-row legend { padding: 0 6px; font-weight: 700; }
+
+.tdcp .rw-campaigns { display: grid; gap: 16px; margin-top: 24px; padding: clamp(16px, 3vw, 24px); background: var(--paper); border: 1px solid var(--line); border-radius: 22px; }
+.tdcp .rw-campaigns-header, .tdcp .rw-campaigns-title, .tdcp .rw-campaigns-actions, .tdcp .rw-campaign-card-head, .tdcp .rw-campaign-approvals { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.tdcp .rw-campaigns-header, .tdcp .rw-campaign-card-head { justify-content: space-between; }
+.tdcp .rw-campaigns-title h2, .tdcp .rw-campaign-card h3 { margin: 0; }
+.tdcp .rw-campaigns-title p, .tdcp .rw-campaign-meta { margin: 3px 0 0; color: var(--muted); }
+.tdcp .rw-campaigns-filter { display: grid; grid-template-columns: minmax(0, 2fr) minmax(135px, 1fr); gap: 12px; max-width: 620px; }
+.tdcp .rw-campaigns-note { margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.tdcp .rw-campaigns-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr)); gap: 12px; }
+.tdcp .rw-campaign-card { display: grid; align-content: start; gap: 10px; padding: 16px; min-width: 0; border-radius: 16px; border: 1px solid var(--line); background: var(--card); overflow-wrap: anywhere; }
+.tdcp .rw-campaign-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 2px 0; }
+.tdcp .rw-campaign-totals > div { padding: 10px; background: var(--paper); border-radius: 10px; }
+.tdcp .rw-campaign-totals dt { color: var(--muted); font-size: 13px; }
+.tdcp .rw-campaign-totals dd { margin: 2px 0 0; font-size: 19px; font-weight: 700; }
+.tdcp .rw-campaign-card-actions { border-top: 1px solid var(--line); padding-top: 10px; }
+@media (max-width: 520px) { .tdcp .rw-campaigns-filter { grid-template-columns: 1fr; } }
