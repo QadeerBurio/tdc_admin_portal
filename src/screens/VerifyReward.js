@@ -7,6 +7,7 @@ import React, { useState, useContext, useEffect, useMemo, useCallback, useRef } 
 import { AuthContext } from "../context/AuthContext";
 import axios from "axios";
 import Ico from "../portal/Ico";
+import VoucherScanner from "./VoucherScanner";
 import { Button, Field, IconButton, Input, Select, Checkbox, SearchInput, Segmented, StatCard, Tabs, EmptyState, PageLoading, Pill } from "../portal/kit";
 import "./styles/VerifyReward.css";
 import { API_ORIGIN } from "../config/api";
@@ -35,6 +36,7 @@ const VerifyReward = () => {
   const [billAmount, setBillAmount] = useState("");
   const [branchId, setBranchId] = useState("");
   const [dineIn, setDineIn] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const [lookup, setLookup] = useState(null);
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
@@ -105,8 +107,8 @@ const VerifyReward = () => {
     ? (benefit.kind === "percent" ? Math.min(Math.round(eligiblePaisa * benefit.value / 100), (benefit.maxDiscountAmount ?? Infinity) * 100) : benefit.kind === "amount" ? Math.min(paisa, benefit.value * 100) : 0) / 100
     : null;
 
-  const handleLookup = async () => {
-    if (!code.trim() || loading || actionLoading) return;
+  const handleLookup = useCallback(async (qr) => {
+    if ((!qr && !code.trim()) || loading || actionLoading) return;
     setLoading(true);
     setError(null);
     setLookup(null);
@@ -116,7 +118,7 @@ const VerifyReward = () => {
     try {
       const res = await axios.post(
         `${API_BASE}/engagement/brand/redemptions/lookup`,
-        { code: code.trim().toUpperCase() },
+        qr ? { qr } : { code: code.trim().toUpperCase() },
         { headers: { Authorization: `Bearer ${token}` } }
       );
       setBranchId("");
@@ -128,7 +130,9 @@ const VerifyReward = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [actionLoading, code, loading, token]);
+
+  const scanVoucher = useCallback((qr) => { setScanning(false); handleLookup(qr); }, [handleLookup]);
 
   const handleUse = async () => {
     if (loading || actionLoading || !lookup?.valid || !lookup?.redemption?._id || !voucherReady || (needsBill && !canUseBill)) return;
@@ -138,7 +142,7 @@ const VerifyReward = () => {
     try {
       const res = await axios.post(
         `${API_BASE}/engagement/brand/redemptions/${lookup.redemption._id}/use`,
-        { ...(needsBill ? { billAmount: billNumber } : {}), ...(voucher ? { branchId, dineIn } : {}) },
+        { ...(needsBill ? { billAmount: billNumber } : {}), ...(voucher ? { branchId, dineIn } : {}), confirmation: lookup.confirmation },
         { headers: { Authorization: `Bearer ${token}` } }
       );
       setSuccess({ ...res.data, rewardTitle: lookup.redemption.reward?.title });
@@ -244,6 +248,8 @@ const VerifyReward = () => {
         <div className="vr-layout">
           <section className="k-card vr-panel" aria-labelledby="vr-check-title">
             <h2 id="vr-check-title">Check a reward code</h2>
+            {scanning && <VoucherScanner onScan={scanVoucher} onClose={() => setScanning(false)} />}
+            <Button type="button" icon="qr" onClick={() => setScanning(true)} disabled={loading || actionLoading}>Scan voucher QR</Button>
             <form className="vr-form" onSubmit={(event) => { event.preventDefault(); handleLookup(); }}>
               <Field label="Reward code" htmlFor="vr-reward-code">
                 <Input id="vr-reward-code" ref={codeInput} className="vr-code-input" value={code}

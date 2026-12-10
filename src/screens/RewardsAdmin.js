@@ -38,7 +38,9 @@ function AudiencePicker({ label, selected, options, onChange }) {
 }
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const emptyVoucher = { totalStock: '', dailyCap: '', minimumOrder: '', universityStock: {}, branchIds: [], weekdays: [], startTime: '', endTime: '', dineInOnly: false };
+const toPakistanInput = value => value ? new Date(Date.parse(value) + 5 * 3600000).toISOString().slice(0, 16) : '';
+const fromPakistanInput = value => value ? `${value}:00+05:00` : undefined;
+const emptyVoucher = { claimStartsAt: '', claimEndsAt: '', hardEndsAt: '', blackoutDates: '',  totalStock: '', dailyCap: '', minimumOrder: '', universityStock: {}, branchIds: [], weekdays: [], startTime: '', endTime: '', dineInOnly: false };
 
 const KINDS = ['promo_code', 'brand_perk', 'tdc_card_discount'];
 const STATUS_TONE = { active: 'yellow', used: 'ink', expired: 'sand', cancelled: 'red' };
@@ -194,7 +196,10 @@ export default function RewardsAdmin() {
         limit: row.perUserLimit ?? '', terms: row.terms || '',
       }])),
       voucherType: !!r.voucher,
-      voucher: r.voucher ? { ...emptyVoucher, ...r.voucher, universityStock: Object.fromEntries((r.voucher.universityStock || []).map(row => [row.university, row.stock])) } : emptyVoucher,
+      voucher: r.voucher ? { ...emptyVoucher, ...r.voucher,
+        claimStartsAt: toPakistanInput(r.voucher.claimStartsAt), claimEndsAt: toPakistanInput(r.voucher.claimEndsAt),
+        hardEndsAt: toPakistanInput(r.voucher.hardEndsAt), blackoutDates: (r.voucher.blackoutDates || []).join(', '),
+        universityStock: Object.fromEntries((r.voucher.universityStock || []).map(row => [row.university, row.stock])) } : emptyVoucher,
       redemptionMode: r.redemptionMode || 'shared',
       genders: r.audience?.genders || [],
       audience: r.recipientStudent || Object.entries(r.audience || {}).some(([key, values]) => !(r.voucher && key === 'genders') && Array.isArray(values) && values.length) ? 'targeted' : 'all',
@@ -258,8 +263,9 @@ export default function RewardsAdmin() {
   const save = async () => {
     if (saving) return;
     if (!form.title.trim()) return toast('Enter a reward title.', 'bad');
-    const costPoints = form.claimMode === 'free' ? 0 : Number(form.costPoints);
-    if (form.claimMode === 'points' && (!Number.isSafeInteger(costPoints) || costPoints < 1)) return toast('Enter a positive whole number of points.', 'bad');
+    const qrVoucher = form.voucherType && (!editing || editing.voucher?.version === 2);
+    const costPoints = qrVoucher || form.claimMode === 'free' ? 0 : Number(form.costPoints);
+    if (!qrVoucher && form.claimMode === 'points' && (!Number.isSafeInteger(costPoints) || costPoints < 1)) return toast('Enter a positive whole number of points.', 'bad');
     if (!imageFile && form.image && !/^https:\/\//i.test(form.image.trim())) return toast('Enter an image link starting with https://.', 'bad');
     if (missingTarget) return toast('Select at least one student, university, city or gender.', 'bad');
     if (form.brandScope === 'selected' && !form.brands.length) return toast('Select at least one brand.', 'bad');
@@ -320,7 +326,9 @@ export default function RewardsAdmin() {
           universityStock.reduce((sum, row) => sum + row.stock, 0) !== totalStock)) {
         return toast('University allocations must be positive and add up to total stock.', 'bad');
       }
-      voucher = { ...form.voucher, totalStock, universityStock,
+      voucher = { ...form.voucher, ...(!editing ? { version: 2 } : {}), totalStock, universityStock,
+        claimStartsAt: fromPakistanInput(form.voucher.claimStartsAt), claimEndsAt: fromPakistanInput(form.voucher.claimEndsAt),
+        hardEndsAt: fromPakistanInput(form.voucher.hardEndsAt), blackoutDates: form.voucher.blackoutDates.split(',').map(value => value.trim()).filter(Boolean),
         minimumOrder: form.benefitKind === 'percent' || !form.voucher.minimumOrder ? undefined : Number(form.voucher.minimumOrder),
         dailyCap: form.voucher.dailyCap === '' || form.voucher.dailyCap == null ? undefined : Number(form.voucher.dailyCap) };
     }
@@ -330,7 +338,7 @@ export default function RewardsAdmin() {
       description: form.description || '',
       image: form.image.trim(),
       costPoints,
-      claimMode: form.claimMode,
+      claimMode: qrVoucher ? 'free' : form.claimMode,
       benefit,
       audience,
       stock: form.stock === '' ? null : Number(form.stock),
@@ -675,11 +683,11 @@ export default function RewardsAdmin() {
               </Field>
             )}
             <Field label="Claim cost" htmlFor="rw-claim">
-              <Select id="rw-claim" value={form.claimMode} onChange={e => setForm({ ...form, claimMode: e.target.value })}>
+              <Select id="rw-claim" value={form.voucherType && (!editing || editing.voucher?.version === 2) ? "free" : form.claimMode} disabled={form.voucherType && (!editing || editing.voucher?.version === 2)} onChange={e => setForm({ ...form, claimMode: e.target.value })}>
                 <option value="points">Crew Points</option><option value="free">Free to claim</option>
               </Select>
             </Field>
-            {form.claimMode === 'points' && (
+            {form.claimMode === 'points' && !(form.voucherType && (!editing || editing.voucher?.version === 2)) && (
               <Field label="Points cost" htmlFor="rw-cost">
                 <Input id="rw-cost" type="number" min={1} step={1} value={form.costPoints} onChange={e => setForm({ ...form, costPoints: e.target.value })} />
               </Field>
@@ -724,6 +732,20 @@ export default function RewardsAdmin() {
               <Dropdown id="rw-voucher-branches" multiple searchable value={form.voucher.branchIds} onChange={ids => setVoucher('branchIds', ids)}
                 options={(audienceOptions.branches || []).map(branch => ({ value: branch._id, label: branch.name }))} />
             </Field>
+            <div className="rw-two">
+              {[
+                ['claimStartsAt', 'Claim window opens'],
+                ['claimEndsAt', 'Claim window closes'],
+                ['hardEndsAt', 'Final redemption deadline'],
+              ].map(([key, label]) => (
+                <Field key={key} label={label} htmlFor={`rw-voucher-${key}`} hint="Optional, Pakistan time">
+                  <Input id={`rw-voucher-${key}`} type="datetime-local" value={form.voucher[key]} onChange={event => setVoucher(key, event.target.value)} />
+                </Field>
+              ))}
+            </div>
+            <Field label="Blackout dates" htmlFor="rw-voucher-blackout" hint="Optional dates separated by commas, in YYYY-MM-DD format.">
+              <Input id="rw-voucher-blackout" value={form.voucher.blackoutDates} onChange={event => setVoucher('blackoutDates', event.target.value)} />
+            </Field>
             <Field label="Valid redemption days" htmlFor="rw-voucher-weekdays" hint="Leave blank for every day.">
               <Dropdown id="rw-voucher-weekdays" multiple value={form.voucher.weekdays.map(String)}
                 onChange={days => setVoucher('weekdays', days.map(Number))} options={WEEKDAYS.map((label, index) => ({ value: String(index), label }))} />
@@ -733,7 +755,7 @@ export default function RewardsAdmin() {
               <Field label="Until (Pakistan time)" htmlFor="rw-voucher-end"><Input id="rw-voucher-end" type="time" value={form.voucher.endTime || ''} onChange={event => setVoucher('endTime', event.target.value)} /></Field>
             </div>
             <Checkbox checked={form.voucher.dineInOnly} onChange={event => setVoucher('dineInOnly', event.target.checked)} label="Dine-in only" />
-            <p className="k-hint">Redeem through Verify Reward. Voucher discounts are used individually.</p>
+            <p className="k-hint">Use Verify Reward at the counter. New vouchers require a scan from the student app.</p>
             {audienceError && form.audience !== 'targeted' && <p className="k-hint" role="alert">{audienceError}</p>}
           </section>
         )}
