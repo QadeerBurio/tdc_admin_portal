@@ -51,6 +51,23 @@ test("what we keep: every record kept with its time limit (or none)", () => {
   expect(kept).toMatch(/verification documents.*90 days after your application is decided, or 180 days after you uploaded them if it's never decided/i);
   expect(kept).toMatch(/server logs and backups.*Meta and Sentry.*removed when they expire under our normal cycle/);
   expect((kept.match(/no time limit/g) || []).length).toBeGreaterThanOrEqual(5);
+  // feat/partner-delete: what employers and organizers leave behind, each with its period
+  expect(kept).toMatch(/Hiring fee records.*kept for 6 years for tax records, then deleted/);
+  expect(kept).toMatch(/organizer agreement.*kept for 6 years as proof of the terms, then deleted/);
+  expect(kept).toMatch(/Open refunds and disputes on paid events stay until they're settled/);
+  expect(kept).toMatch(/activity log.*your entries, and those of the workspaces you owned, are kept for 2 years, then deleted/);
+  expect(kept).not.toMatch(/activity log[^.]*no time limit/);
+  expect(kept).toMatch(/record of the deletion.*if a tdc admin deleted the account, the reason they gave/);
+});
+
+test("employer and organizer accounts: everything they created is deleted, upcoming events cancelled first", () => {
+  render(<DeleteAccount />);
+  const partners = document.getElementById("partners").nextElementSibling.textContent;
+  expect(partners).toMatch(/job posts are taken down.*company details and company verification with its documents/);
+  expect(partners).toMatch(/Interviews still to come are cancelled and open job offers withdrawn.*are told/);
+  expect(partners).toMatch(/upcoming events are cancelled first and everyone registered is told/);
+  expect(partners).toMatch(/workspace, its drafts, its team and its invites.*deleted; your team is told/);
+  expect(document.body.textContent).not.toMatch(/stay until you ask us to delete them/);
 });
 
 test("delete without the app: email → code → the code + \"delete my account\" → deleted (signed out, no auth header)", async () => {
