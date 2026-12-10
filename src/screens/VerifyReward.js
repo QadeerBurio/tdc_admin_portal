@@ -8,6 +8,7 @@ import { AuthContext } from "../context/AuthContext";
 import axios from "axios";
 import Ico from "../portal/Ico";
 import BrandVoucherOverview from "./BrandVoucherOverview";
+import VoucherCounterQr from "./VoucherCounterQr";
 import VoucherScanner from "./VoucherScanner";
 import { Button, Field, IconButton, Input, Select, Checkbox, SearchInput, Segmented, StatCard, Tabs, EmptyState, PageLoading, Pill } from "../portal/kit";
 import "./styles/VerifyReward.css";
@@ -42,6 +43,7 @@ const VerifyReward = () => {
   const [dineIn, setDineIn] = useState(false);
   const [basket, setBasket] = useState({});
   const setBasketField = (field, value) => setBasket(previous => ({ ...previous, [field]: value }));
+  const [showCounter, setShowCounter] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [lookup, setLookup] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -167,6 +169,8 @@ const VerifyReward = () => {
 
   const scanVoucher = useCallback((qr) => { setScanning(false); handleLookup(qr); }, [handleLookup]);
 
+  const receiveCounterScan = useCallback(qr => { setShowCounter(false); handleLookup(qr); }, [handleLookup]);
+
   const handleUse = async () => {
     if (loading || actionLoading || !lookup?.valid || !lookup?.redemption?._id || !voucherReady || (needsBill && !canUseBill)) return;
     setActionLoading(true);
@@ -285,8 +289,12 @@ const VerifyReward = () => {
         <div className="vr-layout">
           <section className="k-card vr-panel" aria-labelledby="vr-check-title">
             <h2 id="vr-check-title">Check a reward code</h2>
+            {showCounter && <VoucherCounterQr token={token} onScan={receiveCounterScan} onClose={() => setShowCounter(false)} />}
+            <div className="k-row">
+              <Button type="button" icon="qr" onClick={() => setShowCounter(true)} disabled={loading || actionLoading}>Show counter QR</Button>
             {scanning && <VoucherScanner onScan={scanVoucher} onClose={() => setScanning(false)} />}
-            <Button type="button" icon="qr" onClick={() => setScanning(true)} disabled={loading || actionLoading}>Scan voucher QR</Button>
+            <Button type="button" icon="qr" onClick={() => setScanning(true)} disabled={loading || actionLoading}>Scan student redemption QR</Button>
+            </div>
             <form className="vr-form" onSubmit={(event) => { event.preventDefault(); handleLookup(); }}>
               <Field label="Reward code" htmlFor="vr-reward-code">
                 <Input id="vr-reward-code" ref={codeInput} className="vr-code-input" value={code}

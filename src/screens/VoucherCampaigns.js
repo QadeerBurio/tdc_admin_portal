@@ -31,7 +31,7 @@ export default function VoucherCampaigns({ vouchers }) {
   const [students, setStudents] = useState([]);
   const [form, setForm] = useState(empty);
   const [open, setOpen] = useState(false);
-  const [eventQr, setEventQr] = useState("");
+  const [eventQr, setEventQr] = useState(null);
   const [report, setReport] = useState(null);
   const [reportCampaign, setReportCampaign] = useState(null);
   const [range, setRange] = useState({ from: "", to: "" });
@@ -69,23 +69,13 @@ export default function VoucherCampaigns({ vouchers }) {
     return () => { clearTimeout(timer); controller.abort(); };
   }, [open, groupOpen, group.kind, studentQuery]);
 
-  useEffect(() => {
-    let current = true;
-    setEventQr("");
-    const code = form.unlockCode.trim().toUpperCase();
-    if (form.distribution === "event_qr" && /^[A-Z0-9-]{6,40}$/.test(code)) {
-      QRCode.toDataURL(`tdc-voucher-event:${code}`, { width: 340, margin: 3 })
-        .then(url => { if (current) setEventQr(url); }).catch(() => {});
-    }
-    return () => { current = false; };
-  }, [form.distribution, form.unlockCode]);
 
   const set = (key, value) => setForm(previous => ({ ...previous, [key]: value }));
   async function save() {
     if (busy) return;
     setBusy(true);
     try {
-      await engagementApi.createVoucherCampaign({
+      const created = await engagementApi.createVoucherCampaign({
         title: form.title, description: form.description, scope: form.scope, distribution: form.distribution, unlockCode: form.unlockCode, strategy: form.strategy, active: form.active,
         trigger: form.distribution === "auto" ? {
           kind: form.triggerKind,
@@ -106,6 +96,12 @@ export default function VoucherCampaigns({ vouchers }) {
         pool: form.pool.map(reward => ({ reward, weight: Number(form.weights[reward] || 1), group: form.poolGroups[reward] || undefined })),
       });
       setOpen(false);
+      if (created.distribution === "event_qr") {
+        try {
+          const url = await QRCode.toDataURL(`tdc-voucher-event:${created._id}:${form.unlockCode.trim().toUpperCase()}`, { width: 400, margin: 3 });
+          setEventQr({ url, title: created.title });
+        } catch { toast("Campaign saved. Could not generate the event QR.", "bad"); }
+      }
       await load();
     } catch (error) {
       toast(error?.response?.data?.message || "Could not create the campaign.", "bad");
@@ -248,7 +244,7 @@ export default function VoucherCampaigns({ vouchers }) {
               <Input id="vc-unlock" value={form.unlockCode} maxLength={40} autoComplete="off" onChange={event => set("unlockCode", event.target.value)} />
             </Field>
           )}
-          {eventQr && <a href={eventQr} download="voucher-event-qr.png"><img src={eventQr} width={124} height={124} alt="Event claim QR" /> Download event QR</a>}
+          {form.distribution === "event_qr" && <p className="k-hint">The student claim QR is generated after saving. Students scan it from Rewards in the app.</p>}
           <Field label="Voucher scope" htmlFor="vc-scope">
             <Select id="vc-scope" value={form.scope} onChange={event => setForm({ ...form, scope: event.target.value, pool: [], strategy: "fixed" })}>
               <option value="single">Single voucher</option>
@@ -406,6 +402,14 @@ export default function VoucherCampaigns({ vouchers }) {
           <Checkbox label="Require a second admin to approve" checked={form.internalApproval} onChange={event => set("internalApproval", event.target.checked)} />
           <Checkbox label="Require approval from every participating brand" checked={form.brandApproval} onChange={event => set("brandApproval", event.target.checked)} />
           <Checkbox label="Enable claiming when no approvals are required" checked={form.active} onChange={event => set("active", event.target.checked)} />
+        </Modal>
+      )}
+      {eventQr && (
+        <Modal open title="Student claim QR" onClose={() => setEventQr(null)}
+          footer={<a className="k-btn" href={eventQr.url} download="voucher-event-qr.png">Download QR</a>}>
+          <h3>{eventQr.title}</h3>
+          <p>Display this at your event. Eligible students scan it in Rewards once the campaign is live.</p>
+          <img src={eventQr.url} width={250} height={250} alt="QR code for students to unlock this campaign" />
         </Modal>
       )}
       {reportCampaign && (
