@@ -145,8 +145,8 @@ listRewards: () =>
 listBrands: () =>
   api.get('/engagement/brands').then((r) => r.data),
 
-rewardAudienceOptions: () =>
-  api.get('/admin/engagement/reward-audience').then((r) => r.data),
+rewardAudienceOptions: (brandId) =>
+  api.get('/admin/engagement/reward-audience', { params: { brandId } }).then((r) => r.data),
 
 previewRewardAudience: (audience) =>
   api.post('/admin/engagement/reward-audience/preview', { audience }).then((r) => r.data),

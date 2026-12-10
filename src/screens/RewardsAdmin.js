@@ -37,6 +37,9 @@ function AudiencePicker({ label, selected, options, onChange }) {
   );
 }
 
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const emptyVoucher = { totalStock: '', dailyCap: '', minimumOrder: '', universityStock: {}, branchIds: [], weekdays: [], startTime: '', endTime: '', dineInOnly: false };
+
 const KINDS = ['promo_code', 'brand_perk', 'tdc_card_discount'];
 const STATUS_TONE = { active: 'yellow', used: 'ink', expired: 'sand', cancelled: 'red' };
 
@@ -84,6 +87,8 @@ export default function RewardsAdmin() {
     brandScope: 'all',
     brands: [],
     brandTerms: {},
+    voucherType: false,
+    voucher: emptyVoucher,
     redemptionMode: 'shared',
     genders: [],
     audience: 'all',
@@ -188,9 +193,11 @@ export default function RewardsAdmin() {
         maximum: row.benefit?.maxDiscountAmount ?? '', stock: row.stock ?? '',
         limit: row.perUserLimit ?? '', terms: row.terms || '',
       }])),
+      voucherType: !!r.voucher,
+      voucher: r.voucher ? { ...emptyVoucher, ...r.voucher, universityStock: Object.fromEntries((r.voucher.universityStock || []).map(row => [row.university, row.stock])) } : emptyVoucher,
       redemptionMode: r.redemptionMode || 'shared',
       genders: r.audience?.genders || [],
-      audience: r.recipientStudent || Object.values(r.audience || {}).some(values => Array.isArray(values) && values.length) ? 'targeted' : 'all',
+      audience: r.recipientStudent || Object.entries(r.audience || {}).some(([key, values]) => !(r.voucher && key === 'genders') && Array.isArray(values) && values.length) ? 'targeted' : 'all',
       students: r.audience?.students?.length ? r.audience.students : r.recipientStudent ? [r.recipientStudent] : [],
       universities: r.audience?.universities || [],
       cities: r.audience?.cities || [],
@@ -215,16 +222,21 @@ export default function RewardsAdmin() {
     setImageFile(file);
   };
 
+  const voucherBrand = form.voucherType ? form.brands[0] : undefined;
   useEffect(() => {
-    if (open && form.audience === 'targeted') {
-      engagementApi.rewardAudienceOptions().then(options => {
-        setAudienceOptions(options);
-        setAudienceError('');
-      }).catch(() => setAudienceError('Could not load universities and cities. Reopen the form to retry.'));
-    }
-  }, [open, form.audience]);
+    if (!open || (form.audience !== 'targeted' && !form.voucherType)) return;
+    let active = true;
+    engagementApi.rewardAudienceOptions(voucherBrand).then(options => {
+      if (!active) return;
+      setAudienceOptions(options);
+      setAudienceError('');
+    }).catch(() => { if (active) setAudienceError('Could not load universities, cities or branches. Reopen the form to retry.'); });
+    return () => { active = false; };
+  }, [open, form.audience, form.voucherType, voucherBrand]);
 
-  const audience = form.audience === 'all' ? { students: [], universities: [], cities: [] } : {
+  const setVoucher = (key, value) => setForm(previous => ({ ...previous, voucher: { ...previous.voucher, [key]: value } }));
+
+  const audience = form.audience === 'all' ? { students: [], universities: [], cities: [], genders: form.voucherType ? form.genders : [] } : {
     students: form.students.map(studentId), universities: form.universities, cities: form.cities, genders: form.genders,
   };
   const audienceKey = JSON.stringify(audience);
@@ -298,6 +310,21 @@ export default function RewardsAdmin() {
       }
     }
 
+    let voucher;
+    if (form.voucherType) {
+      if (form.brands.length !== 1 || !benefit) return toast('Choose one brand and a voucher offer.', 'bad');
+      const totalStock = Number(form.voucher.totalStock);
+      const universityStock = Object.entries(form.voucher.universityStock).map(([university, stock]) => ({ university, stock: Number(stock) }));
+      if (!Number.isSafeInteger(totalStock) || totalStock < 1) return toast('Enter a positive total voucher stock.', 'bad');
+      if (universityStock.length && (universityStock.some(row => !Number.isSafeInteger(row.stock) || row.stock < 1) ||
+          universityStock.reduce((sum, row) => sum + row.stock, 0) !== totalStock)) {
+        return toast('University allocations must be positive and add up to total stock.', 'bad');
+      }
+      voucher = { ...form.voucher, totalStock, universityStock,
+        minimumOrder: form.benefitKind === 'percent' || !form.voucher.minimumOrder ? undefined : Number(form.voucher.minimumOrder),
+        dailyCap: form.voucher.dailyCap === '' || form.voucher.dailyCap == null ? undefined : Number(form.voucher.dailyCap) };
+    }
+
     const payload = {
       title: form.title.trim(),
       description: form.description || '',
@@ -310,6 +337,7 @@ export default function RewardsAdmin() {
       perUserLimit: form.redemptionMode === 'per_brand' ? 1 : Number(form.perUserLimit || 1),
       redemptionMode: form.redemptionMode,
       brandTerms,
+      ...(voucher ? { voucher } : {}),
       validDays: Number(form.validDays || 30),
       kind: form.kind,
       active: !!form.active,
@@ -447,7 +475,7 @@ export default function RewardsAdmin() {
           <Input id="rw-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. 20% off at foo cafe" />
         </Field>
 
-        <Field label="description" htmlFor="rw-desc">
+        <Field label={form.voucherType ? "Additional voucher terms" : "Description"} htmlFor="rw-desc">
           <Textarea id="rw-desc" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="short line about the perk" />
         </Field>
 
@@ -500,9 +528,9 @@ export default function RewardsAdmin() {
                   options={audienceOptions.cities.map(city => ({ value: city, label: cityName(city) }))}
                   onChange={cities => setForm({ ...form, cities })} />
               </div>
-              <AudiencePicker label="Gender" selected={form.genders}
+              {!form.voucherType && <AudiencePicker label="Gender" selected={form.genders}
                 options={['Male', 'Female'].map(gender => ({ value: gender, label: gender }))}
-                onChange={genders => setForm({ ...form, genders })} />
+                onChange={genders => setForm({ ...form, genders })} />}
               {audienceError && <p className="k-hint" role="alert">{audienceError}</p>}
             </>
           )}
@@ -512,6 +540,17 @@ export default function RewardsAdmin() {
           </div>
         </section>
 
+        <Field label="Reward type" htmlFor="rw-voucher-type">
+          <Select id="rw-voucher-type" value={form.voucherType ? 'voucher' : 'campaign'} disabled={!!editing}
+            onChange={event => {
+              const voucherType = event.target.value === 'voucher';
+              setForm({ ...form, voucherType, brandScope: voucherType ? 'selected' : form.brandScope,
+                brands: voucherType ? form.brands.slice(0, 1) : form.brands, redemptionMode: 'shared', claimMode: voucherType ? 'free' : form.claimMode, validDays: voucherType ? 7 : 30 });
+            }}>
+            <option value="campaign">Reward campaign</option>
+            <option value="voucher">Brand voucher</option>
+          </Select>
+        </Field>
         <section className="rw-audience" aria-labelledby="rw-brands-title">
           <div className="rw-audience-heading">
             <Ico kind="store" tone="purple" size={32} />
@@ -519,13 +558,18 @@ export default function RewardsAdmin() {
           </div>
           <Field label="Brand access" htmlFor="rw-brand-scope">
             <Select id="rw-brand-scope" value={form.brandScope}
-              disabled={editing && form.redemptionMode === 'per_brand'}
+              disabled={form.voucherType || (editing && form.redemptionMode === 'per_brand')}
               onChange={event => setForm({ ...form, brandScope: event.target.value, redemptionMode: 'shared' })}>
               <option value="all">All brands</option>
               <option value="selected">Selected brands</option>
             </Select>
           </Field>
-          {form.brandScope === 'selected' ? (
+          {form.voucherType ? (
+            <Field label="Partner brand" htmlFor="rw-voucher-brand">
+              <Dropdown id="rw-voucher-brand" searchable disabled={!!editing} value={voucherBrand || ''} options={brandOptions}
+                onChange={brand => setForm({ ...form, brands: brand ? [brand] : [], voucher: { ...form.voucher, branchIds: [] } })} />
+            </Field>
+          ) : form.brandScope === 'selected' ? (
             <Field label="Eligible brands" htmlFor="rw-brands" hint="Select the brands that can accept this reward.">
               <Dropdown id="rw-brands" multiple searchable placeholder="Search and select brands"
                 value={form.brands} options={brandOptions} onChange={brands => setForm({ ...form, brands })} />
@@ -593,7 +637,7 @@ export default function RewardsAdmin() {
           {!imageFile && form.image && <img className="rw-img" src={form.image} alt="Reward preview" />}
         </section>
         {!editing && <p className="k-hint">{form.active
-          ? (form.audience === 'targeted' ? 'Only students matching this audience will be notified.' : 'All students will be notified.')
+          ? (Object.values(audience).some(values => values.length) || (form.voucherType && Object.keys(form.voucher.universityStock).length) ? 'Only students matching the reward audience will be notified.' : 'All students will be notified.')
           : 'Students will be notified when you activate this reward.'}</p>}
 
         <section className="rw-audience" aria-labelledby="rw-benefit-title">
@@ -626,7 +670,7 @@ export default function RewardsAdmin() {
             {form.benefitKind === 'percent' && (
               <Field label="Maximum discount (PKR)" htmlFor="rw-max-discount"
                 hint="Optional. Caps how much the student saves per redemption.">
-                <Input id="rw-max-discount" type="number" min={1} max={1000000} step={1} placeholder="No maximum"
+                <Input id="rw-max-discount" type="number" min={1} max={1000000} step={1} placeholder={form.voucherType ? "Default PKR 1,000" : "No maximum"}
                   value={form.maxDiscountAmount} onChange={e => setForm({ ...form, maxDiscountAmount: e.target.value })} />
               </Field>
             )}
@@ -642,14 +686,65 @@ export default function RewardsAdmin() {
             )}
           </div>
         </section>
+        {form.voucherType && (
+          <section className="rw-audience" aria-labelledby="rw-voucher-rules">
+            <h3 id="rw-voucher-rules">Voucher stock and redemption rules</h3>
+            <Field label="Eligible gender" htmlFor="rw-voucher-gender">
+              <Select id="rw-voucher-gender" value={form.genders.length === 1 ? form.genders[0] : ""}
+                onChange={event => setForm({ ...form, genders: event.target.value ? [event.target.value] : [] })}>
+                <option value="">All</option>
+                <option value="Female">Female only</option>
+                <option value="Male">Male only</option>
+              </Select>
+            </Field>
+            <div className="rw-two">
+              <Field label="Total voucher stock" htmlFor="rw-voucher-stock" hint={editing ? `${editing.stats?.stockLeft ?? 0} vouchers currently left` : undefined}>
+                <Input id="rw-voucher-stock" type="number" min={1} value={form.voucher.totalStock} onChange={event => setVoucher('totalStock', event.target.value)} />
+              </Field>
+              <Field label="Daily claim cap" htmlFor="rw-voucher-cap" hint="Optional. Resets at midnight Pakistan time.">
+                <Input id="rw-voucher-cap" type="number" min={1} value={form.voucher.dailyCap ?? ''} onChange={event => setVoucher('dailyCap', event.target.value)} />
+              </Field>
+            </div>
+            {form.benefitKind !== 'percent' && (
+              <Field label="Minimum order (PKR)" htmlFor="rw-voucher-minimum">
+                <Input id="rw-voucher-minimum" type="number" min={1} value={form.voucher.minimumOrder ?? ''} onChange={event => setVoucher('minimumOrder', event.target.value)} />
+              </Field>
+            )}
+            <p className="k-hint">Optional. If you split stock by university, allocations must add up to total stock and only students at those universities can claim.</p>
+            <AudiencePicker label="University allocations" selected={Object.keys(form.voucher.universityStock)}
+              options={audienceOptions.universities.map(item => ({ value: item._id, label: item.name }))}
+              onChange={ids => setVoucher('universityStock', Object.fromEntries(ids.map(id => [id, form.voucher.universityStock[id] ?? ''])))} />
+            {Object.entries(form.voucher.universityStock).map(([id, stock], index) => (
+              <Field key={id} label={audienceOptions.universities.find(item => item._id === id)?.name || 'University allocation'} htmlFor={`rw-voucher-university-${index}`}>
+                <Input id={`rw-voucher-university-${index}`} type="number" min={1} value={stock}
+                  onChange={event => setVoucher('universityStock', { ...form.voucher.universityStock, [id]: event.target.value })} />
+              </Field>
+            ))}
+            <Field label="Valid branches" htmlFor="rw-voucher-branches" hint="Leave blank to accept at any branch of this brand.">
+              <Dropdown id="rw-voucher-branches" multiple searchable value={form.voucher.branchIds} onChange={ids => setVoucher('branchIds', ids)}
+                options={(audienceOptions.branches || []).map(branch => ({ value: branch._id, label: branch.name }))} />
+            </Field>
+            <Field label="Valid redemption days" htmlFor="rw-voucher-weekdays" hint="Leave blank for every day.">
+              <Dropdown id="rw-voucher-weekdays" multiple value={form.voucher.weekdays.map(String)}
+                onChange={days => setVoucher('weekdays', days.map(Number))} options={WEEKDAYS.map((label, index) => ({ value: String(index), label }))} />
+            </Field>
+            <div className="rw-two">
+              <Field label="From (Pakistan time)" htmlFor="rw-voucher-start"><Input id="rw-voucher-start" type="time" value={form.voucher.startTime || ''} onChange={event => setVoucher('startTime', event.target.value)} /></Field>
+              <Field label="Until (Pakistan time)" htmlFor="rw-voucher-end"><Input id="rw-voucher-end" type="time" value={form.voucher.endTime || ''} onChange={event => setVoucher('endTime', event.target.value)} /></Field>
+            </div>
+            <Checkbox checked={form.voucher.dineInOnly} onChange={event => setVoucher('dineInOnly', event.target.checked)} label="Dine-in only" />
+            <p className="k-hint">Redeem through Verify Reward. Voucher discounts are used individually.</p>
+            {audienceError && form.audience !== 'targeted' && <p className="k-hint" role="alert">{audienceError}</p>}
+          </section>
+        )}
         <div className="rw-two">
-          <Field label="remaining stock (empty = ∞)" htmlFor="rw-stock">
+          {!form.voucherType && <Field label="remaining stock (empty = ∞)" htmlFor="rw-stock">
             <Input id="rw-stock" type="number" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} />
-          </Field>
+          </Field>}
           <Field label="per-user limit" htmlFor="rw-limit">
             <Input id="rw-limit" type="number" disabled={form.redemptionMode === 'per_brand'} value={form.redemptionMode === 'per_brand' ? 1 : form.perUserLimit} onChange={(e) => setForm({ ...form, perUserLimit: e.target.value })} />
           </Field>
-          <Field label="valid days" htmlFor="rw-days">
+          <Field label="Days until code expires after claim" htmlFor="rw-days">
             <Input id="rw-days" type="number" value={form.validDays} onChange={(e) => setForm({ ...form, validDays: e.target.value })} />
           </Field>
         </div>
@@ -664,7 +759,7 @@ export default function RewardsAdmin() {
           </Select>
         </Field>
 
-        <Checkbox checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} label={<b>active (visible to students)</b>} />
+        <Checkbox checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} label={<b>{form.active ? "Active" : "Paused"}</b>} />
       </Modal>
 
       {/* redemptions */}
@@ -758,6 +853,7 @@ const RewardCard = ({
             : 'sold out'}
         </Pill>
         <Pill tone="sand">{r.redemptionMode === 'per_brand' ? '1 use per brand' : `limit ${r.perUserLimit}/user`}</Pill>
+        {r.voucher && <Pill tone="sand">{r.stats?.stockLeft ?? 0} of {r.voucher.totalStock} vouchers left</Pill>}
         <Pill tone="sand">{r.validDays}d valid</Pill>
         <Pill tone={r.active ? 'yellow' : 'sand'} dot>{r.active ? 'active' : 'inactive'}</Pill>
       </div>

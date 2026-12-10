@@ -7,7 +7,7 @@ import React, { useState, useContext, useEffect, useMemo, useCallback, useRef } 
 import { AuthContext } from "../context/AuthContext";
 import axios from "axios";
 import Ico from "../portal/Ico";
-import { Button, Field, IconButton, Input, SearchInput, Segmented, StatCard, Tabs, EmptyState, PageLoading, Pill } from "../portal/kit";
+import { Button, Field, IconButton, Input, Select, Checkbox, SearchInput, Segmented, StatCard, Tabs, EmptyState, PageLoading, Pill } from "../portal/kit";
 import "./styles/VerifyReward.css";
 import { API_ORIGIN } from "../config/api";
 
@@ -33,6 +33,8 @@ const VerifyReward = () => {
   // Verify state
   const [code, setCode] = useState("");
   const [billAmount, setBillAmount] = useState("");
+  const [branchId, setBranchId] = useState("");
+  const [dineIn, setDineIn] = useState(false);
   const [lookup, setLookup] = useState(null);
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
@@ -89,15 +91,18 @@ const VerifyReward = () => {
   }, [isBrand, token, loadStats, loadHistory]);
 
   const benefit = lookup?.redemption?.reward?.benefit;
-  const needsBill = benefit?.kind === "percent" || benefit?.kind === "amount";
+  const voucher = lookup?.redemption?.reward?.voucher;
+  const voucherReady = (!voucher?.branchIds?.length || !!branchId) && (!voucher?.dineInOnly || dineIn);
+  const needsBill = benefit?.kind === "percent" || benefit?.kind === "amount" || voucher?.minimumOrder != null;
+  const minimumOrder = benefit?.minBillAmount ?? voucher?.minimumOrder;
   const billNumber = Number(billAmount);
   const paisa = Math.round(billNumber * 100);
   const validBill = Number.isSafeInteger(paisa) && billNumber === paisa / 100 && paisa > 0 && paisa <= 100000000;
   const eligiblePaisa = benefit?.maxBillAmount != null ? Math.min(paisa, benefit.maxBillAmount * 100) : paisa;
-  const belowMinimum = validBill && benefit?.minBillAmount != null && paisa < benefit.minBillAmount * 100;
+  const belowMinimum = validBill && minimumOrder != null && paisa < minimumOrder * 100;
   const canUseBill = validBill && !belowMinimum;
   const discount = needsBill && canUseBill
-    ? (benefit.kind === "percent" ? Math.min(Math.round(eligiblePaisa * benefit.value / 100), (benefit.maxDiscountAmount ?? Infinity) * 100) : Math.min(paisa, benefit.value * 100)) / 100
+    ? (benefit.kind === "percent" ? Math.min(Math.round(eligiblePaisa * benefit.value / 100), (benefit.maxDiscountAmount ?? Infinity) * 100) : benefit.kind === "amount" ? Math.min(paisa, benefit.value * 100) : 0) / 100
     : null;
 
   const handleLookup = async () => {
@@ -114,6 +119,8 @@ const VerifyReward = () => {
         { code: code.trim().toUpperCase() },
         { headers: { Authorization: `Bearer ${token}` } }
       );
+      setBranchId("");
+      setDineIn(false);
       setLookup(res.data);
     } catch (e) {
       const data = e?.response?.data;
@@ -124,14 +131,14 @@ const VerifyReward = () => {
   };
 
   const handleUse = async () => {
-    if (loading || actionLoading || !lookup?.valid || !lookup?.redemption?._id || (needsBill && !canUseBill)) return;
+    if (loading || actionLoading || !lookup?.valid || !lookup?.redemption?._id || !voucherReady || (needsBill && !canUseBill)) return;
     setActionLoading(true);
     setError(null);
 
     try {
       const res = await axios.post(
         `${API_BASE}/engagement/brand/redemptions/${lookup.redemption._id}/use`,
-        needsBill ? { billAmount: billNumber } : {},
+        { ...(needsBill ? { billAmount: billNumber } : {}), ...(voucher ? { branchId, dineIn } : {}) },
         { headers: { Authorization: `Bearer ${token}` } }
       );
       setSuccess({ ...res.data, rewardTitle: lookup.redemption.reward?.title });
@@ -297,11 +304,27 @@ const VerifyReward = () => {
                 )}
 
                 {!!lookup.redemption?.reward?.terms && <p>{lookup.redemption.reward.terms}</p>}
+                {lookup.valid && voucher && (
+                  <section className="vr-bill" aria-label="Voucher rules">
+                    <p>Apply this voucher by itself.</p>
+                    {!!voucher.weekdays?.length && <p>Valid days {voucher.weekdays.map(day => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][day]).join(", ")}</p>}
+                    {!!voucher.startTime && <p>{voucher.startTime}?{voucher.endTime} Pakistan time</p>}
+                    {!!voucher.branchIds?.length && (
+                      <Field label="Redemption branch" htmlFor="vr-voucher-branch">
+                        <Select id="vr-voucher-branch" value={branchId} onChange={event => setBranchId(event.target.value)}>
+                          <option value="">Choose a branch</option>
+                          {(voucher.branches || []).map(branch => <option key={branch._id} value={branch._id}>{branch.name}</option>)}
+                        </Select>
+                      </Field>
+                    )}
+                    {voucher.dineInOnly && <Checkbox checked={dineIn} onChange={event => setDineIn(event.target.checked)} label="I confirm this is a dine-in order" />}
+                  </section>
+                )}
                 {lookup.valid && needsBill && (
                   <section className="vr-bill" aria-labelledby="vr-bill-title">
                     <h3 id="vr-bill-title">Bill breakdown</h3>
-                    <Field label="Original bill (PKR)" htmlFor="vr-bill" hint={benefit.minBillAmount != null
-                    ? `Minimum bill: ${money(benefit.minBillAmount)}. The discount applies to the full bill.`
+                    <Field label="Original bill (PKR)" htmlFor="vr-bill" hint={minimumOrder != null
+                    ? `Minimum order: ${money(minimumOrder)}.`
                     : benefit.maxBillAmount != null
                     ? `The discount applies to the first ${money(benefit.maxBillAmount)} of this bill.`
                     : "Enter the amount before applying this reward."}>
@@ -309,7 +332,7 @@ const VerifyReward = () => {
                         placeholder="0.00" disabled={actionLoading} onChange={(event) => setBillAmount(event.target.value)} />
                     </Field>
                     {benefit.maxDiscountAmount != null && <p>Maximum discount {money(benefit.maxDiscountAmount)}</p>}
-                    {belowMinimum && <p role="alert">This bill is below the reward minimum of {money(benefit.minBillAmount)}.</p>}
+                    {belowMinimum && <p role="alert">This bill is below the reward minimum of {money(minimumOrder)}.</p>}
                     <dl className="vr-bill-totals">
                       <div><dt>Reward discount</dt><dd>{discount === null ? (belowMinimum ? "Below minimum" : "Enter bill") : money(discount)}</dd></div>
                       <div><dt>Amount due</dt><dd>{checkoutDue === null ? (belowMinimum ? "Below minimum" : "Enter bill") : money(checkoutDue)}</dd></div>
@@ -320,7 +343,7 @@ const VerifyReward = () => {
                 <div className="vr-actions">
                   <Button variant="secondary" disabled={actionLoading} onClick={handleReset}>{lookup.valid ? "Clear code" : "Try another code"}</Button>
                   {lookup.valid && (
-                    <Button icon="check" onClick={handleUse} loading={actionLoading} disabled={needsBill && !canUseBill}>Mark as used</Button>
+                    <Button icon="check" onClick={handleUse} loading={actionLoading} disabled={!voucherReady || (needsBill && !canUseBill)}>Mark as used</Button>
                   )}
                 </div>
               </section>
