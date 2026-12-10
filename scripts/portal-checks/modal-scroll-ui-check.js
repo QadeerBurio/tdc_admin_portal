@@ -1,6 +1,6 @@
 // node modal-scroll-ui-check.js <buildDir>    (or: node scripts/portal-checks/run.js)
 // Modals scroll (fix/modal-scroll), against a mock API, at desktop and phone size:
-// - metrics page -> "engagement details" -> a metric's details: a long user list (150 rows, a wide table)
+// - overview -> metrics -> "engagement details" (tabs of overview since owner 5861941) -> a metric's details: a long user list (150 rows, a wide table)
 // - the modal fits the screen (100dvh minus a margin; full screen on a phone); header and footer stay put
 // - only the body scrolls: mouse wheel (desktop) / touch swipe (phone) and keys (End, Page Up, Home) reach the last
 //   row, which is then fully visible; wide tables scroll sideways inside the modal, the page never does
@@ -92,7 +92,7 @@ http.createServer((q, s) => {
     await ev(`localStorage.setItem("token","mock-token"); localStorage.setItem("user", JSON.stringify(${JSON.stringify(admin)})); true`);
     await go(pg, `http://127.0.0.1:${WEB}/admin`);
     await sleep(2500);
-    await ev(`document.querySelector('.tdcp-nav [data-page="engagement_metrics"]')?.click(); true`);
+    await ev(`document.querySelector('.tdcp-nav [data-page="business_overview"]')?.click(); true`);
     await sleep(1500);
     await ev(`[...document.querySelectorAll("[role=tab]")].find((x) => x.innerText.trim().toLowerCase() === "engagement details")?.click(); true`);
     await pg.waitFor(`[...document.querySelectorAll("button, [role=button]")].some((x) => /total profiles/.test(x.innerText))`, { label: "the engagement cards" });

@@ -1,6 +1,7 @@
 // node --experimental-websocket admin-actions-ui-check.js <buildDir>    (or: node scripts/portal-checks/run.js)
 // The admin "admin actions" page (unified admin action log, read-only) against a mock API:
-// - the menu item (section "oversight") shows only when /api/admin/actions answers; hidden when it 404s;
+// - a tab of the overview page (owner 5861941: no longer a menu item) shown only when /api/admin/actions answers;
+//   hidden when it 404s;
 // - rows: time, admin, action, target, changed fields (before → after) and reason;
 // - filters go to the server as query parameters (area prefix "loyalty.*", admin, target, Karachi dates);
 // - "load more" sends the cursor and appends; the page never writes (no POST / PATCH / PUT / DELETE).
@@ -74,9 +75,12 @@ const AXE = fs.readFileSync(require.resolve("axe-core/axe.min.js", { paths: [pat
   const setSel = (id, v) => pg.evaluate(`(() => { const el = document.getElementById(${JSON.stringify(id)}); Object.getOwnPropertyDescriptor(el.tagName === "SELECT" ? HTMLSelectElement.prototype : HTMLInputElement.prototype, "value").set.call(el, ${JSON.stringify(v)}); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); return true; })()`);
   const lastList = () => [...calls].reverse().find((c) => c.k === "GET /api/admin/actions" && c.q.limit !== "1");
 
+  const overviewTab = (label) => pg.evaluate(`[...document.querySelectorAll('[data-screen="admin-metrics"] [role=tab]')].some((x) => x.innerText.trim() === ${JSON.stringify(label)})`);
   await go(pg, `http://127.0.0.1:${WEB}/admin`);
   await sleep(3000);
-  check("menu: 'admin actions' under general", (await pg.evaluate(`document.querySelector('.tdcp-nav [data-group="general"] [data-page="admin_actions"]') !== null`)) && (await click(/^admin actions$/i)));
+  await pg.evaluate(`document.querySelector('.tdcp-nav [data-page="business_overview"]').click(); true`);
+  await sleep(1500);
+  check("'admin actions' is a tab of overview (not a menu item)", (await pg.evaluate(`document.querySelector('.tdcp-nav [data-page="admin_actions"]') === null`)) && (await overviewTab("admin actions")) && (await click(/^admin actions$/i)));
   await sleep(2000);
   let t = await text();
   check("rows: time, admin, action, target, changes, reason", ["Ayesha Admin", "Bilal Admin", "loyalty.program.update", "LoyaltyProgram", "adminMaxDiscountPct: null → 20", "too generous for the pilot", "status: open → decided", "decision: – → upheld"].every((w) => t.includes(w)), t.replace(/\n/g, " | ").slice(0, 300));
@@ -105,11 +109,13 @@ const AXE = fs.readFileSync(require.resolve("axe-core/axe.min.js", { paths: [pat
   check("clear: back to every action", !(lastList()?.q.action) && (await pg.evaluate(`document.querySelectorAll("[data-action-row]").length`)) === 3);
   check("the page never writes", !calls.some((c) => c.k.includes("/admin/actions") && !c.k.startsWith("GET")));
 
-  // not on the server yet: the menu item stays hidden
+  // not on the server yet: the tab stays hidden
   available = false;
   await go(pg, `http://127.0.0.1:${WEB}/admin`);
   await sleep(3000);
-  check("endpoint missing: no 'admin actions' item", !(await pg.evaluate(`[...document.querySelectorAll("button, a")].some((x) => /^admin actions$/i.test(x.innerText.trim()))`)));
+  await pg.evaluate(`document.querySelector('.tdcp-nav [data-page="business_overview"]').click(); true`);
+  await sleep(1500);
+  check("endpoint missing: overview has its other tabs but no 'admin actions'", (await overviewTab("metrics")) && !(await pg.evaluate(`[...document.querySelectorAll("button, a")].some((x) => /^admin actions$/i.test(x.innerText.trim()))`)));
 
   errs.forEach((e) => console.log("    " + e));
   check("no page errors, no console errors", errs.length === 0);

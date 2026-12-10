@@ -31,10 +31,14 @@ test("public page: the app name, every section Google Play needs, the #data anch
   expect(screen.getByRole("link", { name: "delete account" })).toHaveAttribute("href", "/delete-account"); // the footer
 });
 
-test("the in-app steps are the app's real labels", () => {
+test("the in-app steps are the app's real labels: profile → settings → delete account (older apps: settings → log out)", () => {
   render(<DeleteAccount />);
-  const steps = document.getElementById("app").nextElementSibling.textContent;
-  for (const label of ["profile", "settings", "log out", "delete account", "continue", "still delete", "delete my account", "delete permanently"]) expect(steps).toContain(label);
+  const list = document.getElementById("app").nextElementSibling;
+  const steps = list.textContent;
+  for (const label of ["profile", "settings", "delete account", "continue", "still delete", "delete my account", "delete permanently"]) expect(steps).toContain(label);
+  expect(steps).not.toContain("log out");
+  expect(list.nextElementSibling.textContent).toMatch(/older versions of the app, delete account is under settings → log out/);
+  expect(document.getElementById("app").parentElement.textContent).toMatch(/A suspended or banned account can be deleted too/);
 });
 
 test("what we keep: every record kept with its time limit (or none)", () => {
@@ -43,6 +47,8 @@ test("what we keep: every record kept with its time limit (or none)", () => {
   expect(kept).toMatch(/180 days after the event ends/);
   expect(kept).toMatch(/400 days/);
   expect(kept).toMatch(/90 days/);
+  expect(kept).toMatch(/suspended or banned.*hashed.*email address and phone number.*until it would have ended.*ban, kept with no time limit/);
+  expect(kept).toMatch(/verification documents.*90 days after your application is decided, or 180 days after you uploaded them if it's never decided/i);
   expect(kept).toMatch(/server logs and backups.*Meta and Sentry.*removed when they expire under our normal cycle/);
   expect((kept.match(/no time limit/g) || []).length).toBeGreaterThanOrEqual(5);
 });

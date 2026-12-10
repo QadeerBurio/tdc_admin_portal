@@ -2,8 +2,10 @@
 // The admin side menu (feat/admin-menu), against a mock API:
 // - groups in order (general, users, student app, brands, employers, engagement, crew, safety, settings) with their items, every item
 //   opening its page with a matching title (heading and browser tab); no duplicates
-// - badges for what's waiting (brand approvals 3, student verifications 2, company verifications 2, hire disputes 1),
-//   none at 0 (ratings reports)
+// - overview (owner 5861941): metrics, app growth, resume metrics and admin actions are tabs of the overview page, not
+//   menu items; their old page ids still open the overview on that tab, the browser tab says "overview"
+// - student verifications (owner 62d8809) is not in the menu: it opens from the overview's "needs your action" list
+// - badges for what's waiting (brand approvals 3, company verifications 2, hire disputes 1), none at 0 (ratings reports)
 // - search filters by name; groups collapse (aria-expanded), stay closed after a reload (per admin), and the active
 //   item's group opens by itself; arrow keys and Enter work
 // - old URLs (/adminoffers, /adminjobsmanager, /adminexchangemanage, /admin/brands-revenue) land on the page in the
@@ -62,9 +64,9 @@ http.createServer((q, s) => {
 
 const AXE = fs.readFileSync(require.resolve("axe-core/axe.min.js", { paths: [path.resolve(__dirname, "..", "..")] }), "utf8");
 const MENU = [
-  ["general", ["dashboard", "overview", "metrics", "app growth", "resume metrics", "admin actions"]], // P3d: resume metrics; feat/app-growth: app growth
-  ["users", ["all students", "all brands", "all employers", "all travelers", "student verifications", "universities", "student cards"]],
-  ["student app", ["jobs & internships", "scholarships", "admissions", "events", "event organizers", "event reviews", "event disputes", "open refunds", "travel", "AI travel plans", "rewards"]], // feat/admissions; Event Creator 3b: disputes, open refunds
+  ["general", ["dashboard", "overview"]], // owner 5861941: metrics, app growth, resume metrics, admin actions are overview tabs
+  ["users", ["all students", "all brands", "all employers", "all event creators", "all travelers", "universities", "student cards"]], // owner 86ef595: event creators here; 62d8809: student verifications from the overview
+  ["student app", ["jobs & internships", "scholarships", "admissions", "events", "event reviews", "event disputes", "open refunds", "travel", "AI travel plans", "rewards"]], // feat/admissions; Event Creator 3b: disputes, open refunds
   ["brands", ["brand approvals", "offers", "loyalty programs", "loyalty exceptions", "surprise boxes", "brand revenue", "store connections"]], // feat/store-connect
   ["employers", ["company verifications", "hiring overview", "hiring funnel", "hire disputes", "ratings reports", "first hire free", "hiring plans"]],
   ["engagement", ["daily drops", "push test"]],
@@ -103,7 +105,7 @@ const MENU = [
   console.log("── the menu");
   await go(pg, `http://127.0.0.1:${WEB}/admin`);
   // the menu and all four waiting badges the next check reads (each from its own page's call) are in
-  await w(`document.querySelectorAll(".tdcp-nav [data-group]").length >= 8 && ["brand_approval", "student_verifications", "company_verifications", "hire_disputes"].every((id) => !!document.querySelector(\`.tdcp-nav [data-page="\${id}"] .tdcp-nav-badge\`))`, "the admin menu with its four badges");
+  await w(`document.querySelectorAll(".tdcp-nav [data-group]").length >= 8 && ["brand_approval", "company_verifications", "hire_disputes"].every((id) => !!document.querySelector(\`.tdcp-nav [data-page="\${id}"] .tdcp-nav-badge\`))`, "the admin menu with its three badges");
   await pg.idle();
   let m = await menu();
   check("groups in order with their items (every pilot set up in this mock)", JSON.stringify(m.map((g) => [g.title, g.items.map((i) => i.label)])) === JSON.stringify(MENU), JSON.stringify(m.map((g) => [g.title, g.items.map((i) => i.label)])));
@@ -111,7 +113,7 @@ const MENU = [
   check("no duplicate items", new Set(allIds).size === allIds.length);
   check("every group open by default, dashboard highlighted", m.every((g) => g.expanded === "true") && m[0].items[0].current === "page");
   const badge = (id) => m.flatMap((g) => g.items).find((i) => i.id === id)?.badge;
-  check("badges: brand approvals 3, student verifications 2, company verifications 2, hire disputes 1; none on universities (no requests)", badge("brand_approval") === "3" && badge("student_verifications") === "2" && badge("company_verifications") === "2" && badge("hire_disputes") === "1" && badge("universities") == null, JSON.stringify(m.flatMap((g) => g.items).filter((i) => i.badge)));
+  check("badges: brand approvals 3, company verifications 2, hire disputes 1; none on universities (no requests)", badge("brand_approval") === "3" && badge("company_verifications") === "2" && badge("hire_disputes") === "1" && badge("universities") == null, JSON.stringify(m.flatMap((g) => g.items).filter((i) => i.badge)));
   check("…no badge at 0 (ratings reports) or with nothing waiting (loyalty exceptions)", badge("ratings_reports") === null && badge("loyalty_exceptions") === null);
   check("the signed-in admin at the bottom of the menu", await pg.evaluate(`(() => { const u = document.querySelector(".tdcp-nav-user"); return !!u && u.innerText.includes("Ayesha Admin") && u === document.querySelector(".tdcp-nav").lastElementChild; })()`));
   await axe("admin menu (desktop)");
@@ -130,7 +132,23 @@ const MENU = [
     const headOk = label === "dashboard" || (label === "offers" ? /offers/.test(h) : h.toLowerCase().includes(label.toLowerCase()));
     if (!titleOk || !headOk) titled.push(`${label}: tab "${st.title}", heading "${h}", current ${st.current}`);
   }
-  check("each of the 35 items opens its page; the browser tab and the page heading use the menu name", titled.length === 0, titled.join(" ;; "));
+  check(`each of the ${MENU.flatMap((g) => g[1]).length} items opens its page; the browser tab and the page heading use the menu name`, titled.length === 0, titled.join(" ;; "));
+
+  console.log("── overview: metrics, app growth, resume metrics, admin actions are its tabs");
+  const ovTabs = () => pg.evaluate(`[...document.querySelectorAll('[data-screen="admin-metrics"] [role=tab]')].map((t) => t.innerText.trim() + (t.getAttribute("aria-selected") === "true" ? "*" : ""))`);
+  await clickPage("business_overview");
+  await w(`document.querySelectorAll('[data-screen="admin-metrics"] [role=tab]').length >= 5`, "the overview tabs");
+  const ot = await ovTabs();
+  check("overview: tabs overview (open), metrics, app growth, resume metrics, admin actions", ot[0] === "overview*" && ["metrics", "app growth", "resume metrics", "admin actions"].every((t) => ot.includes(t)), JSON.stringify(ot));
+  const tabbed = [];
+  for (const label of ["metrics", "app growth", "resume metrics", "admin actions"]) {
+    await pg.evaluate(`[...document.querySelectorAll('[data-screen="admin-metrics"] [role=tab]')].find((t) => t.innerText.trim() === ${JSON.stringify(label)}).click(); true`);
+    await w(`[...document.querySelectorAll("main h1, .tdcp-main h1, h1")].some((x) => x.innerText.toLowerCase().includes(${JSON.stringify(label)}))`, `the ${label} tab`);
+    const st = await pg.evaluate(`({ title: document.title, current: document.querySelector('.tdcp-nav [aria-current="page"]')?.dataset.page || "" })`);
+    const h = (await heading()).toLowerCase();
+    if (!h.includes(label) || st.title !== "overview · tdc admin" || st.current !== "business_overview") tabbed.push(`${label}: tab "${st.title}", heading "${h}", current ${st.current}`);
+  }
+  check("…each tab shows its page; the browser tab stays 'overview', overview stays highlighted", tabbed.length === 0, tabbed.join(" ;; "));
   await clickPage("offers");
   await w(`document.querySelectorAll('[data-screen="admin-offers-tabs"] [role=tab]').length === 2`, "the offers tabs");
   const tabs = await pg.evaluate(`[...document.querySelectorAll('[data-screen="admin-offers-tabs"] [role=tab]')].map((t) => t.innerText.trim() + (t.getAttribute("aria-selected") === "true" ? "*" : ""))`);
@@ -138,7 +156,10 @@ const MENU = [
   await pg.evaluate(`[...document.querySelectorAll('[data-screen="admin-offers-tabs"] [role=tab]')].find((t) => t.innerText.trim() === "new offer").click(); true`);
   await w(`[...document.querySelectorAll("main h1, .tdcp-main h1, h1")].some((x) => /new offer/i.test(x.innerText))`, "the new offer form");
   check("…'new offer' shows the create form", /new offer/i.test(await heading()));
-  await clickPage("student_verifications");
+  // student verifications: from the overview's "needs your action" list
+  await clickPage("business_overview");
+  await w(`!!document.querySelector('[data-need="studentVerifications"] button')`, "the overview's needs list");
+  await pg.evaluate(`document.querySelector('[data-need="studentVerifications"] button').click(); true`);
   await w(`/Student 3/.test(document.querySelector(".tdcp-main")?.innerText || "")`, "the students waiting for approval");
   await pg.idle();
   const sv = await pg.evaluate(`document.querySelector(".tdcp-main")?.innerText || document.body.innerText`);

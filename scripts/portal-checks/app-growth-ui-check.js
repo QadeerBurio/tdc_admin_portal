@@ -1,6 +1,7 @@
 // node app-growth-ui-check.js <buildDir>    (or: node scripts/portal-checks/run.js)
-// Admin → general → "app growth" (feat/app-growth), against a mock API, at desktop and phone size:
-// - the menu item opens the page; all 7 sections (downloads, uninstalls, funnel, accounts, active, features, signal)
+// Admin → overview → "app growth" tab (feat/app-growth; a tab of overview since owner 5861941), against a mock API,
+// at desktop and phone size:
+// - the overview tab opens the page; all 7 sections (downloads, uninstalls, funnel, accounts, active, features, signal)
 // - store connections: Google Play connected (imported up to a day), App Store "not connected" with the variable names
 // - every number has an "i": its definition and source show on keyboard focus; every "i" label is unique
 // - a CSV button per section (7); the range picker asks the server again
@@ -114,8 +115,10 @@ http.createServer((q, s) => {
     await go(pg, `http://127.0.0.1:${WEB}/`);
     await ev(`localStorage.setItem("token","mock-token"); localStorage.setItem("user", JSON.stringify(${JSON.stringify(admin)})); true`);
     await go(pg, `http://127.0.0.1:${WEB}/admin`);
-    await pg.waitFor(`!!document.querySelector('.tdcp-nav [data-page="app_growth"]')`, { label: "the app growth menu item" });
-    await ev(`document.querySelector('.tdcp-nav [data-page="app_growth"]').click(); true`);
+    await pg.waitFor(`!!document.querySelector('.tdcp-nav [data-page="business_overview"]')`, { label: "the overview menu item" });
+    await ev(`document.querySelector('.tdcp-nav [data-page="business_overview"]').click(); true`);
+    await pg.waitFor(`[...document.querySelectorAll('[data-screen="admin-metrics"] [role=tab]')].some((x) => x.innerText.trim() === "app growth")`, { label: "the app growth tab" });
+    await ev(`[...document.querySelectorAll('[data-screen="admin-metrics"] [role=tab]')].find((x) => x.innerText.trim() === "app growth").click(); true`);
     await pg.waitFor(`document.querySelectorAll('${SCREEN} section[data-section]').length === 7`, { label: "seven sections" });
     await sleep(900);
     const page = await ev(`(() => {
