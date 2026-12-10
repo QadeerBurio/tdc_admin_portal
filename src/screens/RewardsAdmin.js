@@ -83,6 +83,8 @@ export default function RewardsAdmin() {
     active: true,
     brandScope: 'all',
     brands: [],
+    redemptionMode: 'shared',
+    genders: [],
     audience: 'all',
     students: [],
     universities: [],
@@ -180,6 +182,8 @@ export default function RewardsAdmin() {
       active: r.active !== false,
       brandScope: (Array.isArray(r.brands) ? r.brands.length : r.brand) ? 'selected' : 'all',
       brands: Array.isArray(r.brands) ? r.brands.map(brand => brand._id || brand) : r.brand ? [r.brand._id || r.brand] : [],
+      redemptionMode: r.redemptionMode || 'shared',
+      genders: r.audience?.genders || [],
       audience: r.recipientStudent || Object.values(r.audience || {}).some(values => Array.isArray(values) && values.length) ? 'targeted' : 'all',
       students: r.audience?.students?.length ? r.audience.students : r.recipientStudent ? [r.recipientStudent] : [],
       universities: r.audience?.universities || [],
@@ -215,7 +219,7 @@ export default function RewardsAdmin() {
   }, [open, form.audience]);
 
   const audience = form.audience === 'all' ? { students: [], universities: [], cities: [] } : {
-    students: form.students.map(studentId), universities: form.universities, cities: form.cities,
+    students: form.students.map(studentId), universities: form.universities, cities: form.cities, genders: form.genders,
   };
   const audienceKey = JSON.stringify(audience);
   const missingTarget = form.audience === 'targeted' && !Object.values(audience).some(values => values.length);
@@ -239,8 +243,9 @@ export default function RewardsAdmin() {
     const costPoints = form.claimMode === 'free' ? 0 : Number(form.costPoints);
     if (form.claimMode === 'points' && (!Number.isSafeInteger(costPoints) || costPoints < 1)) return toast('Enter a positive whole number of points.', 'bad');
     if (!imageFile && form.image && !/^https:\/\//i.test(form.image.trim())) return toast('Enter an image link starting with https://.', 'bad');
-    if (missingTarget) return toast('Select at least one student, university or city.', 'bad');
+    if (missingTarget) return toast('Select at least one student, university, city or gender.', 'bad');
     if (form.brandScope === 'selected' && !form.brands.length) return toast('Select at least one brand.', 'bad');
+    if (form.redemptionMode === 'per_brand' && (form.brandScope !== 'selected' || form.brands.length < 2)) return toast('Select at least two brands for one redemption per brand.', 'bad');
     const hasBillLimit = form.benefitKind === 'percent' && form.minBillAmount !== '';
     const minBillAmount = Number(form.minBillAmount);
     const hasMaxDiscount = form.benefitKind === 'percent' && form.maxDiscountAmount !== '';
@@ -269,7 +274,8 @@ export default function RewardsAdmin() {
       benefit,
       audience,
       stock: form.stock === '' ? null : Number(form.stock),
-      perUserLimit: Number(form.perUserLimit || 1),
+      perUserLimit: form.redemptionMode === 'per_brand' ? 1 : Number(form.perUserLimit || 1),
+      redemptionMode: form.redemptionMode,
       validDays: Number(form.validDays || 30),
       kind: form.kind,
       active: !!form.active,
@@ -422,7 +428,7 @@ export default function RewardsAdmin() {
               changeStudentQuery('');
             }}>
               <option value="all">All students</option>
-              <option value="targeted">Selected students, universities or cities</option>
+              <option value="targeted">Selected students, universities, cities or gender</option>
             </Select>
           </Field>
           {form.audience === 'targeted' && (
@@ -460,6 +466,9 @@ export default function RewardsAdmin() {
                   options={audienceOptions.cities.map(city => ({ value: city, label: cityName(city) }))}
                   onChange={cities => setForm({ ...form, cities })} />
               </div>
+              <AudiencePicker label="Gender" selected={form.genders}
+                options={['Male', 'Female'].map(gender => ({ value: gender, label: gender }))}
+                onChange={genders => setForm({ ...form, genders })} />
               {audienceError && <p className="k-hint" role="alert">{audienceError}</p>}
             </>
           )}
@@ -476,17 +485,28 @@ export default function RewardsAdmin() {
           </div>
           <Field label="Brand access" htmlFor="rw-brand-scope">
             <Select id="rw-brand-scope" value={form.brandScope}
-              onChange={event => setForm({ ...form, brandScope: event.target.value })}>
+              disabled={editing && form.redemptionMode === 'per_brand'}
+              onChange={event => setForm({ ...form, brandScope: event.target.value, redemptionMode: 'shared' })}>
               <option value="all">All brands</option>
               <option value="selected">Selected brands</option>
             </Select>
           </Field>
           {form.brandScope === 'selected' ? (
-            <Field label="Eligible brands" htmlFor="rw-brands" hint="Select one or more brands. A code can be used once at any selected brand.">
+            <Field label="Eligible brands" htmlFor="rw-brands" hint="Select the brands that can accept this reward.">
               <Dropdown id="rw-brands" multiple searchable placeholder="Search and select brands"
                 value={form.brands} options={brandOptions} onChange={brands => setForm({ ...form, brands })} />
             </Field>
           ) : <p className="k-hint">Any brand can verify and accept this code.</p>}
+          {form.brandScope === 'selected' && form.brands.length >= 2 && (
+            <Field label="Redemption across brands" htmlFor="rw-redemption-mode"
+              hint={editing ? 'The redemption mode was set when this reward was created.' : 'In per-brand mode, each claim issues a code for one brand and uses one stock unit and the listed points, if any.'}>
+              <Select id="rw-redemption-mode" value={form.redemptionMode} disabled={!!editing}
+                onChange={event => setForm({ ...form, redemptionMode: event.target.value })}>
+                <option value="shared">Shared limit across selected brands</option>
+                <option value="per_brand">One use at each selected brand</option>
+              </Select>
+            </Field>
+          )}
         </section>
 
         <section className="rw-audience" aria-labelledby="rw-image-title">
@@ -557,7 +577,7 @@ export default function RewardsAdmin() {
             <Input id="rw-stock" type="number" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} />
           </Field>
           <Field label="per-user limit" htmlFor="rw-limit">
-            <Input id="rw-limit" type="number" value={form.perUserLimit} onChange={(e) => setForm({ ...form, perUserLimit: e.target.value })} />
+            <Input id="rw-limit" type="number" disabled={form.redemptionMode === 'per_brand'} value={form.redemptionMode === 'per_brand' ? 1 : form.perUserLimit} onChange={(e) => setForm({ ...form, perUserLimit: e.target.value })} />
           </Field>
           <Field label="valid days" htmlFor="rw-days">
             <Input id="rw-days" type="number" value={form.validDays} onChange={(e) => setForm({ ...form, validDays: e.target.value })} />
@@ -667,7 +687,7 @@ const RewardCard = ({
             ? `${stockLeft} left`
             : 'sold out'}
         </Pill>
-        <Pill tone="sand">limit {r.perUserLimit}/user</Pill>
+        <Pill tone="sand">{r.redemptionMode === 'per_brand' ? '1 use per brand' : `limit ${r.perUserLimit}/user`}</Pill>
         <Pill tone="sand">{r.validDays}d valid</Pill>
         <Pill tone={r.active ? 'yellow' : 'sand'} dot>{r.active ? 'active' : 'inactive'}</Pill>
       </div>
