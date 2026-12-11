@@ -27,8 +27,6 @@ const SavingsHistory = () => {
     topPerformingOffer: "",
     onlineCount: 0,
     inStoreCount: 0,
-    onlineSavings: 0,
-    inStoreSavings: 0,
   });
 
   useEffect(() => {
@@ -120,8 +118,6 @@ const SavingsHistory = () => {
         topPerformingOffer: "No data",
         onlineCount: 0,
         inStoreCount: 0,
-        onlineSavings: 0,
-        inStoreSavings: 0,
       });
       return;
     }
@@ -136,8 +132,6 @@ const SavingsHistory = () => {
     const inStoreItems = data.filter(d => d.redemptionType === "qr");
     const onlineCount = onlineItems.length;
     const inStoreCount = inStoreItems.length;
-    const onlineSavings = onlineItems.reduce((acc, curr) => acc + (curr.saved || 0), 0);
-    const inStoreSavings = inStoreItems.reduce((acc, curr) => acc + (curr.saved || 0), 0);
 
     const offerCounts = {};
     data.forEach(item => {
@@ -160,8 +154,6 @@ const SavingsHistory = () => {
       topPerformingOffer: topOffer,
       onlineCount,
       inStoreCount,
-      onlineSavings,
-      inStoreSavings,
     });
   };
 
@@ -282,7 +274,6 @@ const SavingsHistory = () => {
         <StatCard
           label="online / in-store"
           value={`${brandStats.onlineCount} / ${brandStats.inStoreCount}`}
-          sub={`₨ ${brandStats.onlineSavings.toLocaleString()} / ₨ ${brandStats.inStoreSavings.toLocaleString()}`}
           icon="store"
           tone="purple"
         />

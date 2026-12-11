@@ -52,7 +52,6 @@ export default function Home() {
   const [stats, setStats] = useState({
     totalLeads: 0,
     completedRedemptions: 0,
-    totalSavings: 0,
     totalRevenue: 0,
   });
   const [leads, setLeads] = useState([]);
@@ -155,7 +154,6 @@ export default function Home() {
         }
       );
 
-      const savings = savingRes.data.reduce((acc, curr) => acc + curr.saved, 0);
       const revenue = savingRes.data.reduce(
         (acc, curr) => acc + (curr.bill - curr.saved),
         0
@@ -166,7 +164,6 @@ export default function Home() {
       setStats({
         totalLeads: leadRes.data.length,
         completedRedemptions: savingRes.data.length,
-        totalSavings: savings,
         totalRevenue: revenue,
       });
     } catch (err) {
@@ -312,7 +309,6 @@ export function BrandDashboard() {
         <StatCard label="total claims" value={stats.totalLeads.toLocaleString()} sub="students who saved your discount" icon="tag" tone="red" />
         <StatCard label="redemptions" value={stats.completedRedemptions.toLocaleString()} sub="completed at your counter" icon="check" tone="green" />
         <StatCard label="revenue from tdc" value={rs(stats.totalRevenue)} sub="from bills" icon="coin" tone="orange" />
-        <StatCard label="students saved" value={rs(stats.totalSavings)} sub="across all visits" icon="heart" tone="pink" />
       </div>
 
       <div className="br-dash-grid">
