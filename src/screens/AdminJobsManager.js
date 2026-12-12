@@ -72,6 +72,7 @@ const AdminJobsManager = ({ userRole, userName }) => {
     title: "",
     department: "",
     category: "Technology",
+    citySlug: "",
     location: "",
     locationType: "On-site",
     type: "Full-time",
@@ -104,6 +105,18 @@ const AdminJobsManager = ({ userRole, userName }) => {
 
   const token = localStorage.getItem("token");
   const API_URL = `${API_ORIGIN}/api/jobs`;
+  const [cities, setCities] = useState([{ value: "karachi", label: "Karachi" }, { value: "islamabad", label: "Islamabad" }, { value: "lahore", label: "Lahore" }]);
+  useEffect(() => {
+    const controller = new AbortController();
+    axios.get(`${API_ORIGIN}/api/jobs/public/cities`, { signal: controller.signal })
+      .then(({ data }) => { if (Array.isArray(data?.cities)) setCities(data.cities); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+  const selectedCity = cities.find(({ value }) => value === formData.citySlug);
+  const publicLocation = formData.location.trim() || selectedCity?.label || (formData.locationType === "Remote" ? "Remote within Pakistan" : "");
+  const jobPayload = { ...formData, location: publicLocation, citySlug: formData.citySlug === "other" ? "" : formData.citySlug };
+
   const config = { headers: { Authorization: `Bearer ${token}` } };
 
   // CSV/XLSX Upload State
@@ -244,7 +257,7 @@ const AdminJobsManager = ({ userRole, userName }) => {
   const handleCreateJob = async (e) => {
     e.preventDefault();
     try {
-      const res = await axios.post(`${API_URL}/add`, formData, config);
+      const res = await axios.post(`${API_URL}/add`, jobPayload, config);
       toast(res.data?.message || "Job created successfully!", res.data?.pendingVerification ? "warn" : "ok");
       if (res.data?.pendingVerification) loadCompany();
       setShowJobModal(false);
@@ -261,7 +274,7 @@ const AdminJobsManager = ({ userRole, userName }) => {
   const handleUpdateJob = async (e) => {
     e.preventDefault();
     try {
-      await axios.put(`${API_URL}/update/${selectedJob._id}`, formData, config);
+      await axios.put(`${API_URL}/update/${selectedJob._id}`, jobPayload, config);
       toast("Job updated successfully!");
       setShowJobModal(false);
       resetForm();
@@ -351,6 +364,7 @@ const AdminJobsManager = ({ userRole, userName }) => {
       title: "",
       department: "",
       category: "Technology",
+      citySlug: "",
       location: "",
       locationType: "On-site",
       type: "Full-time",
@@ -385,12 +399,15 @@ const AdminJobsManager = ({ userRole, userName }) => {
 
   // ─── FIX: Edit handler with safe data transformation ─────────────
   const handleEditJob = (job) => {
+    const matches = cities.filter(({ value }) => new RegExp(`\\b${value}\\b`, "i").test(job.location || ""));
+    const savedCity = job.citySlug ?? (matches.length === 1 ? matches[0].value : "");
     setSelectedJob(job);
     setFormData({
       _id: job._id || "",
       title: job.title || "",
       department: job.department || "",
       category: job.category || "Technology",
+      citySlug: savedCity || (job.locationType === "Remote" ? "" : "other"),
       location: job.location || "",
       locationType: job.locationType || "On-site",
       type: job.type || "Full-time",
@@ -662,7 +679,7 @@ const AdminJobsManager = ({ userRole, userName }) => {
                       {(job.urgent || job.featured) && <div className="k-row" style={{ gap: 4, marginTop: 4 }}>{jobBadges(job)}</div>}
                     </td>
                     <td>{job.department}</td>
-                    <td><span className="k-row" style={{ gap: 6 }}><Ico kind={LOCATION_ICON[job.locationType] || "pin"} tone="plain" size={13} />{job.location}</span></td>
+                    <td><span className="k-row" style={{ gap: 6 }}><Ico kind={LOCATION_ICON[job.locationType] || "pin"} tone="plain" size={13} />{job.location}{job.locationType ? ` ? ${job.locationType}` : ""}</span></td>
                     <td><Pill tone={job.type === "Full-time" ? "blue" : "purple"}>{job.type}</Pill></td>
                     <td><Button size="sm" variant="secondary" icon="users" onClick={() => fetchJobApplications(job._id)}>{job.totalApplications || 0}</Button></td>
                     <td><span className="k-row k-muted" style={{ gap: 6 }}><Ico kind="eye" tone="plain" size={13} />{job.views || 0}</span></td>
@@ -898,13 +915,23 @@ const AdminJobsManager = ({ userRole, userName }) => {
                     <option value="Other">Other</option>
                   </Select>
                 </Field>
-                <Field label="Location *" htmlFor="jm-loc"><Input id="jm-loc" type="text" required value={formData.location} onChange={(e) => set({ location: e.target.value })} placeholder="e.g., New York, NY" /></Field>
-                <Field label="Location Type" htmlFor="jm-loctype">
+                <Field label="Work arrangement" htmlFor="jm-loctype">
                   <Select id="jm-loctype" value={formData.locationType} onChange={(e) => set({ locationType: e.target.value })}>
                     <option value="On-site">On-site</option>
                     <option value="Remote">Remote</option>
                     <option value="Hybrid">Hybrid</option>
                   </Select>
+                </Field>
+                <Field label={formData.locationType === "Remote" ? "City (optional)" : "City *"} htmlFor="jm-city">
+                  <Select id="jm-city" required={formData.locationType !== "Remote"} value={formData.citySlug} onChange={(e) => set({ citySlug: e.target.value })}>
+                    <option value="">{formData.locationType === "Remote" ? "Any city in Pakistan" : "Choose a city"}</option>
+                    {cities.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+                    <option value="other">Other city</option>
+                  </Select>
+                </Field>
+                <Field label="Public location" hint="Optional when a supported city is selected. Students see this in job details." htmlFor="jm-loc">
+                  <Input id="jm-loc" type="text" required={formData.citySlug === "other"} value={formData.location}
+                    onChange={(e) => set({ location: e.target.value })} placeholder={formData.citySlug === "other" ? "e.g., Chiniot, Pakistan" : "e.g., Gulshan-e-Iqbal, Karachi"} />
                 </Field>
                 <Field label="Job Type *" htmlFor="jm-type">
                   <Select id="jm-type" value={formData.type} onChange={(e) => set({ type: e.target.value })}>
@@ -1008,7 +1035,7 @@ const AdminJobsManager = ({ userRole, userName }) => {
                 </div>
                 <div className="k-row k-muted" style={{ marginTop: 10, gap: 16, fontSize: 14 }}>
                   <span className="k-row" style={{ gap: 6 }}><Ico kind="store" tone="plain" size={14} />{formData.department || "Department"}</span>
-                  <span className="k-row" style={{ gap: 6 }}><Ico kind="pin" tone="plain" size={14} />{formData.location || "Location"}</span>
+                  <span className="k-row" style={{ gap: 6 }}><Ico kind="pin" tone="plain" size={14} />{selectedCity?.label || publicLocation || "Location"} ? {formData.locationType}</span>
                   <span className="k-row" style={{ gap: 6 }}><Ico kind="briefcase" tone="plain" size={14} />{formData.type || "Full-time"}</span>
                   <span className="k-row" style={{ gap: 6 }}><Ico kind="wallet" tone="plain" size={14} />{formData.salary || "Salary range"}</span>
                 </div>
