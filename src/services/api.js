@@ -50,6 +50,24 @@ export default api;
 // ═════════════════════════════════════════════
 // CREW API
 // ═════════════════════════════════════════════
+// Push targeting phase 2 (pushTargeting): admin push campaigns (server routes/adminPush.routes.js, /api/admin/push)
+const C = (id, rest = "") => `/admin/push/campaigns/${encodeURIComponent(id)}${rest}`;
+export const pushCampaignsApi = {
+  list: () => api.get('/admin/push/campaigns').then((r) => r.data),
+  deepLinks: () => api.get('/admin/push/campaigns/deep-links').then((r) => r.data),
+  audiences: () => api.get('/admin/push/audiences').then((r) => r.data),
+  count: (filters, category) => api.post('/admin/push/audience/count', { filters, category, campaign: true }).then((r) => r.data),
+  create: (body) => api.post('/admin/push/campaigns', body).then((r) => r.data),
+  get: (id) => api.get(C(id)).then((r) => r.data),
+  update: (id, body) => api.put(C(id), body).then((r) => r.data),
+  remove: (id) => api.delete(C(id)).then((r) => r.data),
+  preview: (id, body = {}) => api.post(C(id, '/preview'), body).then((r) => r.data),
+  test: (id) => api.post(C(id, '/test')).then((r) => r.data),
+  action: (id, action, body = {}) => api.post(C(id, `/${action}`), body).then((r) => r.data), // submit, approve, send, reschedule, pause, resume, cancel
+  results: (id) => api.get(C(id, '/results')).then((r) => r.data),
+  resultsCsv: (id) => api.get(C(id, '/results.csv'), { responseType: 'blob' }).then((r) => r.data),
+};
+
 export const crewApi = {
   // Inbox — pending posts + applications
   inbox: () => api.get('/admin/crew/inbox').then((r) => r.data),

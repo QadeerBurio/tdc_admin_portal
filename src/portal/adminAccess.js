@@ -53,6 +53,7 @@ export const PAGE_PERMISSIONS = {
   hiring_plans: "plans.manage",
   engagement_drops: "drops.manage",
   engagement_test_push: "push.send",
+  push_campaigns: "push.send", // push targeting phase 2 (approving one: push.approve, checked by the server)
   crew_inbox: "crew.view",
   crew_partners: "crew.view",
   crew_campaigns: "crew.view",
