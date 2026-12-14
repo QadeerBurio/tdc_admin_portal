@@ -69,6 +69,8 @@ import CrewCredentials from "./CrewCredentials";
 import DropsSchedule from "./DropsSchedule";
 import RewardsAdmin from "./RewardsAdmin";
 import TestPush from "./TestPush";
+import PushCampaigns from "./PushCampaigns";
+import useFlagsMe from "../portal/useFlagsMe";
 import { API_ORIGIN } from "../config/api";
 import { AdminAccessContext, useAdminAccess, PAGE_PERMISSIONS } from "../portal/adminAccess";
 import NoAccess from "../portal/NoAccess";
@@ -76,7 +78,7 @@ import AdminTeam from "./AdminTeam";
 import AdminResumeMetrics from "./AdminResumeMetrics"; // P3d
 // pilot pages show only once their pilot is set up on the server: Surprise Boxes, First Hire Free, hire disputes
 const FHF_PAGES = ["free_hire_trials"]; // company verifications: every employer (on.company)
-const adminMenuFor = (on) => ADMIN_MENU.map((s) => ({ ...s, items: s.items.filter((i) => (i[0] !== "surplus_ops" || on.surplus) && (!FHF_PAGES.includes(i[0]) || on.fhf) && (i[0] !== "hire_disputes" || on.disputes) && (i[0] !== "ratings_reports" || on.ratings) && (i[0] !== "features" || on.features) && (i[0] !== "loyalty_programs" || on.loyaltyPrograms) && (i[0] !== "hiring_overview" || on.hiring) && (i[0] !== "hiring_plans" || on.plans) && (i[0] !== "company_verifications" || on.company) && (i[0] !== "universities" || on.universities) && (i[0] !== "admissions" || on.admissions) && (i[0] !== "store_connections" || on.storeConnections) && (!["organizer_applications", "event_reviews", "event_disputes", "event_refunds"].includes(i[0]) || on.eventCreator)) })).filter((s) => s.items.length > 0);
+const adminMenuFor = (on) => ADMIN_MENU.map((s) => ({ ...s, items: s.items.filter((i) => (i[0] !== "surplus_ops" || on.surplus) && (!FHF_PAGES.includes(i[0]) || on.fhf) && (i[0] !== "hire_disputes" || on.disputes) && (i[0] !== "ratings_reports" || on.ratings) && (i[0] !== "features" || on.features) && (i[0] !== "loyalty_programs" || on.loyaltyPrograms) && (i[0] !== "hiring_overview" || on.hiring) && (i[0] !== "hiring_plans" || on.plans) && (i[0] !== "company_verifications" || on.company) && (i[0] !== "universities" || on.universities) && (i[0] !== "admissions" || on.admissions) && (i[0] !== "store_connections" || on.storeConnections) && (i[0] !== "push_campaigns" || on.pushCampaigns) && (!["organizer_applications", "event_reviews", "event_disputes", "event_refunds"].includes(i[0]) || on.eventCreator)) })).filter((s) => s.items.length > 0);
 
 
 // Today's date in Karachi as YYYY-MM-DD (the drops schedule uses the same key)
@@ -343,6 +345,9 @@ export default function AdminDashboard() {
   const [plansMenu, setPlansMenu] = useState(false);
   useEffect(() => { if (probe("hiring_plans", "free_hire_trials")) hiringAccessApi.adminAvailable().then(setPlansMenu); }, [probe]);
   // "company verifications": every employer's company (their jobs go live once it's verified)
+  // "push campaigns" (push targeting phase 2): only with pushTargeting on for this admin (GET /api/app/flags/me)
+  const myFlags = useFlagsMe();
+  const pushCampaignsMenu = myFlags?.pushTargeting === true;
   const [companyMenu, setCompanyMenu] = useState(false);
   useEffect(() => { if (probe("company_verifications")) hiringAccessApi.companyAvailable().then(setCompanyMenu); }, [probe]);
   const fetchTodayDrop = useCallback(async () => {
@@ -390,7 +395,7 @@ export default function AdminDashboard() {
 
   // the menu as it is now (pilot pages only when set up); the overview links only to pages that are in it
   // Phase A: only the pages this admin may open (GET /api/admin/me/access); an older server: every page, as before
-  const adminMenu = adminMenuFor({ surplus: surplusMenu, fhf: fhfMenu, disputes: disputesMenu, ratings: ratingsMenu, features: featuresMenu, loyaltyPrograms: loyaltyProgramsMenu, hiring: hiringMenu, plans: plansMenu, company: companyMenu, universities: universitiesMenu, admissions: admissionsMenu, storeConnections: storeConnectionsMenu, eventCreator: eventCreatorMenu });
+  const adminMenu = adminMenuFor({ surplus: surplusMenu, fhf: fhfMenu, disputes: disputesMenu, ratings: ratingsMenu, features: featuresMenu, loyaltyPrograms: loyaltyProgramsMenu, hiring: hiringMenu, plans: plansMenu, company: companyMenu, universities: universitiesMenu, admissions: admissionsMenu, storeConnections: storeConnectionsMenu, eventCreator: eventCreatorMenu, pushCampaigns: pushCampaignsMenu });
   const canSeeAnalytics = access.canOpen("business_overview");
   const canSeeAudit = actionsMenu && access.canOpen("admin_actions");
   const allowedMenu = adminMenu.map((s) => ({
@@ -574,6 +579,7 @@ export default function AdminDashboard() {
       case "engagement_drops": return <DropsSchedule />;
       case "engagement_rewards": return <RewardsAdmin />;
       case "engagement_test_push": return <TestPush />;
+      case "push_campaigns": return pushCampaignsMenu ? <PushCampaigns /> : <div className="tdcp-card tdcp-empty">this page is not available.</div>;
 
       default:
         return <div className="tdcp-card tdcp-empty">this page is not available.</div>;
