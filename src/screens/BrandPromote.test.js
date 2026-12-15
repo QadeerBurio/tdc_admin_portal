@@ -9,6 +9,7 @@ import useFlagsMe from "../portal/useFlagsMe";
 import { AdminAccessContext } from "../portal/adminAccess";
 import { BRAND_MENU } from "../portal/PortalNav";
 import { confirmDialog, toast } from "../portal/kit";
+import universitiesApi from "../services/universitiesApi";
 
 // react-router 7 doesn't load under CRA's jest (Home.js is imported for its menu only)
 jest.mock("react-router-dom", () => ({ useNavigate: () => jest.fn(), useLocation: () => ({ pathname: "/promote" }), Link: () => null, Outlet: () => null, useOutletContext: () => ({}) }), { virtual: true });
@@ -17,6 +18,7 @@ jest.mock("../services/brandPromoteApi", () => {
   const admin = { list: jest.fn(), edit: jest.fn(), approve: jest.fn(), decline: jest.fn() };
   return { __esModule: true, default: brand, brandPromoteApi: brand, brandRequestsApi: admin };
 });
+jest.mock("../services/universitiesApi", () => ({ __esModule: true, default: { search: jest.fn() } }));
 jest.mock("../portal/useFlagsMe", () => ({ __esModule: true, default: jest.fn() }));
 jest.mock("../portal/kit", () => ({ ...jest.requireActual("../portal/kit"), toast: jest.fn(), confirmDialog: jest.fn() }));
 
@@ -190,6 +192,38 @@ describe("admin: brand requests", () => {
     brandRequestsApi.edit.mockImplementation((id, b) => Promise.resolve(AREQ({ ...b, cities: b.cities, universities: [] })));
     brandRequestsApi.approve.mockResolvedValue({ request: AREQ({ status: "approved", campaign: "c1" }), campaignId: "c1", scheduled: true });
     brandRequestsApi.decline.mockResolvedValue(AREQ({ status: "declined", declineReason: "Too few students for a push" }));
+    universitiesApi.search.mockResolvedValue([{ id: "u2", name: "Sample Capital University", city: "Islamabad" }, { id: "u1", name: "Sample Lahore University", city: "Lahore" }]);
+  });
+
+  test("add a university with the admin's university picker (approved, public search); a second pick of one already in: no change", async () => {
+    renderAdmin(["push.send", "push.approve"]);
+    fireEvent.click(await screen.findByText("Sample Cafe"));
+    const results = screen.getByRole("listbox", { name: "add a university results" });
+    fireEvent.click(await within(results).findByRole("option", { name: /Sample Capital University/ }));
+    expect(screen.getByRole("checkbox", { name: /Sample Capital University/ })).toBeChecked();
+    fireEvent.click(within(results).getByRole("option", { name: /Sample Lahore University/ }));
+    expect(screen.getAllByRole("checkbox")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "save changes" }));
+    await waitFor(() => expect(brandRequestsApi.edit).toHaveBeenCalledWith("r1", expect.objectContaining({ universityIds: ["u1", "u2"] })));
+    expect(universitiesApi.search).toHaveBeenCalled();
+  });
+
+  test("an added university can be unticked again before saving", async () => {
+    renderAdmin(["push.send", "push.approve"]);
+    fireEvent.click(await screen.findByText("Sample Cafe"));
+    fireEvent.click(await within(screen.getByRole("listbox", { name: "add a university results" })).findByRole("option", { name: /Sample Capital University/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Sample Capital University/ }));
+    fireEvent.click(screen.getByRole("button", { name: "save changes" }));
+    await waitFor(() => expect(brandRequestsApi.edit).toHaveBeenCalledWith("r1", expect.objectContaining({ universityIds: ["u1"] })));
+  });
+
+  test("20 universities: the picker is replaced by the limit", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => ({ _id: `x${i}`, name: `Uni ${i}` }));
+    brandRequestsApi.list.mockResolvedValue({ items: [AREQ({ universities: many })] });
+    renderAdmin(["push.send", "push.approve"]);
+    fireEvent.click(await screen.findByText("Sample Cafe"));
+    expect(screen.getByText("up to 20 universities.")).toBeInTheDocument();
+    expect(screen.queryByRole("listbox", { name: "add a university results" })).toBeNull();
   });
 
   test("the list: brand, offer, date, status, reachable now", async () => {
@@ -251,6 +285,7 @@ describe("admin: brand requests", () => {
     expect(screen.queryByRole("button", { name: "approve" })).toBeNull();
     expect(screen.queryByRole("button", { name: "decline" })).toBeNull();
     expect(screen.queryByRole("button", { name: "save changes" })).toBeNull();
+    expect(screen.queryByRole("listbox", { name: "add a university results" })).toBeNull();
     expect(screen.getByText(/needs the “approve push campaigns” permission/)).toBeInTheDocument();
     expect(screen.getByText(OFFER.template.body)).toBeInTheDocument();
   });
