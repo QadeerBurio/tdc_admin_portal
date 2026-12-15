@@ -5,6 +5,7 @@ import { render, screen, fireEvent, waitFor, within } from "@testing-library/rea
 import PushCampaigns, { renderText, previewOf } from "./PushCampaigns";
 import { pushCampaignsApi } from "../services/api";
 import { toast } from "../portal/kit";
+import { brandRequestsApi } from "../services/brandPromoteApi";
 
 jest.mock("../services/api", () => ({
   __esModule: true,
@@ -14,6 +15,7 @@ jest.mock("../services/api", () => ({
   },
 }));
 jest.mock("../portal/kit", () => ({ ...jest.requireActual("../portal/kit"), toast: jest.fn() }));
+jest.mock("../services/brandPromoteApi", () => ({ __esModule: true, default: {}, brandPromoteApi: {}, brandRequestsApi: { list: jest.fn(), edit: jest.fn(), approve: jest.fn(), decline: jest.fn() } }));
 
 const LINKS = {
   items: [{ route: "Home", label: "home", param: null }, { route: "Career", label: "jobs (or one job)", param: "jobId", optional: true }, { route: "Events", label: "events (or one event)", param: "eventId", optional: true }],
@@ -213,4 +215,25 @@ test("results: counts, 48 h actions, groups; CSV download", async () => {
   fireEvent.click(screen.getByRole("button", { name: "download CSV" }));
   await waitFor(() => expect(pushCampaignsApi.resultsCsv).toHaveBeenCalledWith("c1"));
   expect(global.URL.createObjectURL).toHaveBeenCalled();
+});
+
+// phase 3: brands' "promote my offer" requests
+test("a 'brand requests' tab: the brands' requests; back on campaigns, 'new campaign' again", async () => {
+  brandRequestsApi.list.mockResolvedValue({ items: [{ _id: "r1", status: "pending", date: "2026-12-20", brand: { name: "Sample Cafe" }, offer: { title: "Two for one", active: true }, reachableNow: { reachable: 120, under: null } }] });
+  render(<PushCampaigns />);
+  expect(await screen.findByRole("button", { name: "new campaign" })).toBeInTheDocument();
+  expect(brandRequestsApi.list).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("tab", { name: "brand requests" }));
+  expect(await screen.findByText("Sample Cafe")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "new campaign" })).toBeNull();
+  fireEvent.click(screen.getByRole("tab", { name: "campaigns" }));
+  expect(await screen.findByRole("button", { name: "new campaign" })).toBeInTheDocument();
+});
+
+test("an approved brand request is a campaign marked 'brand request'", async () => {
+  pushCampaignsApi.list.mockResolvedValue({ items: [camp({ _id: "c9", name: "Brand request: Sample Cafe", status: "scheduled", source: "brand_request" }), camp()] });
+  render(<PushCampaigns />);
+  const row = (await screen.findByText("Brand request: Sample Cafe")).closest("tr");
+  expect(within(row).getByText("brand request")).toBeInTheDocument();
+  expect(within(screen.getByText("Lahore lunch").closest("tr")).queryByText("brand request")).toBeNull();
 });

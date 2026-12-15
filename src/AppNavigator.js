@@ -95,6 +95,7 @@ const VerifyReward = lazy(() => import("./screens/VerifyReward"));
 const MyOffers = lazy(() => import("./screens/MyOffers"));
 const BrandSettings = lazy(() => import("./screens/BrandSettings"));
 const StoreConnect = lazy(() => import("./screens/StoreConnect")); // feat/store-connect (flag storeConnectV1)
+const BrandPromote = lazy(() => import("./screens/BrandPromote")); // "promote my offer" (flag brandPromoteV1)
 const BrandDashboard = lazy(() => import("./screens/Home").then((m) => ({ default: m.BrandDashboard })));
 // Event Creator portal (flag eventCreatorV1): Events accounts, and brands / employers with an Events workspace
 const EventCreator = lazy(() => import("./screens/eventCreator/EventCreator"));
@@ -301,6 +302,7 @@ export default function AppNavigator() {
         <Route path="/verifyrward" element={<VerifyReward />} />
         <Route path="/settings" element={<BrandSettings />} />
         <Route path="/store-connect" element={<StoreConnect />} />
+        <Route path="/promote" element={<BrandPromote />} />
       </Route>
       <Route path="/event-creator/*" element={<EventCreator />} />
 
