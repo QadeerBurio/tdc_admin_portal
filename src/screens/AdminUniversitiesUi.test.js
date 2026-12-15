@@ -21,6 +21,13 @@ jest.mock("../services/universitiesApi", () => {
 jest.mock("../services/adminActionsApi", () => ({ __esModule: true, default: { list: jest.fn() } }));
 jest.mock("../portal/kit", () => ({ ...jest.requireActual("../portal/kit"), toast: jest.fn() }));
 
+// feat/universities-pages: row actions are behind "⋯"; the page is in the address (reset before each test)
+const menu = async (name, item) => {
+  fireEvent.click(await screen.findByRole("button", { name: `actions for ${name}` }));
+  fireEvent.click(screen.getByRole("menuitem", { name: item }));
+};
+const P = (filters = {}, merged = true) => ({ ...filters, page: 1, limit: 50, sort: "students", ...(merged ? { merged: "0" } : {}) });
+
 const IOBM = { id: "u1", name: "Institute of Business Management", shortName: "IoBM", city: "Karachi", aliases: ["CBM", "IBM Karachi", "iobm karachi", "Business Mgmt Inst"], status: "approved", source: "seed", students: 12, rejectReason: "", mergedInto: null };
 const NED = { id: "u2", name: "NED University of Engineering & Technology", shortName: "NED", city: "Karachi", aliases: ["NED Univ"], status: "approved", source: "seed", students: 30, rejectReason: "", mergedInto: null };
 const HID = { id: "h1", name: "Global Institute, Lahore", shortName: "", city: "Lahore", aliases: [], status: "hidden", source: "seed", students: 0, rejectReason: "", mergedInto: null };
@@ -39,6 +46,7 @@ const offline = () => Object.assign(new Error("Network Error"), { status: undefi
 
 beforeEach(() => {
   jest.resetAllMocks();
+  window.history.replaceState(null, "", "/");
   universitiesApi.available.mockResolvedValue(true);
   universitiesApi.cities.mockResolvedValue(["Karachi", "Lahore", "Quetta"]);
   universitiesApi.countries.mockResolvedValue([]);
@@ -74,7 +82,7 @@ describe("stat cards", () => {
     fireEvent.click(within(stats()).getByRole("button", { name: "open the list of approved universities (2)" }));
     expect(screen.getByRole("tab", { name: /all universities/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByLabelText("filter by status")).toHaveValue("approved");
-    await waitFor(() => expect(universitiesApi.list).toHaveBeenLastCalledWith({ status: "approved" }));
+    await waitFor(() => expect(universitiesApi.list).toHaveBeenLastCalledWith(P({ status: "approved" })));
   });
 });
 
@@ -90,11 +98,11 @@ describe("tabs, search and filters", () => {
     const table = await screen.findByRole("region", { name: "universities" });
     const names = within(table).getAllByRole("button", { name: /^open / }).map((b) => b.textContent);
     expect(names.slice(0, 3)).toEqual([NED.name, IOBM.name, OLD.name]);
-    expect(screen.getByText("5 entries · most students first")).toBeInTheDocument();
+    expect(screen.getByText("showing 1–5 of 5")).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("search universities"), { target: { value: "cbm" } });
     fireEvent.change(screen.getByLabelText("filter by city"), { target: { value: "Karachi" } });
-    await waitFor(() => expect(universitiesApi.list).toHaveBeenLastCalledWith({ search: "cbm", city: "Karachi" }));
+    await waitFor(() => expect(universitiesApi.list).toHaveBeenLastCalledWith(P({ search: "cbm", city: "Karachi" })));
   });
 
   test("merged-away entries: hidden by default and out of the counts; \"show merged\" shows them (hidden, no actions)", async () => {
@@ -105,15 +113,18 @@ describe("tabs, search and filters", () => {
     expect(within(stats()).getByRole("button", { name: "open the list of approved universities (2)" })).toBeInTheDocument();
     const toggle = screen.getByRole("checkbox", { name: "show merged (1)" });
     expect(toggle).not.toBeChecked();
+    expect(universitiesApi.list).toHaveBeenLastCalledWith(P({})); // merged=0: the server leaves them out
     fireEvent.click(toggle);
-    expect(within(table).getByRole("button", { name: "open IoBM Korangi" })).toBeInTheDocument();
-    expect(screen.getByText("6 entries · most students first")).toBeInTheDocument();
-    expect(within(table).getByText("IoBM Korangi").closest("tr")).toHaveTextContent("hidden");
-    ["edit", "merge", "hide", "show"].forEach((a) => expect(screen.queryByRole("button", { name: `${a} IoBM Korangi` })).toBeNull());
+    const table2 = await screen.findByRole("region", { name: "universities" });
+    expect(await within(table2).findByRole("button", { name: "open IoBM Korangi" })).toBeInTheDocument();
+    expect(universitiesApi.list).toHaveBeenLastCalledWith(P({}, false));
+    expect(screen.getByText("showing 1–6 of 6")).toBeInTheDocument();
+    expect(within(table2).getByText("IoBM Korangi").closest("tr")).toHaveTextContent("hidden");
+    fireEvent.click(within(table2).getByRole("button", { name: "actions for IoBM Korangi" }));
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["open details"]); // no actions
     expect(screen.getByRole("tab", { name: /all universities/ })).toHaveTextContent("all universities5"); // the count stays
-    expect(universitiesApi.list).not.toHaveBeenCalledWith(expect.objectContaining({ merged: expect.anything() })); // no new call
-    fireEvent.click(toggle);
-    expect(within(table).queryByText("IoBM Korangi")).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "show merged (1)" }));
+    await waitFor(() => expect(screen.queryByText("IoBM Korangi")).toBeNull());
   });
 
   test("no merged entries: no toggle", async () => {
@@ -202,7 +213,7 @@ describe("alias chips and the duplicate warning", () => {
   test("edit: saved other names come in as chips", async () => {
     universitiesApi.edit.mockResolvedValue(IOBM);
     render(<AdminUniversities />);
-    fireEvent.click(await screen.findByRole("button", { name: `edit ${IOBM.name}` }));
+    await menu(IOBM.name, "edit");
     const chips = screen.getByRole("list", { name: "other names (aliases): added" });
     expect(within(chips).getAllByRole("listitem")).toHaveLength(4);
     fireEvent.click(screen.getByRole("button", { name: "remove CBM" }));
@@ -221,7 +232,7 @@ describe("side panel", () => {
     expect(within(panel).getByText("12")).toBeInTheDocument();
     const aliases = within(panel).getByRole("list", { name: "every other name" });
     expect(within(aliases).getAllByRole("listitem").map((li) => li.textContent)).toEqual(IOBM.aliases);
-    expect(within(panel).getByText("merged into it · 1")).toBeInTheDocument();
+    expect(within(panel).getByText("merged entries · 1")).toBeInTheDocument();
     expect(within(panel).getByText("IoBM Korangi")).toBeInTheDocument();
     const history = await within(panel).findByRole("list", { name: "history" });
     const items = within(history).getAllByRole("listitem").map((li) => li.textContent);
@@ -259,7 +270,7 @@ describe("confirm wording", () => {
   test("match to…: who moves where, the alias, and that it can't be undone", async () => {
     universitiesApi.matchTo.mockResolvedValue({ from: { name: OLD.name }, to: { name: IOBM.name }, moved: { students: 6 } });
     render(<AdminUniversities />);
-    fireEvent.click(await screen.findByRole("button", { name: `merge ${OLD.name}` }));
+    await menu(OLD.name, /^(merge into|match to)…$/);
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByRole("button", { name: "pick a university" })).toBeDisabled();
     fireEvent.click(await within(dialog).findByRole("option", { name: /Institute of Business Management/ }));
@@ -271,7 +282,7 @@ describe("confirm wording", () => {
 
   test("merge into…: offers and confessions move too", async () => {
     render(<AdminUniversities />);
-    fireEvent.click(await screen.findByRole("button", { name: `merge ${HID.name}` }));
+    await menu(HID.name, /^(merge into|match to)…$/);
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(await within(dialog).findByRole("option", { name: /Institute of Business Management/ }));
     expect(within(dialog).getByTestId("merge-what")).toHaveTextContent(`0 students move to ${IOBM.name}. "${HID.name}" becomes an alias of it, and its offers and confessions move too. This can't be undone.`);
@@ -391,9 +402,9 @@ describe("type (feat/university-type)", () => {
     const filter = screen.getByLabelText("filter by type");
     expect([...filter.options].map((o) => [o.value, o.textContent])).toEqual([["", "every type"], ["university", "university"], ["college", "college"], ["school", "school"], ["none", "not set yet"]]);
     fireEvent.change(filter, { target: { value: "college" } });
-    await waitFor(() => expect(universitiesApi.list).toHaveBeenLastCalledWith({ type: "college" }));
+    await waitFor(() => expect(universitiesApi.list).toHaveBeenLastCalledWith(P({ type: "college" })));
     fireEvent.change(filter, { target: { value: "none" } });
-    await waitFor(() => expect(universitiesApi.list).toHaveBeenLastCalledWith({ type: "none" }));
+    await waitFor(() => expect(universitiesApi.list).toHaveBeenLastCalledWith(P({ type: "none" })));
     fireEvent.change(filter, { target: { value: "" } });
     fireEvent.click(await screen.findByRole("button", { name: `open ${IOBM.name}` }));
     const panel = await screen.findByRole("dialog", { name: IOBM.name });
@@ -418,12 +429,12 @@ describe("type (feat/university-type)", () => {
     fireEvent.change(field, { target: { value: "school" } });
     fireEvent.click(screen.getByRole("button", { name: "save" }));
     await waitFor(() => expect(universitiesApi.add).toHaveBeenCalledWith(expect.objectContaining({ name: "New Sample School", type: "school" })));
-    fireEvent.click(await screen.findByRole("button", { name: `edit ${IOBM.name}` }));
+    await menu(IOBM.name, "edit");
     expect(screen.getByLabelText("type")).toHaveValue("university");
     fireEvent.change(screen.getByLabelText("type"), { target: { value: "college" } });
     fireEvent.click(screen.getByRole("button", { name: "save" }));
     await waitFor(() => expect(universitiesApi.edit).toHaveBeenCalledWith("u1", expect.objectContaining({ type: "college" })));
-    fireEvent.click(await screen.findByRole("button", { name: `edit ${NED.name}` }));
+    await menu(NED.name, "edit");
     fireEvent.click(screen.getByRole("button", { name: "save" }));
     await waitFor(() => expect(universitiesApi.edit).toHaveBeenLastCalledWith("u2", expect.objectContaining({ type: "" }))); // not set stays not set
   });

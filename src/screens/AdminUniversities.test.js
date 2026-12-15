@@ -13,12 +13,20 @@ jest.mock("../services/universitiesApi", () => {
   };
 });
 
+// feat/universities-pages: row actions are behind "⋯"; the page is in the address (reset before each test)
+const menu = async (name, item) => {
+  fireEvent.click(await screen.findByRole("button", { name: `actions for ${name}` }));
+  fireEvent.click(screen.getByRole("menuitem", { name: item }));
+};
+const P = (filters = {}, merged = true) => ({ ...filters, page: 1, limit: 50, sort: "students", ...(merged ? { merged: "0" } : {}) });
+
 const IOBM = { id: "u1", name: "Institute of Business Management", shortName: "IoBM", city: "Karachi", aliases: ["CBM"], status: "approved", source: "seed", students: 12, rejectReason: "", mergedInto: null };
 const HID = { id: "h1", name: "Global Institute, Lahore", shortName: "", city: "Lahore", aliases: [], status: "hidden", source: "seed", students: 0, rejectReason: "", mergedInto: null };
 const OLD = { id: "o1", name: "iobm karachi", shortName: "", city: "", aliases: [], status: "unmatched", source: "signup", students: 3, rejectReason: "", mergedInto: null };
 
 beforeEach(() => {
   jest.resetAllMocks();
+  window.history.replaceState(null, "", "/");
   universitiesApi.available.mockResolvedValue(true);
   universitiesApi.cities.mockResolvedValue(["Karachi", "Lahore"]);
   universitiesApi.list.mockResolvedValue([OLD, IOBM, HID]);
@@ -36,11 +44,13 @@ test("every university (shown, hidden, unmatched) with student counts; filters g
   expect(screen.queryByRole("button", { name: /^approve/ })).toBeNull();
   expect(screen.queryByRole("button", { name: /^reject/ })).toBeNull();
   expect(screen.queryByText(/pending request/)).toBeNull();
-  expect(screen.getByRole("button", { name: "show Global Institute, Lahore" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "actions for Global Institute, Lahore" }));
+  expect(screen.getByRole("menuitem", { name: "show" })).toBeInTheDocument();
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
   fireEvent.change(screen.getByLabelText("filter by status"), { target: { value: "hidden" } });
   fireEvent.change(screen.getByLabelText("filter by city"), { target: { value: "Karachi" } });
   fireEvent.change(screen.getByLabelText("search universities"), { target: { value: "iobm" } });
-  await waitFor(() => expect(universitiesApi.list).toHaveBeenLastCalledWith({ search: "iobm", city: "Karachi", status: "hidden" }));
+  await waitFor(() => expect(universitiesApi.list).toHaveBeenLastCalledWith(P({ search: "iobm", city: "Karachi", status: "hidden" })));
   expect([...screen.getByLabelText("filter by status").options].map((o) => o.value)).toEqual(["", "approved", "hidden", "unmatched"]);
 });
 
@@ -58,15 +68,15 @@ test("add a university, edit, hide", async () => {
   fireEvent.change(screen.getByLabelText("other names (aliases)"), { target: { value: "TID, Design Lahore" } });
   fireEvent.click(save);
   await waitFor(() => expect(universitiesApi.add).toHaveBeenCalledWith({ name: "Test Institute of Design", shortName: "", city: "Lahore", aliases: "TID, Design Lahore" }));
-  fireEvent.click(await screen.findByRole("button", { name: `edit ${IOBM.name}` }));
+  await menu(IOBM.name, "edit");
   // aliases are chips now (redesign): the saved ones show as chips, the box is for new ones
   expect(within(screen.getByRole("list", { name: "other names (aliases): added" })).getByText("CBM")).toBeInTheDocument();
   expect(screen.getByLabelText("other names (aliases)")).toHaveValue("");
   fireEvent.click(screen.getByRole("button", { name: "save" }));
   await waitFor(() => expect(universitiesApi.edit).toHaveBeenCalledWith("u1", expect.objectContaining({ name: IOBM.name, shortName: "IoBM" })));
-  fireEvent.click(await screen.findByRole("button", { name: `hide ${IOBM.name}` }));
+  await menu(IOBM.name, "hide");
   await waitFor(() => expect(universitiesApi.hide).toHaveBeenCalledWith("u1"));
-  fireEvent.click(await screen.findByRole("button", { name: "show Global Institute, Lahore" }));
+  await menu("Global Institute, Lahore", "show");
   await waitFor(() => expect(universitiesApi.show).toHaveBeenCalledWith("h1"));
 });
 
@@ -101,7 +111,7 @@ test("merge duplicates: pick the university to move students into", async () => 
   universitiesApi.list.mockResolvedValue([{ ...IOBM, id: "d1", name: "IoBM Karachi Campus", shortName: "", students: 4 }, IOBM]);
   universitiesApi.merge.mockResolvedValue({ from: { name: "IoBM Karachi Campus" }, to: { name: IOBM.name }, moved: { students: 4 } });
   render(<AdminUniversities />);
-  fireEvent.click(await screen.findByRole("button", { name: "merge IoBM Karachi Campus" }));
+  await menu("IoBM Karachi Campus", /^(merge into|match to)…$/);
   fireEvent.click(await screen.findByRole("option", { name: /Institute of Business Management/ }));
   fireEvent.click(screen.getByRole("button", { name: "move to IoBM" }));
   await waitFor(() => expect(universitiesApi.merge).toHaveBeenCalledWith("d1", "u1"));
@@ -114,12 +124,12 @@ test("feat/admissions: a country filter, and a foreign university's country and 
   universitiesApi.edit.mockResolvedValue(UNIBO);
   universitiesApi.add.mockResolvedValue(UNIBO);
   render(<AdminUniversities />);
-  expect(await screen.findByText("IT · uni-esempio.it")).toBeInTheDocument();
+  expect(await screen.findByText("Bologna · IT · uni-esempio.it")).toBeInTheDocument();
   const filter = await screen.findByLabelText("filter by country");
   expect([...filter.options].map((o) => o.textContent)).toEqual(["every country", "Pakistan (2)", "IT (1)"]);
   fireEvent.change(filter, { target: { value: "IT" } });
-  await waitFor(() => expect(universitiesApi.list).toHaveBeenLastCalledWith({ country: "IT" }));
-  fireEvent.click(await screen.findByRole("button", { name: `edit ${UNIBO.name}` }));
+  await waitFor(() => expect(universitiesApi.list).toHaveBeenLastCalledWith(P({ country: "IT" })));
+  await menu(UNIBO.name, "edit");
   expect(screen.getByLabelText("country")).toHaveValue("IT");
   expect(screen.getByLabelText("official domains")).toHaveValue("uni-esempio.it");
   fireEvent.change(screen.getByLabelText("official domains"), { target: { value: "uni-esempio.it, apply.uni-esempio.it" } });
