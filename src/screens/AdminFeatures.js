@@ -5,6 +5,9 @@
 // - every account forced on or forced off (server: GET /api/admin/features/flag/:flag), newest first, with who and
 //   why, and "reset to default" (asks for a reason; the admin log keeps it).
 // The Railway state is shown as counts only.
+// Push switches (server: defaults[role].push, 15 Dec 2026): pushTargeting (admins: on; students), pushReachV1 and the
+// four place pushes (students), newOfferPushV2 and brandPromoteV1 (brands); all on by default. Turned off: "Railway
+// decides", exactly as before the switch existed (never a forced off for the whole role).
 import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import featuresApi from "../services/featuresApi";
@@ -13,12 +16,12 @@ import FeatureReasonDialog from "../portal/FeatureReasonDialog";
 import { Switch } from "../portal/AccountFeatures";
 import HiddenTemplates from "../portal/HiddenTemplates"; // owner (25 Nov 2026): hide a resume template, no app update
 
-const ONE = { student: "student", brand: "brand", employee: "employer" };
-const MANY = { student: "students", brand: "brands", employee: "employers" };
+const ONE = { student: "student", brand: "brand", employee: "employer", admin: "admin" };
+const MANY = { student: "students", brand: "brands", employee: "employers", admin: "admins" };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const PAGE = 50;
-const ROLE_LABEL = { student: "student", brand: "brand", employee: "employer" };
+const ROLE_LABEL = { student: "student", brand: "brand", employee: "employer", admin: "admin" };
 const date = (d) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "–");
 
 export default function AdminFeatures() {
@@ -74,7 +77,7 @@ export default function AdminFeatures() {
   };
   // the default per role this feature has one for: { student: { enabled, set, reason, setAt, setBy }, brand: … }
   const defaults = f?.defaults || (f?.studentDefault ? { student: { ...f.studentDefault, set: !!f.studentDefault.setAt } } : {});
-  const roleDefaults = ["student", "brand", "employee"].filter((r) => defaults[r]);
+  const roleDefaults = ["student", "brand", "employee", "admin"].filter((r) => defaults[r]);
 
   const columns = [
     { key: "name", label: "account", render: (r) => (r.role
@@ -92,7 +95,7 @@ export default function AdminFeatures() {
 
   return (
     <div className="tdcp k-page" data-screen="admin-features">
-      <PageHeader title="features" sub="every feature is on by default for the accounts that can use it. Switch a role's default off here, or one account off from its profile's features tab (or many from a list: select → Features…)." actions={<Button variant="secondary" icon="refresh" onClick={() => { loadFlags(); loadList(0); }}>Refresh</Button>} />
+      <PageHeader title="features" sub="every feature is on by default for the accounts that can use it (a push switch turned off: the Railway rules decide, as before). Switch a role's default off here, or one account off from its profile's features tab (or many from a list: select → Features…)." actions={<Button variant="secondary" icon="refresh" onClick={() => { loadFlags(); loadList(0); }}>Refresh</Button>} />
       <Tabs label="features" value={flag} onChange={setFlag} tabs={flags.map((x) => ({ id: x.flag, label: x.label, count: (x.adminAccessCount || 0) + (x.forcedOffCount || 0) }))} />
       {f && (
         <Card style={{ margin: "16px 0" }}>
@@ -114,12 +117,12 @@ export default function AdminFeatures() {
                   checked={on}
                   disabled={f.killed}
                   label={`${f.label}: default for all ${MANY[role]} ${on ? "on" : d.enabled === false ? "off" : "not set"}`}
-                  onClick={() => setDefaulting({ role, enabled: !on })}
+                  onClick={() => setDefaulting({ role, enabled: !on, push: !!d.push })}
                 />
                 <strong>default for all {MANY[role]}</strong>
-                <Pill tone={on ? "green" : d.enabled === false ? "red" : "sand"}>{on ? (d.set ? "on" : "on by default") : d.enabled === false ? "off" : "not set: Railway decides"}</Pill>
+                <Pill tone={on ? "green" : d.enabled === false ? "red" : "sand"}>{on ? (d.set ? "on" : "on by default") : d.enabled === false ? "off" : d.push ? "off: Railway decides" : "not set: Railway decides"}</Pill>
                 {d.set && d.setAt && <span className="k-hint" style={{ flexBasis: "100%" }}>set {d.enabled ? "on" : "off"} by {d.setBy?.name || "admin"} on {date(d.setAt)}: “{d.reason}”</span>}
-                <span className="k-hint" style={{ flexBasis: "100%" }}>{cap(MANY[role])} forced off stay off. Only {MANY[role]} are affected.{f.killed ? " The Railway kill switch is on: off for everyone." : ""}</span>
+                <span className="k-hint" style={{ flexBasis: "100%" }}>{cap(MANY[role])} forced off stay off. Only {MANY[role]} are affected.{d.push ? " Off: the Railway rules decide, as before this switch." : ""}{f.killed ? " The Railway kill switch is on: off for everyone." : ""}</span>
               </div>
             );
           })}
@@ -152,7 +155,9 @@ export default function AdminFeatures() {
           title={`turn ${defaulting.enabled ? "on" : "off"} ${f?.label} for every ${ONE[defaulting.role]}`}
           sub={defaulting.enabled
             ? `Every ${ONE[defaulting.role]} gets it, except those an admin forced off. Only ${MANY[defaulting.role]} are affected.`
-            : `Every ${ONE[defaulting.role]} loses it, also those on the Railway list, except those an admin forced on. Only ${MANY[defaulting.role]} are affected.`}
+            : defaulting.push
+              ? `Back to the Railway rules for every ${ONE[defaulting.role]}, as before this switch: only ${MANY[defaulting.role]} the Railway value covers keep it, and those an admin forced on. Only ${MANY[defaulting.role]} are affected.`
+              : `Every ${ONE[defaulting.role]} loses it, also those on the Railway list, except those an admin forced on. Only ${MANY[defaulting.role]} are affected.`}
           confirmLabel={`turn ${defaulting.enabled ? "on" : "off"} for every ${ONE[defaulting.role]}`}
           onConfirm={saveDefault}
           onClose={() => setDefaulting(null)}
