@@ -82,7 +82,7 @@ describe("tabs, search and filters", () => {
   test("tabs carry counts; the list is sorted by students; search and filters go to the server", async () => {
     render(<AdminUniversities />);
     const tabs = await screen.findByRole("tablist", { name: "universities" });
-    await waitFor(() => expect(within(tabs).getByRole("tab", { name: /all universities/ })).toHaveTextContent("all universities6"));
+    await waitFor(() => expect(within(tabs).getByRole("tab", { name: /all universities/ })).toHaveTextContent("all universities5")); // the merged-away entry doesn't count
     expect(within(tabs).getByRole("tab", { name: /unmatched names/ })).toHaveTextContent("unmatched names1");
     expect(within(tabs).getByRole("tab", { name: /pending/ })).toHaveTextContent("pending1");
     expect(within(tabs).getByRole("tab", { name: /merge history/ })).toBeInTheDocument();
@@ -90,11 +90,37 @@ describe("tabs, search and filters", () => {
     const table = await screen.findByRole("region", { name: "universities" });
     const names = within(table).getAllByRole("button", { name: /^open / }).map((b) => b.textContent);
     expect(names.slice(0, 3)).toEqual([NED.name, IOBM.name, OLD.name]);
-    expect(screen.getByText("6 entries · most students first")).toBeInTheDocument();
+    expect(screen.getByText("5 entries · most students first")).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("search universities"), { target: { value: "cbm" } });
     fireEvent.change(screen.getByLabelText("filter by city"), { target: { value: "Karachi" } });
     await waitFor(() => expect(universitiesApi.list).toHaveBeenLastCalledWith({ search: "cbm", city: "Karachi" }));
+  });
+
+  test("merged-away entries: hidden by default and out of the counts; \"show merged\" shows them (hidden, no actions)", async () => {
+    render(<AdminUniversities />);
+    const table = await screen.findByRole("region", { name: "universities" });
+    await screen.findByRole("button", { name: `open ${NED.name}` });
+    expect(within(table).queryByText("IoBM Korangi")).toBeNull();
+    expect(within(stats()).getByRole("button", { name: "open the list of approved universities (2)" })).toBeInTheDocument();
+    const toggle = screen.getByRole("checkbox", { name: "show merged (1)" });
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
+    expect(within(table).getByRole("button", { name: "open IoBM Korangi" })).toBeInTheDocument();
+    expect(screen.getByText("6 entries · most students first")).toBeInTheDocument();
+    expect(within(table).getByText("IoBM Korangi").closest("tr")).toHaveTextContent("hidden");
+    ["edit", "merge", "hide", "show"].forEach((a) => expect(screen.queryByRole("button", { name: `${a} IoBM Korangi` })).toBeNull());
+    expect(screen.getByRole("tab", { name: /all universities/ })).toHaveTextContent("all universities5"); // the count stays
+    expect(universitiesApi.list).not.toHaveBeenCalledWith(expect.objectContaining({ merged: expect.anything() })); // no new call
+    fireEvent.click(toggle);
+    expect(within(table).queryByText("IoBM Korangi")).toBeNull();
+  });
+
+  test("no merged entries: no toggle", async () => {
+    universitiesApi.list.mockResolvedValue([IOBM, NED]);
+    render(<AdminUniversities />);
+    await screen.findByRole("button", { name: `open ${NED.name}` });
+    expect(screen.queryByRole("checkbox", { name: /show merged/ })).toBeNull();
   });
 
   test("nothing matches: a plain empty state, and clear filters brings everything back", async () => {

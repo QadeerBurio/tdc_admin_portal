@@ -2,7 +2,8 @@
 // profiles, student lists, filters and metrics. Every change is logged in the admin action log.
 // feat/universities-ui (redesign, same calls): four counts on top (each opens its tab), tabs with counts:
 //   all universities  search (name, short name, alias, city), city / status / country filters (the server filters),
-//                     sorted by students; a row opens a side panel (details, every other name, the names merged into
+//                     sorted by students; merged-away entries only with "show merged" (hidden rows, no actions)
+//                     and never in the counts; a row opens a side panel (details, every other name, the names merged into
 //                     it, its history from the admin log); edit, merge into… / match to…, hide / show.
 //                     feat/admissions: a foreign university (country other than Pakistan) is for the admissions tracker:
 //                     it never shows at signup or in the dropdowns; its official domains decide which admission links
@@ -14,7 +15,7 @@
 // other names as chips, country and official domains (when the server has countries). A merge / match says in plain
 // words what moves and that it can't be undone; hiding can be undone (show).
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { PageHeader, PageLoading, Button, Drawer, EmptyState, Facts, Field, Input, Modal, SearchInput, Select, StatCard, Table, Tabs, toast } from "../portal/kit";
+import { PageHeader, PageLoading, Button, Checkbox, Drawer, EmptyState, Facts, Field, Input, Modal, SearchInput, Select, StatCard, Table, Tabs, toast } from "../portal/kit";
 import universitiesApi, { STATUS_LABEL, STATUS_TONE } from "../services/universitiesApi";
 import adminActionsApi from "../services/adminActionsApi";
 import UniversitySearch from "./UniversitySearch";
@@ -39,6 +40,7 @@ export default function AdminUniversities() {
   const [city, setCity] = useState("");
   const [status, setStatus] = useState("");
   const [country, setCountry] = useState("");
+  const [showMerged, setShowMerged] = useState(false); // merged-away entries (hidden, no actions): off by default
   const [countries, setCountries] = useState([]);
   const [cities, setCities] = useState([]);
   const [rows, setRows] = useState(null);
@@ -71,13 +73,15 @@ export default function AdminUniversities() {
 
   const byId = useMemo(() => new Map((all || []).map((u) => [String(u.id), u])), [all]);
   const counts = useMemo(() => {
-    const list = all || [];
+    const every = all || [];
+    const list = every.filter((u) => !u.mergedInto); // merged-away entries never count
     const approved = list.filter((u) => u.status === "approved");
     const unmatched = list.filter((u) => u.status === "unmatched");
     return {
       approved: approved.length, matched: sum(approved), linked: sum(list),
       unmatched: summary?.unmatched ?? unmatched.length, unmatchedStudents: summary?.students ?? sum(unmatched),
-      pending: list.filter((u) => u.status === "pending"),
+      pending: list.filter((u) => u.status === "pending" && !u.mergedInto),
+      current: list.length, merged: every.length - list.length,
     };
   }, [all, summary]);
 
@@ -119,7 +123,7 @@ export default function AdminUniversities() {
   const setForm = (patch) => setEdit((e) => (e ? { ...e, form: { ...e.form, ...patch } } : e));
   const setF = (k) => (e) => setForm({ [k]: e.target.value });
   const dupes = edit ? similarTo((all || []).filter((u) => u.status === "approved" || u.status === "pending"), f.name, edit.u?.id || null) : [];
-  const sorted = rows ? [...rows].sort((a, b) => (b.students || 0) - (a.students || 0) || a.name.localeCompare(b.name)) : null;
+  const sorted = rows ? rows.filter((u) => showMerged || !u.mergedInto).sort((a, b) => (b.students || 0) - (a.students || 0) || a.name.localeCompare(b.name)) : null;
 
   const columns = [
     { key: "name", label: "university", render: (r) => <><button type="button" className="uni-name" onClick={stop(() => setPanel(r))} aria-label={`open ${r.name}`}>{r.name}</button>{r.shortName && <div className="k-hint">{r.shortName}</div>}</> },
@@ -161,7 +165,7 @@ export default function AdminUniversities() {
       </div>
 
       <Tabs label="universities" value={tab} onChange={setTab} tabs={[
-        { id: "list", label: "all universities", icon: "grad", count: all ? all.length : undefined },
+        { id: "list", label: "all universities", icon: "grad", count: all ? counts.current : undefined },
         { id: "unmatched", label: "unmatched names", icon: "search", count: all ? counts.unmatched : undefined },
         { id: "pending", label: "pending", icon: "clock", count: all ? counts.pending.length : undefined },
         { id: "history", label: "merge history", icon: "clock" },
@@ -184,6 +188,7 @@ export default function AdminUniversities() {
                 {countries.map((c) => <option key={c.code} value={c.code}>{c.code === "PK" ? "Pakistan" : c.code} ({c.count})</option>)}
               </Select>
             )}
+            {counts.merged > 0 && <Checkbox label={`show merged (${counts.merged})`} checked={showMerged} onChange={(e) => setShowMerged(e.target.checked)} />}
             {sorted && <span className="k-hint" aria-live="polite">{plural(sorted.length, "entry", "entries")} · most students first</span>}
           </div>
           {rowsError && <ErrorNote text={rowsError} onRetry={load} />}
