@@ -1,0 +1,63 @@
+/* universities admin redesign (feat/universities-ui): the push campaigns look (PushUi.css), portal tokens only */
+.tdcp .uni-stats { margin-bottom: 18px; }
+.tdcp .uni-statbtn { display: block; width: 100%; background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: 22px; }
+.tdcp .uni-statbtn .k-stat { height: 100%; transition: transform .15s ease, box-shadow .15s ease; }
+.tdcp .uni-statbtn:hover .k-stat { transform: translateY(-2px); }
+.tdcp .uni-statbtn[aria-pressed="true"] .k-stat { box-shadow: 0 0 0 2px var(--ink); }
+.tdcp .uni-statbtn:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.tdcp .uni-toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 16px 0 12px; }
+.tdcp .uni-toolbar > * { flex: 0 1 auto; }
+.tdcp .uni-toolbar .uni-search { flex: 1 1 260px; min-width: 0; }
+.tdcp .uni-toolbar .k-select { max-width: 200px; }
+.tdcp .uni-name { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: inherit; cursor: pointer; text-align: left; }
+.tdcp .uni-name:hover { text-decoration: underline; }
+.tdcp .uni-name:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
+.tdcp .uni-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.tdcp td .uni-actions { flex-wrap: nowrap; white-space: nowrap; justify-content: flex-end; }
+
+/* other names: a preview in the table, chips in the form and the panel */
+.tdcp .uni-alias-preview { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; max-width: 260px; }
+.tdcp .uni-alias { background: var(--sand); border-radius: 999px; padding: 2px 9px; font-size: 12.5px; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.tdcp .uni-alias-more { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 1px 8px; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.tdcp .uni-alias-more:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.tdcp .uni-chipbox { display: grid; gap: 8px; }
+.tdcp .uni-chips { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.tdcp .uni-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--sand); border-radius: 999px; padding: 3px 4px 3px 11px; font-size: 13.5px; }
+.tdcp .uni-chip button { border: 0; background: none; width: 26px; height: 26px; border-radius: 13px; font-size: 16px; line-height: 1; cursor: pointer; color: var(--muted); }
+.tdcp .uni-chip button:hover, .tdcp .uni-chip button:focus-visible { background: var(--line); color: var(--ink); outline: none; }
+
+/* the live duplicate warning and the confirm wording */
+.tdcp .uni-dupe { margin-top: 8px; }
+.tdcp .uni-dupe ul { margin: 6px 0 0; padding-left: 18px; }
+.tdcp .uni-what { background: var(--sand); border-radius: 14px; padding: 12px 14px; margin-top: 12px; line-height: 1.5; }
+.tdcp .uni-what strong { font-weight: 700; }
+
+/* the side panel */
+.tdcp .uni-panel { display: grid; gap: 18px; }
+.tdcp .uni-panel h3 { margin: 0 0 8px; font-size: 15px; }
+.tdcp .uni-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.tdcp .uni-history li { border-left: 3px solid var(--line); padding: 2px 0 2px 12px; }
+.tdcp .uni-history-what { font-weight: 600; }
+
+/* unmatched names: three group cards, a row card per name (stacks on a phone) */
+.tdcp .uni-explainer { margin: 14px 0 4px; font-size: 15px; }
+.tdcp .uni-counts { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 6px 0 14px; color: var(--muted); font-size: 14px; }
+.tdcp .uni-counts strong { color: var(--ink); font-size: 16px; margin-right: 4px; }
+.tdcp .uni-group { margin-top: 18px; }
+.tdcp .uni-group-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center; }
+.tdcp .uni-group-head h3 { margin: 0; font-size: 17px; }
+.tdcp .uni-group-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 10px 0 4px; }
+.tdcp .uni-rows { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.tdcp .uni-row { display: grid; grid-template-columns: auto minmax(0, 1.1fr) minmax(0, 1.4fr) auto; gap: 12px; align-items: center; border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; background: var(--card); }
+.tdcp .uni-row.no-pick { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr) auto; }
+.tdcp .uni-row .uni-typed strong { display: block; overflow-wrap: anywhere; }
+.tdcp .uni-row .uni-to { min-width: 0; overflow-wrap: anywhere; }
+.tdcp .uni-row .uni-to .k-select { width: 100%; max-width: 360px; }
+.tdcp .uni-row .uni-row-act { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 720px) {
+  .tdcp .uni-row, .tdcp .uni-row.no-pick { grid-template-columns: auto minmax(0, 1fr); }
+  .tdcp .uni-row.no-pick > * { grid-column: 1 / -1; }
+  .tdcp .uni-row:not(.no-pick) > :not(:first-child) { grid-column: 2; }
+  .tdcp .uni-row .uni-row-act { justify-content: flex-start; }
+  .tdcp .uni-toolbar .k-select { max-width: none; flex: 1 1 140px; }
+}
