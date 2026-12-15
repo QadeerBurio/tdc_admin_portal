@@ -59,7 +59,9 @@ test("add a university, edit, hide", async () => {
   fireEvent.click(save);
   await waitFor(() => expect(universitiesApi.add).toHaveBeenCalledWith({ name: "Test Institute of Design", shortName: "", city: "Lahore", aliases: "TID, Design Lahore" }));
   fireEvent.click(await screen.findByRole("button", { name: `edit ${IOBM.name}` }));
-  expect(screen.getByLabelText("other names (aliases)")).toHaveValue("CBM");
+  // aliases are chips now (redesign): the saved ones show as chips, the box is for new ones
+  expect(within(screen.getByRole("list", { name: "other names (aliases): added" })).getByText("CBM")).toBeInTheDocument();
+  expect(screen.getByLabelText("other names (aliases)")).toHaveValue("");
   fireEvent.click(screen.getByRole("button", { name: "save" }));
   await waitFor(() => expect(universitiesApi.edit).toHaveBeenCalledWith("u1", expect.objectContaining({ name: IOBM.name, shortName: "IoBM" })));
   fireEvent.click(await screen.findByRole("button", { name: `hide ${IOBM.name}` }));

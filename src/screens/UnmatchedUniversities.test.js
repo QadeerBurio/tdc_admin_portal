@@ -39,7 +39,7 @@ test("counts on top; grouped high → medium / low → none; high ones ticked; r
   await waitFor(() => expect(within(counts).getByText("11")).toBeInTheDocument(), { timeout: 2500 });
   expect(within(counts).getByText("7")).toBeInTheDocument();
   const headings = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
-  expect(headings).toEqual(["high confidence · 3", "medium and low confidence · 1", "no likely match · 1"]);
+  expect(headings).toEqual(["high confidence · 3", "check these · 1", "no match · 1"]);
   expect(within(high).getByText("iobm karachi")).toBeInTheDocument();
   expect(within(high).getByText(IOBM.name)).toBeInTheDocument();
   ["iobm karachi", "NED Univ", "Karachi University"].forEach((n) => expect(screen.getByRole("checkbox", { name: `select ${n}` })).toBeChecked());
