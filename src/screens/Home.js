@@ -34,13 +34,14 @@ const NAV_FOR_PATH = {
   "/claimedUsers": "redemptions",
   "/settings": "settings",
   "/store-connect": "store",
+  "/promote": "promote",
 };
 // pages whose topbar name differs from their menu item
 const LABEL_FOR_PATH = { "/create-offer": "create offer" };
-const LABEL_FOR_NAV = { dashboard: "dashboard", discounts: "discounts", branches: "branches", verify: "verify discount", loyalty: "loyalty", surprise: "surprise boxes", insights: "insights", reward: "verify reward", redemptions: "redemptions", settings: "settings", store: "store connect" };
+const LABEL_FOR_NAV = { dashboard: "dashboard", discounts: "discounts", branches: "branches", verify: "verify discount", loyalty: "loyalty", surprise: "surprise boxes", insights: "insights", reward: "verify reward", redemptions: "redemptions", settings: "settings", store: "store connect", promote: "promote my offer" };
 // pilot items show only for brands in the pilot: "loyalty" (FLAG_LOYALTY_V2), "surprise boxes" (FLAG_SURPLUS_BOXES),
-// "store connect" (storeConnectV1, feat/store-connect)
-const menuFor = (flags) => BRAND_MENU.map((s) => ({ ...s, items: s.items.filter((i) => (i[0] !== "loyalty" || flags.loyalty) && (i[0] !== "surprise" || flags.surprise) && (i[0] !== "store" || flags.store)) }));
+// "store connect" (storeConnectV1, feat/store-connect), "promote my offer" (brandPromoteV1, push targeting phase 3)
+export const menuFor = (flags) => BRAND_MENU.map((s) => ({ ...s, items: s.items.filter((i) => (i[0] !== "loyalty" || flags.loyalty) && (i[0] !== "surprise" || flags.surprise) && (i[0] !== "store" || flags.store) && (i[0] !== "promote" || flags.promote)) }));
 
 export default function Home() {
   const { token, user, logout } = useContext(AuthContext);
@@ -64,6 +65,7 @@ export default function Home() {
   const loyaltyOn = !!liveFlags?.loyaltyV2;
   const surpriseOn = !!liveFlags?.surplusBoxes;
   const storeOn = !!liveFlags?.storeConnectV1;
+  const promoteOn = liveFlags?.brandPromoteV1 === true;
   const [loading, setLoading] = useState(true);
   const [showDiscountModal, setShowDiscountModal] = useState(false);
   const [hasOffers, setHasOffers] = useState(false);
@@ -228,7 +230,7 @@ export default function Home() {
   return (
     <div className={`tdcp tdcp-shell${isMobileMenuOpen ? " nav-open" : ""}`} data-portal="brand">
       <PortalNav
-        menu={menuFor({ loyalty: loyaltyOn, surprise: surpriseOn, store: storeOn })}
+        menu={menuFor({ loyalty: loyaltyOn, surprise: surpriseOn, store: storeOn, promote: promoteOn })}
         active={active}
         onSelect={() => setIsMobileMenuOpen(false)}
         userName={brandName}

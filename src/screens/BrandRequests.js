@@ -1,0 +1,114 @@
+// BrandRequests.js — the "brand requests" tab of Push campaigns (push targeting phase 3; the page shows only with
+// pushTargeting, the list needs push.send). A brand's "promote my offer" request: brand, offer, cities / universities,
+// date, the template text, students reachable now. Admins with push.approve edit it (text, audience, date), approve it
+// (it becomes a normal push campaign, source "brand request", scheduled at noon Karachi on the date) or decline it with
+// a reason the brand sees. Without push.approve: read only. The server checks everything again.
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Button, Card, DateInput, EmptyState, Facts, Field, Input, PageHeader, Pill, Table, Textarea, toast, confirmDialog } from "../portal/kit";
+import { brandRequestsApi } from "../services/brandPromoteApi";
+import { useAdminCan } from "../portal/adminAccess";
+import { STATUS, countText } from "./BrandPromote";
+
+const TITLE_MAX = 65;
+const BODY_MAX = 178;
+const splitList = (s) => String(s || "").split(",").map((x) => x.trim()).filter(Boolean);
+const formOf = (r) => ({ title: r.title || "", body: r.body || "", cities: (r.cities || []).join(", "), universityIds: (r.universities || []).map((u) => u._id), date: r.date || "" });
+
+function StatusPill({ status }) {
+  const [label, tone] = STATUS[status] || [status, "sand"];
+  return <Pill tone={tone}>{label}</Pill>;
+}
+
+function Detail({ request, canApprove, onBack, onChanged }) {
+  const [r, setR] = useState(request);
+  const [form, setForm] = useState(formOf(request));
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState("");
+  const pending = r.status === "pending";
+  const editable = pending && canApprove;
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const run = async (what, fn, done) => {
+    setBusy(what);
+    try { const out = await fn(); toast(done, "ok"); onChanged(); return out; } catch (e) { toast(e.message, "bad"); return null; } finally { setBusy(""); }
+  };
+  const save = async () => {
+    const out = await run("save", () => brandRequestsApi.edit(r._id, { title: form.title, body: form.body, cities: splitList(form.cities), universityIds: form.universityIds, date: form.date }), "saved");
+    if (out) { setR(out); setForm(formOf(out)); }
+  };
+  const approve = async () => {
+    if (!(await confirmDialog(`approve and schedule this push for ${r.date} (around noon Karachi)?`))) return;
+    const out = await run("approve", () => brandRequestsApi.approve(r._id), "approved: it's in push campaigns as a brand request");
+    if (out) setR(out.request);
+  };
+  const decline = async () => {
+    const out = await run("decline", () => brandRequestsApi.decline(r._id, reason.trim()), "declined");
+    if (out) setR(out);
+  };
+  return (
+    <>
+      <PageHeader title={`${r.brand?.name || "brand"}: ${r.offer?.title || "offer"}`} sub="a brand's request to promote its offer." actions={<Button variant="ghost" onClick={onBack}>back</Button>} />
+      <Card title="request" action={<StatusPill status={r.status} />}>
+        <Facts rows={[["date", r.date], ["cities", (r.cities || []).join(", ") || "–"], ["universities", (r.universities || []).map((u) => u.name).join(", ") || "–"],
+          ["students when asked", countText({ reachable: r.reachableAtRequest >= 50 ? r.reachableAtRequest : null, under: 50 })], ["students reachable now", countText(r.reachableNow) || "–"],
+          ["offer still active", r.offer?.active ? "yes" : "no"]]} />
+        {r.status === "declined" && <div className="k-note bad" role="note">declined: {r.declineReason}</div>}
+        {r.campaign && <p className="k-hint">campaign created: open it in the campaigns tab.</p>}
+      </Card>
+      {editable ? (
+        <Card title="edit before approving">
+          <div style={{ display: "grid", gap: 12 }}>
+            <Field label={`title (${form.title.length}/${TITLE_MAX})`} htmlFor="br-title"><Input id="br-title" maxLength={TITLE_MAX} value={form.title} onChange={set("title")} /></Field>
+            <Field label={`message (${form.body.length}/${BODY_MAX})`} htmlFor="br-body"><Textarea id="br-body" maxLength={BODY_MAX} rows={3} value={form.body} onChange={set("body")} /></Field>
+            <Field label="cities" hint="comma-separated" htmlFor="br-cities"><Input id="br-cities" value={form.cities} onChange={set("cities")} /></Field>
+            {(r.universities || []).length > 0 && (
+              <Field label="universities (untick to remove)">
+                {(r.universities || []).map((u) => (
+                  <label key={u._id} style={{ display: "block" }}>
+                    <input type="checkbox" checked={form.universityIds.includes(u._id)} onChange={(e) => setForm((f) => ({ ...f, universityIds: e.target.checked ? [...f.universityIds, u._id] : f.universityIds.filter((x) => x !== u._id) }))} /> {u.name || "a university"}
+                  </label>
+                ))}
+              </Field>
+            )}
+            <Field label="date" htmlFor="br-date"><DateInput id="br-date" value={form.date} onChange={set("date")} /></Field>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <Button variant="ghost" loading={busy === "save"} onClick={save}>save changes</Button>
+              <Button loading={busy === "approve"} disabled={!r.offer?.active} onClick={approve}>approve</Button>
+            </div>
+          </div>
+        </Card>
+      ) : (
+        <Card title="push"><Facts rows={[["title", r.title], ["message", r.body]]} /></Card>
+      )}
+      {editable && (
+        <Card title="decline">
+          <Field label="reason (the brand sees it)" htmlFor="br-reason"><Textarea id="br-reason" rows={2} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+          <Button variant="danger" disabled={reason.trim().length < 5} loading={busy === "decline"} onClick={decline}>decline</Button>
+        </Card>
+      )}
+      {pending && !canApprove && <p className="k-hint">approving, editing or declining needs the “approve push campaigns” permission.</p>}
+    </>
+  );
+}
+
+export default function BrandRequests() {
+  const can = useAdminCan();
+  const canApprove = can("push.approve");
+  const [items, setItems] = useState(null);
+  const [error, setError] = useState(null);
+  const [open, setOpen] = useState(null);
+  const load = useCallback(() => brandRequestsApi.list().then((r) => { setItems(r.items || []); setError(null); }).catch((e) => setError(e.message)), []);
+  useEffect(() => { load(); }, [load]);
+  const columns = useMemo(() => [
+    { key: "brand", label: "brand", render: (r) => r.brand?.name || "–" },
+    { key: "offer", label: "offer", render: (r) => r.offer?.title || "–" },
+    { key: "date", label: "date" },
+    { key: "status", label: "status", render: (r) => <StatusPill status={r.status} /> },
+    { key: "reach", label: "reachable now", render: (r) => countText(r.reachableNow) || "–" },
+  ], []);
+  if (open) return <Detail key={open._id} request={open} canApprove={canApprove} onBack={() => { setOpen(null); load(); }} onChanged={load} />;
+  if (error) return <div className="k-note bad">{error}</div>;
+  return (
+    <Table label="brand requests" rows={items || []} loading={!items} columns={columns} onRowClick={(r) => setOpen(r)}
+      empty={<EmptyState icon="megaphone" title="no brand requests" text="brands with “promote my offer” ask here." />} />
+  );
+}

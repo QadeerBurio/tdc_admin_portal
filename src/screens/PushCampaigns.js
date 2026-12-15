@@ -4,9 +4,12 @@
 // their limits (65 / 178), the screen it opens (the server's list), "also add to inbox", the Android / iOS preview,
 // "send test to me", then submit → (another admin approves over 1,000) → send now or schedule (Karachi time) →
 // pause / resume / cancel. Results: counts only, CSV download. The server checks everything again.
+// Phase 3: a "brand requests" tab (BrandRequests.js): brands' "promote my offer" requests; an approved one is a campaign
+// here marked "brand request".
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pushCampaignsApi } from "../services/api";
-import { Button, Card, Checkbox, DateInput, EmptyState, Facts, Field, Input, PageHeader, Pill, Select, Table, Textarea, toast } from "../portal/kit";
+import { Button, Card, Checkbox, DateInput, EmptyState, Facts, Field, Input, PageHeader, Pill, Select, Table, Tabs, Textarea, toast } from "../portal/kit";
+import BrandRequests from "./BrandRequests";
 
 export const CATEGORY_LABELS = { dealsNearMe: "deals near you", myCampus: "your campus", events: "events", rewards: "rewards", tdcNews: "tdc news" };
 export const STATUS = {
@@ -251,6 +254,7 @@ function Results({ campaign, onBack }) {
 
 export default function PushCampaigns() {
   const [view, setView] = useState({ kind: "list" });
+  const [tab, setTab] = useState("campaigns");
   const [items, setItems] = useState(null);
   const [error, setError] = useState(null);
   const [links, setLinks] = useState(null);
@@ -265,7 +269,7 @@ export default function PushCampaigns() {
     pushCampaignsApi.audiences().then((r) => setAudiences(r.items || [])).catch(() => setAudiences([]));
   }, [load]);
   const columns = useMemo(() => [
-    { key: "name", label: "campaign" },
+    { key: "name", label: "campaign", render: (c) => <>{c.name}{c.source === "brand_request" && <> <Pill tone="purple">brand request</Pill></>}</> },
     { key: "status", label: "status", render: (c) => <StatusPill status={c.status} /> },
     { key: "category", label: "category", render: (c) => CATEGORY_LABELS[c.category] || c.category },
     { key: "reach", label: "reachable", render: (c) => (c.reachableAtSubmit == null ? "–" : fmt(c.reachableAtSubmit)) },
@@ -280,8 +284,9 @@ export default function PushCampaigns() {
   if (view.kind === "results") return <Results campaign={view.campaign} onBack={() => setView({ kind: "edit", campaign: view.campaign })} />;
   return (
     <>
-      <PageHeader title="push campaigns" sub="pick students, write the push, preview it, send now or later." actions={<Button onClick={() => setView({ kind: "edit", campaign: null })}>new campaign</Button>} />
-      {error ? <div className="k-note bad">{error}</div> : (
+      <PageHeader title="push campaigns" sub="pick students, write the push, preview it, send now or later." actions={tab === "campaigns" && <Button onClick={() => setView({ kind: "edit", campaign: null })}>new campaign</Button>} />
+      <Tabs label="push campaigns" value={tab} onChange={(t) => { setTab(t); if (t === "campaigns") load(); }} tabs={[{ id: "campaigns", label: "campaigns" }, { id: "brand_requests", label: "brand requests" }]} />
+      {tab === "brand_requests" ? <BrandRequests /> : error ? <div className="k-note bad">{error}</div> : (
         <Table label="push campaigns" rows={items || []} loading={!items} columns={columns} onRowClick={(c) => setView({ kind: "edit", campaign: c })}
           empty={<EmptyState icon="bell" title="no campaigns yet" text="start one with “new campaign”." />} />
       )}
