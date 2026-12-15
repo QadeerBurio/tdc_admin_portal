@@ -11,6 +11,8 @@
 //   unmatched names   old names students typed at signup that aren't on the list yet (UnmatchedUniversities.js)
 //   pending           old entries students requested before the list (not shown); edit, show, merge or hide them
 //   merge history     every match, merge and "add as new" from the admin log (who, when, why, students moved)
+// feat/university-type: a type (university / college / school, blank = not set) when the server has it: a column,
+// a filter (or "not set yet"), a field in add / edit and a line in the side panel. An older server: none of it shows.
 // Add / edit: name (a live warning when a similar name is on the list), short name, city (known cities or a new one),
 // other names as chips, country and official domains (when the server has countries). A merge / match says in plain
 // words what moves and that it can't be undone; hiding can be undone (show).
@@ -27,8 +29,10 @@ import "./styles/UniversitiesUi.css";
 
 export { UniversitySearch };
 
-const blankForm = { name: "", shortName: "", city: "", aliases: [], aliasDraft: "", country: "PK", officialDomains: "" };
-const asForm = (u) => ({ name: u.name || "", shortName: u.shortName || "", city: u.city || "", aliases: [...(u.aliases || [])], aliasDraft: "", country: u.country || "PK", officialDomains: (u.officialDomains || []).join(", ") });
+const blankForm = { name: "", shortName: "", city: "", aliases: [], aliasDraft: "", country: "PK", officialDomains: "", type: "" };
+const asForm = (u) => ({ name: u.name || "", shortName: u.shortName || "", city: u.city || "", aliases: [...(u.aliases || [])], aliasDraft: "", country: u.country || "PK", officialDomains: (u.officialDomains || []).join(", "), type: u.type || "" });
+export const TYPES = ["university", "college", "school"];
+const typeText = (t) => t || "not set";
 const MERGE_ACTIONS = ["university.match", "university.merge", "university.add_unmatched"];
 const sum = (list) => list.reduce((a, u) => a + (u.students || 0), 0);
 
@@ -40,6 +44,7 @@ export default function AdminUniversities() {
   const [city, setCity] = useState("");
   const [status, setStatus] = useState("");
   const [country, setCountry] = useState("");
+  const [type, setType] = useState(""); // "" every type, a type, or "none" (not set yet)
   const [showMerged, setShowMerged] = useState(false); // merged-away entries (hidden, no actions): off by default
   const [countries, setCountries] = useState([]);
   const [cities, setCities] = useState([]);
@@ -56,10 +61,10 @@ export default function AdminUniversities() {
 
   const load = useCallback(() => {
     setRows(null); setRowsError(null);
-    universitiesApi.list({ ...(search.trim() ? { search: search.trim() } : {}), ...(city ? { city } : {}), ...(status ? { status } : {}), ...(country ? { country } : {}) })
+    universitiesApi.list({ ...(search.trim() ? { search: search.trim() } : {}), ...(city ? { city } : {}), ...(status ? { status } : {}), ...(country ? { country } : {}), ...(type ? { type } : {}) })
       .then((d) => setRows(Array.isArray(d) ? d : []))
       .catch((e) => { setRowsError(plainError(e, "the universities")); setRows([]); });
-  }, [search, city, status, country]);
+  }, [search, city, status, country, type]);
   const loadAll = useCallback(() => {
     setAllError(null);
     Promise.resolve().then(() => universitiesApi.list({}))
@@ -71,6 +76,8 @@ export default function AdminUniversities() {
   useEffect(() => { if (available) Promise.resolve(universitiesApi.countries && universitiesApi.countries()).then((c) => setCountries(Array.isArray(c) ? c : [])).catch(() => {}); }, [available]);
   useEffect(() => { if (!available || tab !== "list") return undefined; const t = setTimeout(load, 250); return () => clearTimeout(t); }, [available, tab, load]);
 
+  // the server has types once its list carries the field (an older server: no column, filter or field)
+  const hasType = useMemo(() => (all || []).some((u) => u && u.type !== undefined), [all]);
   const byId = useMemo(() => new Map((all || []).map((u) => [String(u.id), u])), [all]);
   const counts = useMemo(() => {
     const every = all || [];
@@ -95,6 +102,7 @@ export default function AdminUniversities() {
     const { u, form, mode } = edit;
     const aliases = [...form.aliases, ...form.aliasDraft.split(",").map((x) => x.trim()).filter(Boolean)].join(", ");
     const body = { name: form.name, shortName: form.shortName, city: form.city, aliases };
+    if (hasType) body.type = form.type; // only to a server that has types
     // feat/admissions: only sent when the server has countries (an older server keeps today's body)
     if (countries.length) Object.assign(body, { country: form.country, officialDomains: form.officialDomains });
     const r = await run(
@@ -120,6 +128,7 @@ export default function AdminUniversities() {
   if (!available) return <div className="tdcp k-page" data-screen="admin-universities"><PageHeader title="universities" /><EmptyState icon="grad" tone="blue" title="couldn't load universities" text="try again in a moment." action={<Button variant="secondary" onClick={() => { setAvailable(null); universitiesApi.available().then(setAvailable); }}>try again</Button>} /></div>;
 
   const f = edit?.form || blankForm;
+  const typeCol = hasType ? [{ key: "type", label: "type", render: (r) => (r.type ? r.type : <span className="k-hint">{r.status === "unmatched" ? "–" : "not set"}</span>) }] : [];
   const setForm = (patch) => setEdit((e) => (e ? { ...e, form: { ...e.form, ...patch } } : e));
   const setF = (k) => (e) => setForm({ [k]: e.target.value });
   const dupes = edit ? similarTo((all || []).filter((u) => u.status === "approved" || u.status === "pending"), f.name, edit.u?.id || null) : [];
@@ -128,6 +137,7 @@ export default function AdminUniversities() {
   const columns = [
     { key: "name", label: "university", render: (r) => <><button type="button" className="uni-name" onClick={stop(() => setPanel(r))} aria-label={`open ${r.name}`}>{r.name}</button>{r.shortName && <div className="k-hint">{r.shortName}</div>}</> },
     { key: "city", label: "city", render: (r) => <>{r.city || <span className="k-hint">–</span>}{r.country && r.country !== "PK" && <div className="k-hint">{r.country}{r.officialDomains?.length ? ` · ${r.officialDomains.join(", ")}` : " · no official domains"}</div>}</> },
+    ...typeCol,
     { key: "students", label: "students", render: (r) => r.students },
     { key: "aliases", label: "other names", render: (r) => <AliasPreview aliases={r.aliases || []} name={r.name} /> },
     { key: "status", label: "status", render: (r) => <><StatusPill status={r.status} labels={STATUS_LABEL} tones={STATUS_TONE} />{r.rejectReason && <div className="k-hint">{r.rejectReason}</div>}</> },
@@ -139,8 +149,8 @@ export default function AdminUniversities() {
       </div>
     ) },
   ];
-  const emptyList = search || city || status || country
-    ? <EmptyState icon="search" tone="sand" title="no university matches" text="try another name or clear the filters." action={<Button variant="secondary" onClick={() => { setSearch(""); setCity(""); setStatus(""); setCountry(""); }}>clear filters</Button>} />
+  const emptyList = search || city || status || country || type
+    ? <EmptyState icon="search" tone="sand" title="no university matches" text="try another name or clear the filters." action={<Button variant="secondary" onClick={() => { setSearch(""); setCity(""); setStatus(""); setCountry(""); setType(""); }}>clear filters</Button>} />
     : <EmptyState icon="grad" tone="sand" title="nothing here" text="add the first university." />;
 
   return (
@@ -188,6 +198,13 @@ export default function AdminUniversities() {
                 {countries.map((c) => <option key={c.code} value={c.code}>{c.code === "PK" ? "Pakistan" : c.code} ({c.count})</option>)}
               </Select>
             )}
+            {hasType && (
+              <Select aria-label="filter by type" value={type} onChange={(e) => setType(e.target.value)}>
+                <option value="">every type</option>
+                {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                <option value="none">not set yet</option>
+              </Select>
+            )}
             {counts.merged > 0 && <Checkbox label={`show merged (${counts.merged})`} checked={showMerged} onChange={(e) => setShowMerged(e.target.checked)} />}
             {sorted && <span className="k-hint" aria-live="polite">{plural(sorted.length, "entry", "entries")} · most students first</span>}
           </div>
@@ -212,7 +229,7 @@ export default function AdminUniversities() {
 
       {tab === "history" && <MergeHistory byId={byId} />}
 
-      {panel && <UniversityPanel u={byId.get(String(panel.id)) || panel} all={all || []} byId={byId} busy={busy} onClose={() => setPanel(null)}
+      {panel && <UniversityPanel u={byId.get(String(panel.id)) || panel} hasType={hasType} all={all || []} byId={byId} busy={busy} onClose={() => setPanel(null)}
         onEdit={(r) => openEdit(r)} onMerge={(r) => openMerge(r)} onToggle={(r) => toggleHidden(r)} />}
 
       <Modal open={!!edit} onClose={() => setEdit(null)} icon="grad" tone="blue"
@@ -232,6 +249,14 @@ export default function AdminUniversities() {
           <Input id="uni-city" list="uni-city-list" autoComplete="off" value={f.city} onChange={setF("city")} />
           <datalist id="uni-city-list">{cities.map((c) => <option key={c} value={c} />)}</datalist>
         </Field>
+        {hasType && (
+          <Field label="type" htmlFor="uni-type" hint="university, college or school. not set: it isn't decided yet">
+            <Select id="uni-type" value={f.type} onChange={setF("type")}>
+              <option value="">not set</option>
+              {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+            </Select>
+          </Field>
+        )}
         <Field label="other names (aliases)" htmlFor="uni-aliases" hint="what students also type: press Enter or a comma after each one">
           <AliasChips id="uni-aliases" label="other names (aliases)" value={f.aliases} draft={f.aliasDraft} onChange={(aliases, aliasDraft) => setForm({ aliases, aliasDraft })} />
         </Field>
@@ -262,7 +287,7 @@ function StatButton({ label, pressed, onClick, children }) {
 
 // the side panel: details, every other name, the names merged into it, its history (admin log: this entry and the
 // entries merged into it)
-function UniversityPanel({ u, all, byId, busy, onClose, onEdit, onMerge, onToggle }) {
+function UniversityPanel({ u, hasType, all, byId, busy, onClose, onEdit, onMerge, onToggle }) {
   const [history, setHistory] = useState(null);
   const [error, setError] = useState(null);
   const merged = useMemo(() => all.filter((x) => String(x.mergedInto || "") === String(u.id)), [all, u.id]);
@@ -287,6 +312,7 @@ function UniversityPanel({ u, all, byId, busy, onClose, onEdit, onMerge, onToggl
             ["students", (u.students || 0).toLocaleString("en-US")],
             ["status", STATUS_LABEL[u.status] || u.status],
             ["city", u.city || "–"],
+            ...(hasType ? [["type", typeText(u.type)]] : []),
             ["short name", u.shortName || "–"],
             ["country", !u.country || u.country === "PK" ? "Pakistan" : u.country],
             ...(u.officialDomains?.length ? [["official domains", u.officialDomains.join(", ")]] : []),

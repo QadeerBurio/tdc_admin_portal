@@ -361,3 +361,80 @@ describe("empty and error states", () => {
     expect(await screen.findByText("nothing pending")).toBeInTheDocument();
   });
 });
+
+describe("type (feat/university-type)", () => {
+  const T = [{ ...IOBM, type: "university" }, { ...NED, type: "" }, { ...HID, type: "college" }, { ...OLD, type: "" }];
+
+  test("an older server (no type in the list): no column, filter, field or panel line", async () => {
+    universitiesApi.add.mockResolvedValue({ id: "n1" });
+    render(<AdminUniversities />);
+    await screen.findByRole("button", { name: `open ${NED.name}` });
+    expect(screen.queryByLabelText("filter by type")).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: "type" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "add university" }));
+    expect(screen.queryByLabelText("type")).toBeNull();
+    fireEvent.change(screen.getByLabelText("name"), { target: { value: "Old Server College" } });
+    fireEvent.change(screen.getByLabelText("city"), { target: { value: "Lahore" } });
+    fireEvent.click(screen.getByRole("button", { name: "save" }));
+    await waitFor(() => expect(universitiesApi.add).toHaveBeenCalledWith({ name: "Old Server College", shortName: "", city: "Lahore", aliases: "" }));
+  });
+
+  test("a column (or 'not set'), a filter that goes to the server, and a line in the panel", async () => {
+    universitiesApi.list.mockResolvedValue(T);
+    render(<AdminUniversities />);
+    const table = await screen.findByRole("region", { name: "universities" });
+    await screen.findByRole("button", { name: `open ${NED.name}` });
+    expect(within(table).getByText("type")).toBeInTheDocument();
+    expect(within(table).getByText(IOBM.name).closest("tr")).toHaveTextContent("university");
+    expect(within(table).getByText(NED.name).closest("tr")).toHaveTextContent("not set");
+    expect(within(table).getByText(OLD.name).closest("tr")).not.toHaveTextContent("not set"); // a typed name has no type: "–"
+    const filter = screen.getByLabelText("filter by type");
+    expect([...filter.options].map((o) => [o.value, o.textContent])).toEqual([["", "every type"], ["university", "university"], ["college", "college"], ["school", "school"], ["none", "not set yet"]]);
+    fireEvent.change(filter, { target: { value: "college" } });
+    await waitFor(() => expect(universitiesApi.list).toHaveBeenLastCalledWith({ type: "college" }));
+    fireEvent.change(filter, { target: { value: "none" } });
+    await waitFor(() => expect(universitiesApi.list).toHaveBeenLastCalledWith({ type: "none" }));
+    fireEvent.change(filter, { target: { value: "" } });
+    fireEvent.click(await screen.findByRole("button", { name: `open ${IOBM.name}` }));
+    const panel = await screen.findByRole("dialog", { name: IOBM.name });
+    expect(within(panel).getByText("type").nextSibling || within(panel).getByText("type").parentElement).toHaveTextContent("university");
+    fireEvent.click(within(panel).getByRole("button", { name: "close" }));
+    fireEvent.click(await screen.findByRole("button", { name: `open ${NED.name}` }));
+    expect((await screen.findByRole("dialog", { name: NED.name }))).toHaveTextContent(/type\s*not set/);
+  });
+
+  test("add and edit: the type field (not set, university, college, school) is sent", async () => {
+    universitiesApi.list.mockResolvedValue(T);
+    universitiesApi.add.mockResolvedValue({ id: "n1" });
+    universitiesApi.edit.mockResolvedValue({ ...IOBM, type: "college" });
+    render(<AdminUniversities />);
+    await screen.findByRole("button", { name: `open ${NED.name}` });
+    fireEvent.click(screen.getByRole("button", { name: "add university" }));
+    const field = screen.getByLabelText("type");
+    expect(field).toHaveValue("");
+    expect([...field.options].map((o) => o.textContent)).toEqual(["not set", "university", "college", "school"]);
+    fireEvent.change(screen.getByLabelText("name"), { target: { value: "New Sample School" } });
+    fireEvent.change(screen.getByLabelText("city"), { target: { value: "Lahore" } });
+    fireEvent.change(field, { target: { value: "school" } });
+    fireEvent.click(screen.getByRole("button", { name: "save" }));
+    await waitFor(() => expect(universitiesApi.add).toHaveBeenCalledWith(expect.objectContaining({ name: "New Sample School", type: "school" })));
+    fireEvent.click(await screen.findByRole("button", { name: `edit ${IOBM.name}` }));
+    expect(screen.getByLabelText("type")).toHaveValue("university");
+    fireEvent.change(screen.getByLabelText("type"), { target: { value: "college" } });
+    fireEvent.click(screen.getByRole("button", { name: "save" }));
+    await waitFor(() => expect(universitiesApi.edit).toHaveBeenCalledWith("u1", expect.objectContaining({ type: "college" })));
+    fireEvent.click(await screen.findByRole("button", { name: `edit ${NED.name}` }));
+    fireEvent.click(screen.getByRole("button", { name: "save" }));
+    await waitFor(() => expect(universitiesApi.edit).toHaveBeenLastCalledWith("u2", expect.objectContaining({ type: "" }))); // not set stays not set
+  });
+
+  test("nothing of a type: the empty state clears the type filter too", async () => {
+    universitiesApi.list.mockImplementation((p) => Promise.resolve(p && p.type ? [] : T));
+    render(<AdminUniversities />);
+    await screen.findByRole("button", { name: `open ${NED.name}` });
+    fireEvent.change(screen.getByLabelText("filter by type"), { target: { value: "school" } });
+    fireEvent.click(await screen.findByRole("button", { name: "clear filters" }));
+    expect(screen.getByLabelText("filter by type")).toHaveValue("");
+    expect(await screen.findByRole("button", { name: `open ${NED.name}` })).toBeInTheDocument();
+  });
+});
