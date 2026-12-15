@@ -15,6 +15,7 @@ import { PageHeader, PageLoading, Tabs, Table, Button, Pill, EmptyState, Card, t
 import FeatureReasonDialog from "../portal/FeatureReasonDialog";
 import { Switch } from "../portal/AccountFeatures";
 import HiddenTemplates from "../portal/HiddenTemplates"; // owner (25 Nov 2026): hide a resume template, no app update
+import MetaSheetAbCard from "../portal/MetaSheetAbCard"; // Meta consent sheet A/B test: the two yes rates
 
 const ONE = { student: "student", brand: "brand", employee: "employer", admin: "admin" };
 const MANY = { student: "students", brand: "brands", employee: "employers", admin: "admins" };
@@ -129,6 +130,7 @@ export default function AdminFeatures() {
         </Card>
       )}
       {f?.flag === "resumeTemplatesV2" && <HiddenTemplates key="hidden-templates" />}
+      {f?.flag === "metaSheetEarlyV1" && <MetaSheetAbCard key="meta-sheet-ab" />}
       <Table
         label={`accounts with ${f?.label || "this feature"}`}
         columns={columns}
