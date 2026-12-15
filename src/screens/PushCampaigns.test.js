@@ -4,7 +4,7 @@ import React from "react";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import PushCampaigns, { renderText, previewOf } from "./PushCampaigns";
 import { pushCampaignsApi } from "../services/api";
-import { toast } from "../portal/kit";
+import { toast, confirmDialog } from "../portal/kit";
 import { brandRequestsApi } from "../services/brandPromoteApi";
 
 jest.mock("../services/api", () => ({
@@ -14,7 +14,8 @@ jest.mock("../services/api", () => ({
     remove: jest.fn(), preview: jest.fn(), test: jest.fn(), action: jest.fn(), results: jest.fn(), resultsCsv: jest.fn(),
   },
 }));
-jest.mock("../portal/kit", () => ({ ...jest.requireActual("../portal/kit"), toast: jest.fn() }));
+// submit, send now and cancel ask first (the redesign): the dialog answers yes here
+jest.mock("../portal/kit", () => ({ ...jest.requireActual("../portal/kit"), toast: jest.fn(), confirmDialog: jest.fn() }));
 jest.mock("../services/brandPromoteApi", () => ({ __esModule: true, default: {}, brandPromoteApi: {}, brandRequestsApi: { list: jest.fn(), edit: jest.fn(), approve: jest.fn(), decline: jest.fn() } }));
 
 const LINKS = {
@@ -30,6 +31,7 @@ beforeEach(() => {
   pushCampaignsApi.deepLinks.mockResolvedValue(LINKS);
   pushCampaignsApi.audiences.mockResolvedValue({ items: [{ _id: "a1", name: "Karachi seniors", filters: { cities: ["Karachi"] } }] });
   pushCampaignsApi.count.mockResolvedValue(COUNT);
+  confirmDialog.mockResolvedValue(true);
 });
 const openNew = async () => {
   render(<PushCampaigns />);
