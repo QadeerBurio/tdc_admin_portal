@@ -1,5 +1,5 @@
 // Push switches on the features page (owner, 15 Dec 2026): every push flag has a role switch (server: defaults[role] with
-// push: true). Off means "Railway decides", as before the switch existed; turning one on or off asks for a reason (kept in
+// push: true), on by default. Off means "Railway decides", as before the switch existed; turning one on or off asks for a reason (kept in
 // the admin log) and saves the role's default; who / when / why is shown. pushTargeting has an admins switch (on by
 // default) and a students one.
 import React from "react";
@@ -24,7 +24,7 @@ beforeEach(() => {
 
 const typeReason = (text) => fireEvent.change(screen.getByLabelText(/reason/), { target: { value: text } });
 
-test("a push switch off at deploy: unchecked, 'off: Railway decides'", async () => {
+test("a push switch turned off: unchecked, 'off: Railway decides'", async () => {
   featuresApi.flags.mockResolvedValue([DROPS]);
   render(<AdminFeatures />);
   const sw = await screen.findByRole("switch", { name: /Daily drop by place: default for all students/ }, { timeout: 5000 });
@@ -62,4 +62,18 @@ test("a brand push switch on: who, when and why", async () => {
   render(<AdminFeatures />);
   expect(await screen.findByRole("switch", { name: /Promote my offer: default for all brands on/ }, { timeout: 5000 })).toHaveAttribute("aria-checked", "true");
   expect(screen.getByText(/set on by Ayesha Admin on 14 Dec 2026: “pilot with 3 brands”/)).toBeInTheDocument();
+});
+
+test("at deploy every push switch is on by default; turning one off asks for a reason and says back to Railway", async () => {
+  const onByDefault = { enabled: true, set: false, reason: null, setAt: null, setBy: null, push: true };
+  featuresApi.flags.mockResolvedValue([base("pushReachV1", "Push reach", ["student"], { student: onByDefault })]);
+  render(<AdminFeatures />);
+  const sw = await screen.findByRole("switch", { name: /Push reach: default for all students on/ }, { timeout: 5000 });
+  expect(sw).toHaveAttribute("aria-checked", "true");
+  expect(screen.getByText("on by default")).toBeInTheDocument();
+  fireEvent.click(sw);
+  expect(screen.getByText(/Back to the Railway rules for every student, as before this switch/)).toBeInTheDocument();
+  typeReason("pause the soft ask");
+  fireEvent.click(screen.getByRole("button", { name: "turn off for every student" }));
+  await waitFor(() => expect(featuresApi.setDefault).toHaveBeenCalledWith("pushReachV1", false, "pause the soft ask", "student"));
 });

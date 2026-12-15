@@ -6,7 +6,7 @@
 //   why, and "reset to default" (asks for a reason; the admin log keeps it).
 // The Railway state is shown as counts only.
 // Push switches (server: defaults[role].push, 15 Dec 2026): pushTargeting (admins: on; students), pushReachV1 and the
-// four place pushes (students), newOfferPushV2 and brandPromoteV1 (brands). They only turn a role ON: off = "Railway
+// four place pushes (students), newOfferPushV2 and brandPromoteV1 (brands); all on by default. Turned off: "Railway
 // decides", exactly as before the switch existed (never a forced off for the whole role).
 import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -95,7 +95,7 @@ export default function AdminFeatures() {
 
   return (
     <div className="tdcp k-page" data-screen="admin-features">
-      <PageHeader title="features" sub="every feature is on by default for the accounts that can use it, except the push switches (off until switched on here; off = Railway decides). Switch a role's default off here, or one account off from its profile's features tab (or many from a list: select → Features…)." actions={<Button variant="secondary" icon="refresh" onClick={() => { loadFlags(); loadList(0); }}>Refresh</Button>} />
+      <PageHeader title="features" sub="every feature is on by default for the accounts that can use it (a push switch turned off: the Railway rules decide, as before). Switch a role's default off here, or one account off from its profile's features tab (or many from a list: select → Features…)." actions={<Button variant="secondary" icon="refresh" onClick={() => { loadFlags(); loadList(0); }}>Refresh</Button>} />
       <Tabs label="features" value={flag} onChange={setFlag} tabs={flags.map((x) => ({ id: x.flag, label: x.label, count: (x.adminAccessCount || 0) + (x.forcedOffCount || 0) }))} />
       {f && (
         <Card style={{ margin: "16px 0" }}>
