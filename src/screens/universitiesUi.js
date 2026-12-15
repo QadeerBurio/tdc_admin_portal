@@ -5,7 +5,17 @@
 //   similarTo      names on the list that look like a typed one (the live duplicate warning)
 //   HistoryList    a university's history from the admin log (who, what, when, why)
 //   karachiText    a time in Karachi
-import React, { useState } from "react";
+// feat/universities-pages:
+//   Pager          "showing 51–100 of 301", ‹ previous / next ›, page numbers (1 2 3 4 … 7), go to page (wide screens);
+//                  previous / next and "page 2 of 7" on a phone
+//   RowMenu        a row's actions behind "⋯" (a menu: arrows, Home / End, Esc, click outside)
+//   TypePill       university blue, college green, school orange, not set grey
+//   StudentsBar    the number with a small bar (the page's biggest = full)
+//   FilterChips    the active filters as removable chips + "clear all"
+//   useNarrow      true on a phone-sized screen (cards instead of the table)
+//   urlState / setUrlState   ?tab= and ?page= in the address bar (refresh and back keep the page)
+import React, { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Button, Input, Pill } from "../portal/kit";
 
 export const plural = (n, one, many = `${one}s`) => `${Number(n || 0).toLocaleString("en-US")} ${n === 1 ? one : many}`;
@@ -123,3 +133,179 @@ export function ErrorNote({ text, onRetry }) {
 export const plainError = (e, what) => (e?.status === 403 ? `you don't have access to ${what}.`
   : !e?.status ? `couldn't reach the server to load ${what}. check your connection.`
     : e?.message && !/^request failed|status code/i.test(e.message) ? e.message : `the server couldn't load ${what} just now.`);
+
+/* ---------------- feat/universities-pages ---------------- */
+export const PER_PAGE = 50;
+
+// the page numbers to show: every page up to 7, else 7 slots (1 … around the page … last) so the pager never jumps
+export function pageNumbers(page, pages) {
+  if (pages <= 7) return Array.from({ length: pages }, (_, i) => i + 1);
+  if (page <= 4) return [1, 2, 3, 4, 5, "…", pages];
+  if (page >= pages - 3) return [1, "…", pages - 4, pages - 3, pages - 2, pages - 1, pages];
+  return [1, "…", page - 1, page, page + 1, "…", pages];
+}
+// an older server answers with every row (no paging): the same page made here
+export function pageLocal(list, page, limit = PER_PAGE) {
+  const pages = Math.max(1, Math.ceil(list.length / limit));
+  return { rows: list.slice((page - 1) * limit, page * limit), total: list.length, page, limit, pages };
+}
+
+export function Pager({ page, pages, total, limit, onPage, label, where = "top", narrow, live }) {
+  const [jump, setJump] = useState("");
+  const id = useId();
+  if (!total) return null;
+  const from = (page - 1) * limit + 1;
+  const to = Math.min(total, page * limit);
+  const go = (n) => { const p = Math.min(pages, Math.max(1, n)); if (p !== page) onPage(p, where); };
+  const info = `showing ${from.toLocaleString("en-US")}–${to.toLocaleString("en-US")} of ${total.toLocaleString("en-US")}`;
+  return (
+    <nav className={`uni-pager${narrow ? " narrow" : ""}`} aria-label={`${label} pages (${where})`} data-pager={where}>
+      <span className="uni-pager-info" aria-live={live ? "polite" : undefined}>{info}</span>
+      {pages > 1 && (
+        <div className="uni-pager-ctl">
+          <button type="button" className="k-btn secondary sm" disabled={page <= 1} onClick={() => go(page - 1)} aria-label="previous page"><span aria-hidden="true">‹</span> previous</button>
+          {narrow ? <span className="uni-pager-of">page {page} of {pages}</span> : (
+            <ol className="uni-pager-nums">
+              {pageNumbers(page, pages).map((n, i) => (n === "…"
+                ? <li key={`gap${i}`} aria-hidden="true" className="uni-pager-gap">…</li>
+                : <li key={n}><button type="button" className={n === page ? "on" : ""} aria-current={n === page ? "page" : undefined} aria-label={`page ${n}`} onClick={() => go(n)}>{n}</button></li>))}
+            </ol>
+          )}
+          <button type="button" className="k-btn secondary sm" disabled={page >= pages} onClick={() => go(page + 1)} aria-label="next page">next <span aria-hidden="true">›</span></button>
+          {!narrow && (
+            <form className="uni-pager-jump" onSubmit={(e) => { e.preventDefault(); const n = parseInt(jump, 10); if (n) go(n); setJump(""); }}>
+              <label htmlFor={`${id}-jump`}>go to page</label>
+              <input id={`${id}-jump`} className="k-input" type="number" inputMode="numeric" min={1} max={pages} value={jump} onChange={(e) => setJump(e.target.value)} />
+              <button type="submit" className="k-btn secondary sm" disabled={!jump}>go</button>
+            </form>
+          )}
+        </div>
+      )}
+    </nav>
+  );
+}
+
+// items: [{ label, onSelect, disabled, danger }]
+export function RowMenu({ name, items }) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState(null);
+  const btn = useRef(null);
+  const menu = useRef(null);
+  const id = useId();
+  const usable = items.filter((x) => !x.disabled);
+  const close = (refocus) => { setOpen(false); if (refocus) btn.current?.focus(); };
+  const place = () => {
+    const r = btn.current?.getBoundingClientRect?.();
+    if (!r) return setPos({});
+    const below = window.innerHeight - r.bottom > 48 * items.length + 16;
+    return setPos({ right: Math.max(8, window.innerWidth - r.right), ...(below ? { top: r.bottom + 4 } : { bottom: window.innerHeight - r.top + 4 }) });
+  };
+  useEffect(() => {
+    if (!open) return undefined;
+    const first = menu.current?.querySelector('[role="menuitem"]:not([disabled])');
+    first?.focus({ preventScroll: true });
+    const outside = (e) => { if (!menu.current?.contains(e.target) && !btn.current?.contains(e.target)) close(false); };
+    // the page scrolls or resizes: the menu follows its button (closes once the button is off screen)
+    const follow = () => {
+      const r = btn.current?.getBoundingClientRect?.();
+      if (r && (r.bottom < 0 || r.top > window.innerHeight)) close(false); else place();
+    };
+    document.addEventListener("mousedown", outside);
+    window.addEventListener("resize", follow);
+    window.addEventListener("scroll", follow, true);
+    return () => { document.removeEventListener("mousedown", outside); window.removeEventListener("resize", follow); window.removeEventListener("scroll", follow, true); };
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const onKey = (e) => {
+    const list = [...(menu.current?.querySelectorAll('[role="menuitem"]:not([disabled])') || [])];
+    const at = list.indexOf(document.activeElement);
+    if (e.key === "Escape") { e.preventDefault(); close(true); } else if (e.key === "Tab") close(false);
+    else if (e.key === "ArrowDown") { e.preventDefault(); list[(at + 1) % list.length]?.focus({ preventScroll: true }); } else if (e.key === "ArrowUp") { e.preventDefault(); list[(at - 1 + list.length) % list.length]?.focus({ preventScroll: true }); } else if (e.key === "Home") { e.preventDefault(); list[0]?.focus({ preventScroll: true }); } else if (e.key === "End") { e.preventDefault(); list[list.length - 1]?.focus({ preventScroll: true }); }
+  };
+  if (!usable.length) return null;
+  return (
+    <span className="uni-menu" onClick={(e) => e.stopPropagation()}>
+      <button ref={btn} type="button" className="k-icon-btn ghost sm uni-menu-btn" aria-label={`actions for ${name}`} title="actions" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined}
+        onClick={() => { if (open) close(false); else { place(); setOpen(true); } }}
+        onKeyDown={(e) => { if (e.key === "ArrowDown" && !open) { e.preventDefault(); place(); setOpen(true); } }}>
+        <span aria-hidden="true">⋯</span>
+      </button>
+      {open && createPortal( // on the page itself: a card's animation (transform) would move a fixed menu
+        <div className="tdcp uni-menu-layer"><ul ref={menu} id={id} role="menu" aria-label={`actions for ${name}`} className="uni-menu-list" style={{ position: "fixed", ...pos }} onKeyDown={onKey}>
+          {items.map((x) => (
+            <li key={x.label} role="none">
+              <button type="button" role="menuitem" tabIndex={-1} disabled={x.disabled} className={x.danger ? "danger" : undefined} onClick={() => { close(true); x.onSelect(); }}>{x.label}</button>
+            </li>
+          ))}
+        </ul></div>,
+        document.body,
+      )}
+    </span>
+  );
+}
+
+export const TYPE_TONE = { university: "blue", college: "green", school: "orange" };
+export function TypePill({ type }) {
+  return <span className={`uni-type${type ? "" : " none"}`}><Pill tone={TYPE_TONE[type] || "sand"}>{type || "not set"}</Pill></span>;
+}
+
+export function StudentsBar({ n, max }) {
+  const w = max ? Math.max(n ? 4 : 0, Math.round(((n || 0) / max) * 100)) : 0;
+  return (
+    <span className="uni-students">
+      <span className="uni-students-n">{Number(n || 0).toLocaleString("en-US")}</span>
+      <span className="uni-bar" aria-hidden="true"><span style={{ width: `${w}%` }} /></span>
+    </span>
+  );
+}
+
+// chips: [{ key, text, onRemove }]
+export function FilterChips({ chips, onClear }) {
+  if (!chips.length) return null;
+  return (
+    <div className="uni-active" aria-label="active filters" role="group">
+      <ul className="uni-chips">
+        {chips.map((c) => (
+          <li key={c.key} className="uni-chip on">
+            <span>{c.text}</span>
+            <button type="button" aria-label={`remove filter ${c.text}`} onClick={c.onRemove}>×</button>
+          </li>
+        ))}
+      </ul>
+      {chips.length > 1 && <button type="button" className="uni-clearall" onClick={onClear}>clear all</button>}
+    </div>
+  );
+}
+
+const NARROW = "(max-width: 720px)";
+const narrowNow = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && !!window.matchMedia(NARROW)?.matches;
+export function useNarrow() {
+  const [narrow, setNarrow] = useState(narrowNow);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return undefined;
+    const mq = window.matchMedia(NARROW);
+    if (!mq) return undefined;
+    const on = () => setNarrow(!!mq.matches);
+    on();
+    if (mq.addEventListener) mq.addEventListener("change", on); else if (mq.addListener) mq.addListener(on);
+    return () => { if (mq.removeEventListener) mq.removeEventListener("change", on); else if (mq.removeListener) mq.removeListener(on); };
+  }, []);
+  return narrow;
+}
+
+// ?tab= and ?page= (the admin page itself stays in the history state the dashboard keeps)
+export const TABS = ["list", "unmatched", "pending", "history"];
+export function urlState() {
+  const q = new URLSearchParams(window.location.search);
+  const tab = TABS.includes(q.get("tab")) ? q.get("tab") : "list";
+  const page = Math.max(1, parseInt(q.get("page"), 10) || 1);
+  return { tab, page };
+}
+export function setUrlState({ tab, page }, replace = false) {
+  const q = new URLSearchParams(window.location.search);
+  if (tab && tab !== "list") q.set("tab", tab); else q.delete("tab");
+  if (page > 1) q.set("page", String(page)); else q.delete("page");
+  const s = q.toString();
+  const url = `${window.location.pathname}${s ? `?${s}` : ""}${window.location.hash}`;
+  if (url === `${window.location.pathname}${window.location.search}${window.location.hash}`) return;
+  window.history[replace ? "replaceState" : "pushState"](window.history.state, "", url);
+}

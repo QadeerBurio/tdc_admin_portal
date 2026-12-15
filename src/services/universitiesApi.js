@@ -72,7 +72,8 @@ export const universitiesApi = {
   hide: (id, reason) => unwrap(api.post(`${A}/${id}/hide`, { reason })),
   show: (id) => unwrap(api.post(`${A}/${id}/show`, {})),
   merge: (fromId, toId) => unwrap(api.post(`${A}/merge`, { fromId, toId })),
-  unmatched: () => unwrap(api.get(`${A}/unmatched`)),
+  // { page, limit }: a page { rows, total, page, limit, pages, groups } (an older server: every name, an array)
+  unmatched: (params) => unwrap(api.get(`${A}/unmatched`, params ? { params } : undefined)),
   unmatchedSummary: () => unwrap(api.get(`${A}/unmatched/summary`)),
   // items: [{ id, toId }] -> { matched, students, failed: [{ id, code, message }] }
   matchBulk: (items) => unwrap(api.post(`${A}/unmatched/match-bulk`, { items })),
