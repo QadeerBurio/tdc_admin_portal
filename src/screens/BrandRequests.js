@@ -5,8 +5,11 @@
 // a reason the brand sees. Without push.approve: read only. The server checks everything again.
 // Universities are added with the admin's university picker (UniversitySearch: approved ones, the public search the
 // merge / match screens use); unticking removes one. Up to 20 (the server's limit).
+// Layout (push campaigns redesign): the request, the edit and the decline cards left; while editing, the phone preview
+// of the text (Android + iPhone) sticky right; one column under 960px. Skeleton rows while the list loads.
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, Card, DateInput, EmptyState, Facts, Field, Input, PageHeader, Pill, Table, Textarea, toast, confirmDialog } from "../portal/kit";
+import { CountLabel, PhonePreview, SkeletonRows, cutText } from "./pushUi";
 import { brandRequestsApi } from "../services/brandPromoteApi";
 import { useAdminCan } from "../portal/adminAccess";
 import { STATUS, countText } from "./BrandPromote";
@@ -53,8 +56,10 @@ function Detail({ request, canApprove, onBack, onChanged }) {
   };
   return (
     <>
-      <PageHeader title={`${r.brand?.name || "brand"}: ${r.offer?.title || "offer"}`} sub="a brand's request to promote its offer." actions={<Button variant="ghost" onClick={onBack}>back</Button>} />
-      <Card title="request" action={<StatusPill status={r.status} />}>
+      <PageHeader title={`${r.brand?.name || "brand"}: ${r.offer?.title || "offer"}`} sub="a brand's request to promote its offer." actions={<Button variant="ghost" icon="back" onClick={onBack}>back</Button>} />
+      <div className={editable ? "pc-layout" : undefined}>
+      <div className="pc-main">
+      <Card title="request" icon="megaphone" tone="purple" action={<StatusPill status={r.status} />}>
         <Facts rows={[["date", r.date], ["cities", (r.cities || []).join(", ") || "–"], ["universities", (r.universities || []).map((u) => u.name).join(", ") || "–"],
           ["students when asked", countText({ reachable: r.reachableAtRequest >= 50 ? r.reachableAtRequest : null, under: 50 })], ["students reachable now", countText(r.reachableNow) || "–"],
           ["offer still active", r.offer?.active ? "yes" : "no"]]} />
@@ -64,8 +69,8 @@ function Detail({ request, canApprove, onBack, onChanged }) {
       {editable ? (
         <Card title="edit before approving">
           <div style={{ display: "grid", gap: 12 }}>
-            <Field label={`title (${form.title.length}/${TITLE_MAX})`} htmlFor="br-title"><Input id="br-title" maxLength={TITLE_MAX} value={form.title} onChange={set("title")} /></Field>
-            <Field label={`message (${form.body.length}/${BODY_MAX})`} htmlFor="br-body"><Textarea id="br-body" maxLength={BODY_MAX} rows={3} value={form.body} onChange={set("body")} /></Field>
+            <Field label={<CountLabel label="title" value={form.title} max={TITLE_MAX} />} htmlFor="br-title"><Input id="br-title" maxLength={TITLE_MAX} value={form.title} onChange={set("title")} /></Field>
+            <Field label={<CountLabel label="message" value={form.body} max={BODY_MAX} />} htmlFor="br-body"><Textarea id="br-body" maxLength={BODY_MAX} rows={3} value={form.body} onChange={set("body")} /></Field>
             <Field label="cities" hint="comma-separated" htmlFor="br-cities"><Input id="br-cities" value={form.cities} onChange={set("cities")} /></Field>
             {unis.length > 0 && (
               <Field label="universities (untick to remove)">
@@ -85,7 +90,7 @@ function Detail({ request, canApprove, onBack, onChanged }) {
             ) : <p className="k-hint">up to {UNIS_MAX} universities.</p>}
             <Field label="date" htmlFor="br-date"><DateInput id="br-date" value={form.date} onChange={set("date")} /></Field>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <Button variant="ghost" loading={busy === "save"} onClick={save}>save changes</Button>
+              <Button variant="secondary" loading={busy === "save"} onClick={save}>save changes</Button>
               <Button loading={busy === "approve"} disabled={!r.offer?.active} onClick={approve}>approve</Button>
             </div>
           </div>
@@ -100,6 +105,14 @@ function Detail({ request, canApprove, onBack, onChanged }) {
         </Card>
       )}
       {pending && !canApprove && <p className="k-hint">approving, editing or declining needs the “approve push campaigns” permission.</p>}
+      </div>
+      {editable && (
+        <aside className="pc-side" aria-label="phone preview">
+          <PhonePreview android={{ title: cutText(form.title, 40), body: cutText(form.body, 48) }} ios={{ title: cutText(form.title, 45), body: cutText(form.body, 110) }}
+            testIds={{ android: "request-android", ios: "request-ios" }} note="the text as students will see it once approved." />
+        </aside>
+      )}
+      </div>
     </>
   );
 }
@@ -113,14 +126,15 @@ export default function BrandRequests() {
   const load = useCallback(() => brandRequestsApi.list().then((r) => { setItems(r.items || []); setError(null); }).catch((e) => setError(e.message)), []);
   useEffect(() => { load(); }, [load]);
   const columns = useMemo(() => [
-    { key: "brand", label: "brand", render: (r) => r.brand?.name || "–" },
+    { key: "brand", label: "brand", render: (r) => <button type="button" style={{ background: "none", border: 0, padding: 0, font: "inherit", fontWeight: 600, color: "inherit", cursor: "pointer", textAlign: "left" }} onClick={(e) => { e.stopPropagation(); setOpen(r); }}>{r.brand?.name || "–"}</button> },
     { key: "offer", label: "offer", render: (r) => r.offer?.title || "–" },
     { key: "date", label: "date" },
     { key: "status", label: "status", render: (r) => <StatusPill status={r.status} /> },
     { key: "reach", label: "reachable now", render: (r) => countText(r.reachableNow) || "–" },
   ], []);
   if (open) return <Detail key={open._id} request={open} canApprove={canApprove} onBack={() => { setOpen(null); load(); }} onChanged={load} />;
-  if (error) return <div className="k-note bad">{error}</div>;
+  if (error) return <div className="k-note bad" role="alert">{error} <Button size="sm" variant="secondary" onClick={load}>try again</Button></div>;
+  if (!items) return <SkeletonRows rows={4} label="loading brand requests" />;
   return (
     <Table label="brand requests" rows={items || []} loading={!items} columns={columns} onRowClick={(r) => setOpen(r)}
       empty={<EmptyState icon="megaphone" title="no brand requests" text="brands with “promote my offer” ask here." />} />
