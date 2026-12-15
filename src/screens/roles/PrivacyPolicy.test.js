@@ -6,7 +6,7 @@ import fs from "fs";
 import path from "path";
 import { render, screen } from "@testing-library/react";
 
-jest.mock("react-router-dom", () => ({ Link: ({ to, children }) => <a href={to}>{children}</a>, NavLink: ({ to, children }) => <a href={to}>{children}</a>, useNavigate: () => jest.fn(), useLocation: () => ({ pathname: "/privacy" }) }), { virtual: true });
+jest.mock("react-router-dom", () => ({ Link: ({ to, children }) => <a href={to}>{children}</a>, NavLink: ({ to, children }) => <a href={to}>{children}</a>, useNavigate: () => jest.fn(), useLocation: () => ({ pathname: "/privacy" }) }));
 // eslint-disable-next-line import/first
 import PrivacyPolicy from "./PrivacyPolicy";
 

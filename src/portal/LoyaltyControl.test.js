@@ -7,7 +7,7 @@ import LoyaltyMembers from "./LoyaltyMembers";
 import loyaltyApi from "../services/loyaltyApi";
 import api from "../services/api";
 
-jest.mock("react-router-dom", () => ({ useOutletContext: () => ({ offers: [{ _id: "o1", title: "Chai 15%", discountPercentage: 15 }], brandName: "Chai Cafe" }), Link: ({ children }) => children }), { virtual: true });
+jest.mock("react-router-dom", () => ({ useOutletContext: () => ({ offers: [{ _id: "o1", title: "Chai 15%", discountPercentage: 15 }], brandName: "Chai Cafe" }), Link: ({ children }) => children }));
 jest.mock("../services/loyaltyApi", () => ({ __esModule: true, default: { flagsMe: jest.fn(), myProgram: jest.fn(), analytics: jest.fn(), createProgram: jest.fn(), updateProgram: jest.fn(), members: jest.fn(), membersCsv: jest.fn() } }));
 jest.mock("../services/api", () => ({ __esModule: true, default: { get: jest.fn() } }));
 // CRA resets mock implementations before each test: set them here

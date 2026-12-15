@@ -8,7 +8,7 @@ jest.mock("react-router-dom", () => ({
   Link: ({ to, children }) => <a href={to}>{children}</a>,
   NavLink: ({ to, children }) => <a href={to}>{children}</a>,
   useLocation: () => ({ pathname: "/delete-account" }),
-}), { virtual: true });
+}));
 
 const API = "https://the-deft-crew-production.up.railway.app/api";
 const reply = (status, body) => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) });

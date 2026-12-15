@@ -7,7 +7,7 @@ import api from "../../services/api";
 import EventEditor from "./EventEditor";
 import { OrganizerApplications, agreementText } from "../AdminEventCreator";
 
-jest.mock("react-router-dom", () => ({ useNavigate: () => jest.fn(), useParams: () => ({}), Link: ({ children }) => children }), { virtual: true });
+jest.mock("react-router-dom", () => ({ useNavigate: () => jest.fn(), useParams: () => ({}), Link: ({ children }) => children }));
 jest.mock("../../services/api", () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn(), put: jest.fn(), patch: jest.fn(), delete: jest.fn() } }));
 jest.mock("axios", () => ({ __esModule: true, default: { post: jest.fn(), get: jest.fn(), defaults: { headers: { common: {} } } } }));
 jest.mock("../../portal/UniversitySelect", () => ({ __esModule: true, default: () => null }));

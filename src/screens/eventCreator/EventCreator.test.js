@@ -17,7 +17,7 @@ jest.mock("react-router-dom", () => {
     return hit ? hit.props.element : null;
   };
   return { Routes, Route, Navigate: () => null, useNavigate: () => jest.fn(), useLocation: () => ({ pathname: `/event-creator${mockPath ? `/${mockPath}` : ""}`, search: "" }), useParams: () => ({}), Link: ({ to, children, ...p }) => R.createElement("a", { href: to, ...p }, children) };
-}, { virtual: true });
+});
 jest.mock("../../services/api", () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn(), put: jest.fn() } }));
 jest.mock("axios", () => ({ __esModule: true, default: { post: jest.fn(), get: jest.fn(), defaults: { headers: { common: {} } } } }));
 jest.mock("../../portal/UniversitySelect", () => ({ __esModule: true, default: ({ id, value, onChange }) => require("react").createElement("button", { type: "button", id, onClick: () => onChange("Institute of Business Administration", { id: "64b000000000000000000001" }) }, value || "pick university") }));

@@ -1,6 +1,6 @@
 // P3d public resume page: gettdc.pk/r/<link> is forwarded to the server (vercel.json), with a React fallback.
 // jest can't load react-router v7's package exports in this setup (as in InvitePage.test.js): the hooks are mocked
-jest.mock("react-router-dom", () => ({ useParams: () => ({}), useLocation: () => ({ search: "" }) }), { virtual: true });
+jest.mock("react-router-dom", () => ({ useParams: () => ({}), useLocation: () => ({ search: "" }) }));
 import { resumePageUrl } from "./ResumePageRedirect";
 import { API_ORIGIN } from "../config/api";
 

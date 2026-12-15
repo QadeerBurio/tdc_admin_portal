@@ -8,7 +8,7 @@ jest.mock("react-router-dom", () => ({
   Link: ({ to, children }) => <a href={to}>{children}</a>,
   NavLink: ({ to, children }) => <a href={to}>{children}</a>,
   useLocation: () => ({ pathname: "/child-safety" }),
-}), { virtual: true });
+}));
 
 beforeEach(() => jest.spyOn(window, "scrollTo").mockImplementation(() => {}));
 afterEach(() => jest.restoreAllMocks());

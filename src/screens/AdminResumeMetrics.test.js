@@ -10,7 +10,7 @@ import { PAGE_PERMISSIONS } from "../portal/adminAccess";
 import { ADMIN_MENU } from "../portal/PortalNav";
 
 jest.mock("../services/analyticsApi", () => { const api = { resumeMetrics: jest.fn() }; return { __esModule: true, analyticsApi: api, default: api }; });
-jest.mock("react-router-dom", () => ({ useNavigate: () => jest.fn(), useLocation: () => ({ pathname: "/admin" }), Link: ({ children }) => children, NavLink: ({ children }) => children }), { virtual: true });
+jest.mock("react-router-dom", () => ({ useNavigate: () => jest.fn(), useLocation: () => ({ pathname: "/admin" }), Link: ({ children }) => children, NavLink: ({ children }) => children }));
 
 const REPLY = {
   templates: [

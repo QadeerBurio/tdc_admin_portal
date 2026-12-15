@@ -12,7 +12,7 @@ import { confirmDialog, toast } from "../portal/kit";
 import universitiesApi from "../services/universitiesApi";
 
 // react-router 7 doesn't load under CRA's jest (Home.js is imported for its menu only)
-jest.mock("react-router-dom", () => ({ useNavigate: () => jest.fn(), useLocation: () => ({ pathname: "/promote" }), Link: () => null, Outlet: () => null, useOutletContext: () => ({}) }), { virtual: true });
+jest.mock("react-router-dom", () => ({ useNavigate: () => jest.fn(), useLocation: () => ({ pathname: "/promote" }), Link: () => null, Outlet: () => null, useOutletContext: () => ({}) }));
 jest.mock("../services/brandPromoteApi", () => {
   const brand = { options: jest.fn(), count: jest.fn(), create: jest.fn(), list: jest.fn(), cancel: jest.fn() };
   const admin = { list: jest.fn(), edit: jest.fn(), approve: jest.fn(), decline: jest.fn() };

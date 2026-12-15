@@ -6,7 +6,7 @@ import { render, screen } from "@testing-library/react";
 import AdminFeatures from "./AdminFeatures";
 import featuresApi from "../services/featuresApi";
 
-jest.mock("react-router-dom", () => ({ useNavigate: () => () => {} }), { virtual: true });
+jest.mock("react-router-dom", () => ({ useNavigate: () => () => {} }));
 jest.mock("../services/featuresApi", () => ({ __esModule: true, default: { flags: jest.fn(), list: jest.fn(), setState: jest.fn(), setDefault: jest.fn() } }));
 
 const base = (flag, label, extra) => ({ flag, label, roles: ["student"], killed: false, railway: "", railwayIdCount: 0, adminAccessCount: 0, forcedOffCount: 0, defaults: {}, launch: null, ...extra });

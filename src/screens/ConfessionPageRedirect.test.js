@@ -1,7 +1,7 @@
 // P4c shared confession page: gettdc.pk/c/<id> is forwarded to the server (vercel.json + middleware.js), with a React
 // fallback that sends the browser to the server's page.
 // jest can't load react-router v7's package exports in this setup (as in InvitePage.test.js): the hooks are mocked
-jest.mock("react-router-dom", () => ({ useParams: () => ({}) }), { virtual: true });
+jest.mock("react-router-dom", () => ({ useParams: () => ({}) }));
 import { confessionPageUrl } from "./ConfessionPageRedirect";
 import { API_ORIGIN } from "../config/api";
 
