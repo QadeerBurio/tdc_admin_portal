@@ -179,6 +179,39 @@ describe("editor", () => {
     expect(screen.queryByText(/nobody can get this push/)).toBeNull();
   });
 
+  test("type of place: chips (pressed / not), sent as universityTypes", async () => {
+    await openNew();
+    const group = screen.getByRole("group", { name: "type of place" });
+    expect(within(group).getByText("every type")).toBeInTheDocument();
+    const colleges = within(group).getByRole("button", { name: "colleges" });
+    expect(colleges).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(colleges);
+    expect(colleges).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(pushCampaignsApi.count).toHaveBeenLastCalledWith({ universityTypes: ["college"] }, "dealsNearMe"));
+    fireEvent.click(within(group).getByRole("button", { name: "schools" }));
+    await waitFor(() => expect(pushCampaignsApi.count).toHaveBeenLastCalledWith({ universityTypes: ["college", "school"] }, "dealsNearMe"));
+    expect(within(group).queryByText("every type")).toBeNull();
+    fireEvent.click(colleges);
+    fireEvent.click(within(group).getByRole("button", { name: "schools" }));
+    await waitFor(() => expect(pushCampaignsApi.count).toHaveBeenLastCalledWith({}, "dealsNearMe")); // none: no filter
+  });
+
+  test("the 'no type yet' warning: how many students are left out, and where to fix it", async () => {
+    await openNew();
+    expect(screen.queryByTestId("untyped-warning")).toBeNull();
+    pushCampaignsApi.count.mockResolvedValue({ ...COUNT, untyped: { students: 1240, universities: 37 } });
+    fireEvent.click(screen.getByRole("button", { name: "universities" }));
+    const warn = await screen.findByTestId("untyped-warning");
+    expect(warn).toHaveTextContent("1,240 students are left out: their 37 universities have no type yet. set the types on the universities page to include them.");
+    expect(warn).toHaveAttribute("role", "note");
+    pushCampaignsApi.count.mockResolvedValue({ ...COUNT, untyped: { students: 1, universities: 1 } });
+    fireEvent.click(screen.getByRole("button", { name: "colleges" }));
+    await waitFor(() => expect(screen.getByTestId("untyped-warning")).toHaveTextContent("1 student is left out: their university has no type yet."));
+    pushCampaignsApi.count.mockResolvedValue({ ...COUNT, untyped: { students: 0, universities: 0 } });
+    fireEvent.click(screen.getByRole("button", { name: "schools" }));
+    await waitFor(() => expect(screen.queryByTestId("untyped-warning")).toBeNull()); // every type set: no warning
+  });
+
   test("city chips add and remove; the university picker adds one; more filters fold away", async () => {
     await openNew();
     fireEvent.click(screen.getByRole("button", { name: "add Lahore" }));

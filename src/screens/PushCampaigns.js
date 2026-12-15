@@ -57,6 +57,10 @@ function StatusPill({ status }) {
   return <Pill tone={tone}>{label}</Pill>;
 }
 
+// feat/push-university-type: the university's type (server: filters.universityTypes)
+const UNI_TYPES = [["university", "universities"], ["college", "colleges"], ["school", "schools"]];
+const UNI_TYPE_WORD = Object.fromEntries(UNI_TYPES);
+
 // ── step 1: the filters an admin can set here (the server checks them: services/push/audience.clean) ──
 function Filters({ filters, onChange }) {
   const [picking, setPicking] = useState(false);
@@ -66,6 +70,7 @@ function Filters({ filters, onChange }) {
   const triSet = (k) => (e) => set(k, e.target.value === "yes" ? true : e.target.value === "no" ? false : undefined);
   const cities = filters.cities || [];
   const unis = filters.universityIds || [];
+  const types = filters.universityTypes || [];
   const moreCount = ["genders", "activeWithinDays", "newWithinDays", "verified", "claimed", "hasEventTicket", "appliedToJob", "excludePushedToday"].filter((k) => filters[k] !== undefined).length;
   return (
     <>
@@ -94,6 +99,16 @@ function Filters({ filters, onChange }) {
             }} />
           </div>
         )}
+      </div>
+      <div>
+        <div className="k-label" id="pc-types-label" style={{ marginBottom: 6 }}>type of place</div>
+        <div className="pc-chips" role="group" aria-labelledby="pc-types-label">
+          {UNI_TYPES.map(([t, label]) => (
+            <Button key={t} size="sm" variant={types.includes(t) ? "primary" : "secondary"} aria-pressed={types.includes(t)}
+              onClick={() => set("universityTypes", types.includes(t) ? types.filter((x) => x !== t) : [...types, t])}>{label}</Button>
+          ))}
+          {!types.length && <span className="k-hint">every type</span>}
+        </div>
       </div>
       <details className="pc-more">
         <summary>more filters{moreCount ? ` (${moreCount} on)` : ""}</summary>
@@ -131,6 +146,11 @@ function LiveCount({ count, over }) {
           <div className="pc-bigcount">about {fmt(count.reachable)} students<span className="pc-bigcount-sub">can get this push right now</span></div>
           <span className="k-hint">{fmt(count.reachable)} reachable of {fmt(count.total)} students{count.notReachable ? ` · no phone ${fmt(count.notReachable.noToken)} · old app ${fmt(count.notReachable.otherProject)} · notifications off ${fmt(count.notReachable.pushOff)} · category off ${fmt(count.notReachable.categoryOff)} · had enough today ${fmt(count.notReachable.overCap)}` : ""}</span>
           {count.reachable === 0 && <div className="k-note bad" role="note">nobody can get this push with these filters. widen the audience.</div>}
+          {count.untyped?.students > 0 && (
+            <div className="k-note warn" role="note" data-testid="untyped-warning">
+              {fmt(count.untyped.students)} student{count.untyped.students === 1 ? " is" : "s are"} left out: {count.untyped.universities === 1 ? "their university has" : `their ${fmt(count.untyped.universities)} universities have`} no type yet. set the types on the universities page to include them.
+            </div>
+          )}
           {over > 0 && <div className="k-note warn" role="note">over {fmt(over)} students: another admin has to approve it.</div>}
         </>}
     </div>
@@ -201,7 +221,8 @@ function Editor({ campaign, links, audiences, onSaved, onBack, onResults }) {
     const parts = [];
     if (f.cities?.length) parts.push(f.cities.join(", "));
     if (f.universityIds?.length) parts.push(`${f.universityIds.length} universit${f.universityIds.length === 1 ? "y" : "ies"}`);
-    const more = Object.keys(f).filter((k) => !["cities", "universityIds"].includes(k)).length;
+    if (f.universityTypes?.length) parts.push(f.universityTypes.map((t) => UNI_TYPE_WORD[t] || t).join(" + "));
+    const more = Object.keys(f).filter((k) => !["cities", "universityIds", "universityTypes"].includes(k)).length;
     if (more) parts.push(`${more} more filter${more === 1 ? "" : "s"}`);
     return parts.join(" · ") || "every student";
   };
