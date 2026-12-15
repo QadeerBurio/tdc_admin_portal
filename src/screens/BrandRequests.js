@@ -3,16 +3,22 @@
 // date, the template text, students reachable now. Admins with push.approve edit it (text, audience, date), approve it
 // (it becomes a normal push campaign, source "brand request", scheduled at noon Karachi on the date) or decline it with
 // a reason the brand sees. Without push.approve: read only. The server checks everything again.
+// Universities are added with the admin's university picker (UniversitySearch: approved ones, the public search the
+// merge / match screens use); unticking removes one. Up to 20 (the server's limit).
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, Card, DateInput, EmptyState, Facts, Field, Input, PageHeader, Pill, Table, Textarea, toast, confirmDialog } from "../portal/kit";
 import { brandRequestsApi } from "../services/brandPromoteApi";
 import { useAdminCan } from "../portal/adminAccess";
 import { STATUS, countText } from "./BrandPromote";
+import UniversitySearch from "./UniversitySearch";
 
 const TITLE_MAX = 65;
 const BODY_MAX = 178;
+const UNIS_MAX = 20;
 const splitList = (s) => String(s || "").split(",").map((x) => x.trim()).filter(Boolean);
 const formOf = (r) => ({ title: r.title || "", body: r.body || "", cities: (r.cities || []).join(", "), universityIds: (r.universities || []).map((u) => u._id), date: r.date || "" });
+// the universities shown in the edit: the request's, then the ones the admin added
+const unisOf = (r) => (r.universities || []).map((u) => ({ _id: u._id, name: u.name || "" }));
 
 function StatusPill({ status }) {
   const [label, tone] = STATUS[status] || [status, "sand"];
@@ -22,6 +28,7 @@ function StatusPill({ status }) {
 function Detail({ request, canApprove, onBack, onChanged }) {
   const [r, setR] = useState(request);
   const [form, setForm] = useState(formOf(request));
+  const [unis, setUnis] = useState(unisOf(request));
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState("");
   const pending = r.status === "pending";
@@ -33,7 +40,7 @@ function Detail({ request, canApprove, onBack, onChanged }) {
   };
   const save = async () => {
     const out = await run("save", () => brandRequestsApi.edit(r._id, { title: form.title, body: form.body, cities: splitList(form.cities), universityIds: form.universityIds, date: form.date }), "saved");
-    if (out) { setR(out); setForm(formOf(out)); }
+    if (out) { setR(out); setForm(formOf(out)); setUnis(unisOf(out)); }
   };
   const approve = async () => {
     if (!(await confirmDialog(`approve and schedule this push for ${r.date} (around noon Karachi)?`))) return;
@@ -60,15 +67,22 @@ function Detail({ request, canApprove, onBack, onChanged }) {
             <Field label={`title (${form.title.length}/${TITLE_MAX})`} htmlFor="br-title"><Input id="br-title" maxLength={TITLE_MAX} value={form.title} onChange={set("title")} /></Field>
             <Field label={`message (${form.body.length}/${BODY_MAX})`} htmlFor="br-body"><Textarea id="br-body" maxLength={BODY_MAX} rows={3} value={form.body} onChange={set("body")} /></Field>
             <Field label="cities" hint="comma-separated" htmlFor="br-cities"><Input id="br-cities" value={form.cities} onChange={set("cities")} /></Field>
-            {(r.universities || []).length > 0 && (
+            {unis.length > 0 && (
               <Field label="universities (untick to remove)">
-                {(r.universities || []).map((u) => (
+                {unis.map((u) => (
                   <label key={u._id} style={{ display: "block" }}>
                     <input type="checkbox" checked={form.universityIds.includes(u._id)} onChange={(e) => setForm((f) => ({ ...f, universityIds: e.target.checked ? [...f.universityIds, u._id] : f.universityIds.filter((x) => x !== u._id) }))} /> {u.name || "a university"}
                   </label>
                 ))}
               </Field>
             )}
+            {form.universityIds.length < UNIS_MAX ? (
+              <UniversitySearch id="br-add-uni" label="add a university" value={null} onChange={(u) => {
+                if (!u?.id) return;
+                setUnis((l) => (l.some((x) => x._id === u.id) ? l : [...l, { _id: u.id, name: u.name }]));
+                setForm((f) => (f.universityIds.includes(u.id) ? f : { ...f, universityIds: [...f.universityIds, u.id] }));
+              }} />
+            ) : <p className="k-hint">up to {UNIS_MAX} universities.</p>}
             <Field label="date" htmlFor="br-date"><DateInput id="br-date" value={form.date} onChange={set("date")} /></Field>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <Button variant="ghost" loading={busy === "save"} onClick={save}>save changes</Button>
