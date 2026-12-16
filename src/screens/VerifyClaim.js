@@ -33,7 +33,7 @@ const VerifyClaim = () => {
   const [scannedStudentsList, setScannedStudentsList] = useState([]);
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
-  const [paymentHistory, setPaymentHistory] = useState([]);
+  const [, setPaymentHistory] = useState([]);
   const [redemptionSuccess, setRedemptionSuccess] = useState(false);
   
   // Track processed student IDs
@@ -61,7 +61,6 @@ const VerifyClaim = () => {
   resultRef.current = result;
   paymentOpenRef.current = showPaymentModal;
   const [loading, setLoading] = useState(false);
-  const [focusedField, setFocusedField] = useState(null);
   
 
   const isBrand = user?.role === 'brand';
@@ -86,6 +85,7 @@ const VerifyClaim = () => {
       loadScannedStudents();
       loadPaymentHistory();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when user or brand role changes, as before
   }, [user, isBrand]);
 
   useEffect(() => {
@@ -96,6 +96,7 @@ const VerifyClaim = () => {
       }, 5000);
       return () => clearInterval(interval);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- restart the poll only on these flags, as before
   }, [isBrand, processingPayment, isProcessingScan]);
 
   const loadScannedStudents = async () => {

@@ -130,7 +130,7 @@ export default function AdminDashboard() {
   });
 
   // Recent Events State
-  const [recentEvents, setRecentEvents] = useState([]);
+  const [, setRecentEvents] = useState([]);
 
   // API Base URL
   const API_BASE = `${API_ORIGIN}/api`;
@@ -233,7 +233,7 @@ export default function AdminDashboard() {
     } finally {
       setTimeout(() => setIsFetching(false), 500);
     }
-  }, [token, mayCall]);
+  }, [token, mayCall, API_BASE]);
 
   const fetchRecentEvents = useCallback(async () => {
     if (!token || !mayCall("events.manage")) return;
@@ -262,7 +262,7 @@ export default function AdminDashboard() {
       console.error("Error fetching recent events:", err);
       setRecentEvents([]);
     }
-  }, [token, mayCall]);
+  }, [token, mayCall, API_BASE]);
 
   useEffect(() => {
     if (!loading && !token) {
@@ -284,7 +284,7 @@ export default function AdminDashboard() {
     } catch (err) {
       setPendingApprovals(null);
     }
-  }, [token]);
+  }, [token, API_BASE]);
 
   // menu badges: what's waiting, from the calls these pages already make (no new endpoint); null = unknown (hidden)
   const [waiting, setWaiting] = useState({});
@@ -375,10 +375,10 @@ export default function AdminDashboard() {
   // keep the menu in step with the URL: a profile highlights its user list; coming back opens that list
   useEffect(() => {
     if (profileId && ROLE_PAGE[profileRole]) setActivePage(ROLE_PAGE[profileRole]);
-  }, [profileId, profileRole]);
+  }, [profileId, profileRole, setActivePage]);
   useEffect(() => {
     if (!profileId && location.state?.page) setActivePage(location.state.page);
-  }, [profileId, location.state]);
+  }, [profileId, location.state, setActivePage]);
 
   const go = (id) => {
     setIsMobileMenuOpen(false);

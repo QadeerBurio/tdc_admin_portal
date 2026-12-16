@@ -46,6 +46,7 @@ const InterviewsManager = ({ token }) => {
   useEffect(() => {
     fetchInterviews();
     fetchApplicationsForScheduling();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once on mount, as before
   }, []);
 
   const showNotification = (message, type = "success") => {

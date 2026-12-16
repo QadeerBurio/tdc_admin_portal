@@ -63,6 +63,7 @@ const CardManager = () => {
     } finally {
       setTimeout(() => setLoading(false), 500);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recreate only when tab or filter changes, as before
   }, [activeTab, logisticsFilter]);
 
   useEffect(() => {

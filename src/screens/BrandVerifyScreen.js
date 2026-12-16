@@ -21,7 +21,7 @@ const BrandVerifyScreen = () => {
   const [billAmount, setBillAmount] = useState('');
   const [offerId, setOfferId] = useState('');
   const [offers, setOffers] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [, setLoading] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [verificationResult, setVerificationResult] = useState(null);
   const [stats, setStats] = useState(null);
@@ -33,6 +33,7 @@ const BrandVerifyScreen = () => {
   useEffect(() => {
     loadBrandOffers();
     loadStats();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once on mount, as before
   }, []);
 
   // Check if user is brand

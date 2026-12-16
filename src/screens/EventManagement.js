@@ -154,6 +154,7 @@ const EventManagement = () => {
 
   useEffect(() => {
     fetchDashboardData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once on mount, as before
   }, []);
 
   const fetchDashboardData = async () => {

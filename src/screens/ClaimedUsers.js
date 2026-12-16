@@ -24,7 +24,7 @@ const ClaimedUsers = () => {
   const [filterStatus, setFilterStatus] = useState("");
   const [universities, setUniversities] = useState([]);
   const [showUserModal, setShowUserModal] = useState(false);
-  const [showActionMenu, setShowActionMenu] = useState(null);
+  const [, setShowActionMenu] = useState(null);
   const [stats, setStats] = useState({
     total: 0,
     universities: 0,
@@ -34,6 +34,7 @@ const ClaimedUsers = () => {
 
   useEffect(() => {
     fetchClaimedUsers();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when token changes, as before
   }, [token]);
 
   useEffect(() => {
@@ -61,6 +62,7 @@ const ClaimedUsers = () => {
     
     results = sortUsers(results);
     setFilteredUsers(results);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sortUsers reads sortField/sortDirection, which are listed
   }, [searchTerm, claimedUsers, sortField, sortDirection, filterUniversity, filterStatus]);
 
   const sortUsers = (users) => {
@@ -213,10 +215,6 @@ const ClaimedUsers = () => {
   const closeUserModal = () => {
     setShowUserModal(false);
     setSelectedUser(null);
-  };
-
-  const toggleActionMenu = (userId) => {
-    setShowActionMenu(showActionMenu === userId ? null : userId);
   };
 
   const handleAction = (action, user) => {

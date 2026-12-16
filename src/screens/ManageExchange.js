@@ -84,6 +84,7 @@ const ManageExchange = () => {
 
   useEffect(() => { 
     if (token) fetchPrograms(); 
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when token changes, as before
   }, [token]);
 
   const fetchPrograms = async () => {
