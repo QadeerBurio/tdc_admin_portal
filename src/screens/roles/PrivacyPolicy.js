@@ -3,8 +3,9 @@
 // Keep it in step with the app: app/src/components/Privacy.js and the Meta consent sheet.
 import React from "react";
 import { WebNav, WebFooter, LINKS, PageHero, usePage } from "../../web/site";
+import { CookieChoicesLink } from "../../web/CookieConsent";
 
-const UPDATED = "17 November 2026";
+const UPDATED = "16 December 2026"; // feat/privacy-meta-pixel: job and offer views, searches, the amount saved; website cookies and the Meta Pixel
 
 const SECTIONS = [
   {
@@ -50,10 +51,18 @@ const SECTIONS = [
   {
     h: "ads and Meta",
     p: [
-      "we advertise tdc on Facebook and Instagram. to see which ads bring students to tdc, the app shares some activity with Meta: the install (counted when the app first connects), app opens, sign-up, finishing the app tour, offer claims, discounts redeemed, job applications, AI resumes, event registrations, scholarship applications, new posts, new confessions, likes and comments, AI chat use, travel assistant use, new skillshare listings and new skillshare offers. only that it happened (and, for some, which offer, job, scholarship or listing), never what you wrote. why: so Meta can tell us which ads worked, and we stop paying for the ones that don't. we never share your name, messages or what you write.",
+      "we advertise tdc on Facebook and Instagram. to see which ads bring students to tdc, the app shares some activity with Meta: the install (counted when the app first connects), app opens, sign-up, finishing the app tour, offer claims, discounts redeemed, job applications, AI resumes, event registrations, scholarship applications, new posts, new confessions, likes and comments, AI chat use, travel assistant use, new skillshare listings, new skillshare offers, job and offer views and searches. only that it happened (and, for some, which offer, job, scholarship or listing, and for a discount the amount you saved), never what you wrote or searched for. why: so Meta can tell us which ads worked, and we stop paying for the ones that don't. we never share your name, messages or what you write.",
       "by default this is shared without your email or phone number. on Android, your phone's advertising ID is included unless you turn off \"ads with your details\". on iPhone, nothing that identifies you is shared unless you tap \"continue\" when the app asks and then choose Allow when Apple asks.",
       "your email and phone number are shared with Meta only after you tap \"continue\" (on iPhone, also Apple's Allow), and only hashed: scrambled one way before they leave your phone, so Meta can match them to an account it already knows but can't read them.",
       "two switches in the app, settings → privacy: \"ad measurement\" turns off everything the app shares with Meta; \"ads with your details\" turns off the advertising ID and the hashed email and phone. you can also reset or turn off your advertising ID in your phone settings.",
+    ],
+  },
+  {
+    h: "cookies and the Meta Pixel on this website",
+    p: [
+      "this website (gettdc.pk) uses the Meta Pixel only if you choose \"accept\" in the cookie banner. if you choose \"decline\", or don't answer, the Pixel is never loaded: no Meta script and no Meta cookies.",
+      "with your yes, and only on our public pages (never once you sign in to a portal), it tells Meta that a page was viewed, that the deals or partner pages were opened, and that a partner sign-up form was sent or completed. it never sends your name, email, phone number or what you type. Meta sets two cookies, _fbp and _fbc, to recognise this browser.",
+      "change your mind any time with \"cookie choices\" in the site footer or on this page. declining then stops the Pixel and deletes those two cookies.",
     ],
   },
   {
@@ -62,6 +71,7 @@ const SECTIONS = [
       "edit your profile and CV any time in the app.",
       "turn location and notifications on or off in your phone settings.",
       "turn off \"ad measurement\" or \"ads with your details\" in settings → privacy.",
+      "on this website, accept or decline the Meta Pixel with \"cookie choices\" in the site footer.",
       "delete your account and its data from the app settings, or email us and we will do it for you.",
     ],
   },
@@ -91,6 +101,7 @@ export default function PrivacyPolicy() {
             <article key={s.h} style={{ marginBottom: 40 }}>
               <h2 className="card-h" style={{ fontSize: 26 }}>{s.h}<span className="dot" aria-hidden="true">.</span></h2>
               {s.p && s.p.map((t, i) => <p key={i} style={{ marginTop: 12, color: "#111111" }}>{t}</p>)}
+              {s.h === "cookies and the Meta Pixel on this website" && <p style={{ marginTop: 12 }}><CookieChoicesLink /></p>}
               {s.list && (
                 <ul style={{ marginTop: 12, paddingLeft: 20, color: "#111111", lineHeight: 1.6 }}>
                   {s.list.map((t, i) => <li key={i} style={{ marginBottom: 8 }}>{t}</li>)}

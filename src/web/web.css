@@ -554,3 +554,11 @@
 @media (max-width: 760px) {
   .tdcw.partner-signup .split { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* cookie banner (feat/privacy-meta-pixel): bottom of the screen, not blocking; accept and decline look the same */
+.tdcw .cookie-banner { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 1000; max-width: 720px; margin: 0 auto; background: var(--card); color: var(--ink); border: 1px solid var(--ink); border-radius: 16px; padding: 16px 18px; display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; box-shadow: 0 10px 30px rgba(0,0,0,.12); }
+.tdcw .cookie-banner p { flex: 1 1 320px; margin: 0; font-size: 14.5px; line-height: 1.5; }
+.tdcw .cookie-banner a { color: inherit; text-decoration: underline; }
+.tdcw .cookie-actions { display: flex; gap: 10px; }
+.tdcw .cookie-actions .btn { min-width: 112px; }
+.tdcw .linklike { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; }

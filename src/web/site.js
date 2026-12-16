@@ -2,6 +2,7 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import "./web.css";
+import { CookieChoicesLink } from "./CookieConsent";
 import logoInk from "./assets/tdc-logo-ink.png";
 import logoWhite from "./assets/tdc-logo-white.png";
 
@@ -355,6 +356,7 @@ export function WebFooter() {
           <a href={LINKS.instagram}>Instagram</a>
           <a href={LINKS.linkedin}>LinkedIn</a>
           <Link to="/privacy">privacy</Link>
+          <CookieChoicesLink />
           <Link to="/child-safety">Child Safety Standards</Link>
           <Link to="/delete-account">delete account</Link>
         </span>

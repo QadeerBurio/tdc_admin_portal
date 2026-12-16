@@ -10,6 +10,7 @@ import { Logo, pageTitle, IconTile, ICONS } from "../web/site";
 import { API_ORIGIN } from "../config/api";
 import OrganizerFields, { EMPTY_ORGANIZER, organizerErrors, organizerBody } from "./eventCreator/OrganizerFields";
 import { eventsPortalOpen, applyNew, uploadDocumentWithToken } from "./eventCreator/ecApi";
+import { signupEvent } from "../web/metaPixel"; // Meta Pixel: only after "accept", the portal kind only
 
 const PAKISTAN_CITIES = [
   "Karachi", "Lahore", "Faisalabad", "Rawalpindi", "Gujranwala",
@@ -196,9 +197,11 @@ export default function Signup() {
     if (!agreeTerms) errors.push("please agree to the terms");
     errors.push(...Object.values(organizerErrs));
     if (errors.length > 0) { setError(errors.join("\n")); return; }
+    signupEvent("sent", "events");
     try {
       setLoading(true);
       const r = await applyNew({ ...organizerBody(organizer), email: formData.email, password: formData.password });
+      signupEvent("done", "events"); // before signing in: once signed in, the Pixel stops
       const loginResult = await autoLogin(formData.email, formData.password);
       if (loginResult.success && organizer.verificationMethod === "document" && organizer.file && r?.workspace?.id) {
         try { await uploadDocumentWithToken(r.workspace.id, organizer.file, organizer.documentKind, loginResult.token); } catch { /* the status screen offers the upload again */ }
@@ -239,6 +242,7 @@ export default function Signup() {
       setError(errors.join("\n"));
       return;
     }
+    signupEvent("sent", role);
 
     try {
       setLoading(true);
@@ -256,6 +260,7 @@ export default function Signup() {
       await axios.post(`${API}/auth/signup`, data, {
         headers: { "Content-Type": "application/json" },
       });
+      signupEvent("done", role); // before signing in: once signed in, the Pixel stops
 
       const loginResult = await autoLogin(formData.email, formData.password);
 
