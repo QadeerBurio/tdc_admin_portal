@@ -14,7 +14,7 @@ const options = () => screen.queryAllByRole("option");
 
 beforeEach(() => { jest.resetAllMocks(); resetUniversitiesCache(); });
 
-jest.setTimeout(30000);
+// time limits: src/setupTests.js (one measured setting for every suite)
 
 test("opens on the full list A–Z, no typing; the server's list (with an admin's addition) replaces the bundled one", async () => {
   api.get.mockResolvedValue({ data: { success: true, data: serverList() } });

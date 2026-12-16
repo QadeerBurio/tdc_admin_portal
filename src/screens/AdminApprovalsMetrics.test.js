@@ -22,7 +22,7 @@ jest.mock("react-router-dom", () => ({ useNavigate: () => jest.fn(), Link: ({ ch
 // cores; past full runs went over the default 5 s on the first and the drawer test. Role queries are scoped to the
 // table / status tabs (less work); the budget is 15 s, like the other heavy jsdom files (UniversitySelect 30 s,
 // AdminUniversitiesPages 20 s).
-jest.setTimeout(15000);
+// time limits: src/setupTests.js (one measured setting for every suite)
 
 async function a11y(container) {
   const r = await axe.run(container, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] }, rules: { "color-contrast": { enabled: false } } });
