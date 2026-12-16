@@ -7,6 +7,7 @@ import Ico from '../portal/Ico';
 import { PageHeader, PageLoading, Button, Field, FileUpload, Input, Textarea, Select, Dropdown, Checkbox, StatCard, Modal, Table, EmptyState, Pill, toast, confirmDialog } from '../portal/kit';
 import './styles/RewardsAdmin.css';
 import { uploadImage, IMAGE_TYPES, MAX_IMAGE_BYTES } from './events/eventsApi';
+import { REDEEM_LABELS, redeemMethodOf, rewardRedeemsBy } from "../portal/redeemMethod";
 
 function studentLabel(student) {
   return typeof student === 'object' && student
@@ -46,7 +47,9 @@ const valueKinds = ['percent', 'amount', 'combo', 'cashback'];
 const cappedKinds = ['percent', 'combo', 'bogo'];
 const emptyVoucher = { validHours: "", regularDiscountPercent: "", weeklyCap: "", genderStock: {}, branchStock: {}, orderModes: [], eligibleItems: '', excludedItems: '', poolOnly: false, claimStartsAt: '', claimEndsAt: '', hardEndsAt: '', blackoutDates: '',  totalStock: '', dailyCap: '', minimumOrder: '', universityStock: {}, branchIds: [], weekdays: [], startTime: '', endTime: '', dineInOnly: false };
 
-const KINDS = ['promo_code', 'brand_perk', 'tdc_card_discount'];
+// How students redeem a reward (feat/redeem-method): one required choice. "qr" is a QR brand voucher (the student
+// scans the brand's counter QR), "code" a promo code the brand looks up (portal/redeemMethod).
+export { REDEEM_LABELS, redeemMethodOf };
 const STATUS_TONE = { active: 'yellow', used: 'ink', expired: 'sand', cancelled: 'red' };
 
 export default function RewardsAdmin() {
@@ -91,7 +94,7 @@ export default function RewardsAdmin() {
     perUserLimit: 1,
     perUserUnlimited: false,
     validDays: 30,
-    kind: 'promo_code',
+    redeemMethod: '',
     active: true,
     brandScope: 'all',
     brands: [],
@@ -197,7 +200,7 @@ export default function RewardsAdmin() {
       perUserLimit: r.perUserLimit || 1,
       perUserUnlimited: r.perUserLimit === 0,
       validDays: r.validDays ?? 30,
-      kind: r.kind || 'promo_code',
+      redeemMethod: redeemMethodOf(r),
       active: r.active !== false,
       brandScope: (Array.isArray(r.brands) ? r.brands.length : r.brand) ? 'selected' : 'all',
       brands: Array.isArray(r.brands) ? r.brands.map(brand => brand._id || brand) : r.brand ? [r.brand._id || r.brand] : [],
@@ -277,6 +280,7 @@ export default function RewardsAdmin() {
   const save = async () => {
     if (saving) return;
     if (!form.title.trim()) return toast('Enter a reward title.', 'bad');
+    if (!form.redeemMethod) return toast('Choose how students redeem this reward: QR at counter or promo code.', 'bad');
     const qrVoucher = form.voucherType && (!editing || editing.voucher?.version === 2);
     const costPoints = qrVoucher || form.claimMode === 'free' ? 0 : Number(form.costPoints);
     if (!qrVoucher && form.claimMode === 'points' && (!Number.isSafeInteger(costPoints) || costPoints < 1)) return toast('Enter a positive whole number of points.', 'bad');
@@ -377,7 +381,7 @@ export default function RewardsAdmin() {
       brandTerms,
       ...(voucher ? { voucher } : {}),
       validDays: Number(form.validDays || 30),
-      kind: form.kind,
+      redeemMethod: form.redeemMethod,
       active: !!form.active,
       brands: form.brandScope === 'selected' ? form.brands : [],
     };
@@ -590,15 +594,18 @@ export default function RewardsAdmin() {
           </div>
         </section>
 
-        <Field label="Reward type" htmlFor="rw-voucher-type">
-          <Select id="rw-voucher-type" value={form.voucherType ? 'voucher' : 'campaign'} disabled={!!editing}
+        <Field label="Redeems by" htmlFor="rw-redeem-method"
+          hint={editing ? 'Set when the reward was created.' : 'QR at counter: the student scans the brand\'s counter QR (one brand). Promo code: the student shows a code the brand types in.'}>
+          <Select id="rw-redeem-method" value={form.redeemMethod} disabled={!!editing}
             onChange={event => {
-              const voucherType = event.target.value === 'voucher';
-              setForm({ ...form, voucherType, brandScope: voucherType ? 'selected' : form.brandScope,
+              const voucherType = event.target.value === 'qr';
+              if (!event.target.value) return setForm({ ...form, redeemMethod: '' });
+              setForm({ ...form, redeemMethod: event.target.value, voucherType, brandScope: voucherType ? 'selected' : form.brandScope,
                 brands: voucherType ? form.brands.slice(0, 1) : form.brands, redemptionMode: 'shared', claimMode: voucherType ? 'free' : form.claimMode, validDays: voucherType ? 7 : 30 });
             }}>
-            <option value="campaign">Reward campaign</option>
-            <option value="voucher">Brand voucher</option>
+            {!editing && <option value="">Choose how students redeem</option>}
+            <option value="qr">QR at counter (brand voucher)</option>
+            <option value="code">Promo code (reward campaign)</option>
           </Select>
         </Field>
         <section className="rw-audience" aria-labelledby="rw-brands-title">
@@ -695,7 +702,7 @@ export default function RewardsAdmin() {
           <div className="rw-two">
             <Field label="Reward benefit" htmlFor="rw-benefit">
               <Select id="rw-benefit" value={form.benefitKind} onChange={e => setForm({ ...form, benefitKind: e.target.value, benefitValue: '', benefitItem: '', minBillAmount: '', maxDiscountAmount: '', legacyMaxBillAmount: null })}>
-                <option value="">Written perk</option><option value="percent">Percentage discount</option>
+                <option value="">Perk (written in the description)</option><option value="percent">Percentage discount</option>
                 <option value="amount">Fixed PKR discount</option><option value="item">Free item</option>
                 {form.voucherType && (!editing || editing.voucher?.version === 2) && <>
                   <option value="bogo">Buy X, get Y free</option><option value="combo">Combo price</option>
@@ -881,16 +888,6 @@ export default function RewardsAdmin() {
           </Field>}
         </div>
 
-        <Field label="kind" htmlFor="rw-kind">
-          <Select id="rw-kind" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
-            {KINDS.map((k) => (
-              <option key={k} value={k}>
-                {k.replace(/_/g, ' ')}
-              </option>
-            ))}
-          </Select>
-        </Field>
-
         <Checkbox checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} label={<b>{form.active ? "Active" : "Paused"}</b>} />
       </Modal>
 
@@ -959,7 +956,7 @@ const RewardCard = ({
       <div className="rw-top">
         {r.image ? <img src={r.image} alt="" className="rw-img" /> : <Ico kind="gift" tone="yellow" size={56} />}
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="k-hint">{r.kind?.replace(/_/g, ' ') || 'promo code'}</div>
+          <div className="k-hint">{rewardRedeemsBy(r)}</div>
           <h3 className="rw-title" title={r.title}>{r.title}</h3>
           {!!r.description && <p className="rw-desc" title={r.description}>{r.description}</p>}
           {brandNames.length ? (

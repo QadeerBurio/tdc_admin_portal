@@ -17,6 +17,7 @@ import Discount from "./Discount";
 import "./styles/BrandPortal.css";
 import { API_ORIGIN } from "../config/api";
 import useFlagsMe from "../portal/useFlagsMe";
+import { offerRedeemsBy } from "../portal/redeemMethod";
 
 // path -> menu item (create offer sits under discounts, claimed users under redemptions)
 const NAV_FOR_PATH = {
@@ -343,7 +344,7 @@ export function BrandDashboard() {
                 <span className="br-live-logo">{(brandName || "b").charAt(0).toLowerCase()}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div className="br-live-pct">{live.discountPercentage}% off</div>
-                  <div className="br-live-meta">{[live.category, live.isInStore && live.isOnline ? "in-store and online" : live.isInStore ? "in-store" : live.isOnline ? "online" : ""].filter(Boolean).join(" · ")}</div>
+                  <div className="br-live-meta">{[live.category, offerRedeemsBy(live)].filter(Boolean).join(" · ")}</div>
                 </div>
                 <Link to="/discount" className="k-btn secondary sm">edit</Link>
               </div>

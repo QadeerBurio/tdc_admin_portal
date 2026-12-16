@@ -12,6 +12,7 @@ import VoucherCounterQr from "./VoucherCounterQr";
 import { Button, Field, IconButton, Input, Select, Checkbox, SearchInput, Segmented, StatCard, Tabs, EmptyState, PageLoading, Pill } from "../portal/kit";
 import "./styles/VerifyReward.css";
 import { API_ORIGIN } from "../config/api";
+import { rewardRedeemsBy } from "../portal/redeemMethod";
 
 const API_BASE = `${API_ORIGIN}/api`;
 const STATUS_TONE = { active: "blue", used: "green", expired: "sand", cancelled: "red" };
@@ -339,7 +340,8 @@ const VerifyReward = () => {
                   <Ico kind={lookup.valid ? "checkCircle" : "alert"} tone={lookup.valid ? "green" : "orange"} size={36} />
                   <div>
                     <h3 id="vr-result-title">{reward?.title || "Reward details"}</h3>
-                    <p>{lookup.valid ? (rewardBenefit(benefit) || reward?.kind?.replace(/_/g, " ") || "Ready to use")
+                    {!!reward && <p className="k-hint">{rewardRedeemsBy(reward)}</p>}
+                    <p>{lookup.valid ? (rewardBenefit(benefit) || "Ready to use")
                       : `This code cannot be used${lookup.reason ? ` (${lookup.reason})` : ""}.`}</p>
                   </div>
                   <Pill tone={lookup.valid ? "green" : STATUS_TONE[redemption?.status] || "sand"}>{statusLabel(lookup.reason === "expired" ? "expired" : redemption?.status)}</Pill>

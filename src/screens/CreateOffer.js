@@ -34,13 +34,23 @@ const CATEGORIES = [
   "Others"
 ];
 
-const DEFAULT_REDEMPTION_INSTRUCTIONS = `1. Open the TDC App and navigate to the Offers section.
-2. Browse Brand and select the offer you want.
-3. Save the discount offer in the app.
-4. Visit the participating brand/store offering the discount.
-5. Show your TDC Card or Student ID Card to the staff before making the payment.
-6. The store staff will verify your eligibility for the offer.
-7. Once verified, the discount will be applied, and you can redeem the offer successfully.`;
+// Default redemption steps (feat/redeem-method): they describe how this offer is really redeemed. In-store = the
+// student scans the brand's offer QR at the counter; online = a promo code at checkout. They follow the two toggles
+// until the brand edits them. Offers already saved keep their own text.
+const QR_STEPS = `In store (QR at counter):
+1. Save this offer in the tdc app.
+2. At the counter, before you pay, open the offer and tap Scan.
+3. Scan the brand's offer QR at the counter.
+4. Staff see your scan and apply the discount.`;
+const CODE_STEPS = `Online (promo code):
+1. Save this offer in the tdc app.
+2. Open the offer and tap Get promo code.
+3. Enter the code at checkout on the brand's website or app.
+4. The discount is applied to your order.`;
+export const redeemInstructionsFor = ({ isInStore, isOnline }) =>
+  [isInStore && QR_STEPS, isOnline && CODE_STEPS].filter(Boolean).join("\n\n") ||
+  "Choose in-store or online above and the steps students follow will appear here.";
+const DEFAULT_REDEMPTION_INSTRUCTIONS = redeemInstructionsFor({});
 
 // today in Karachi as YYYY-MM-DD: an offer runs until the end of its "valid until" day, Karachi time
 const karachiToday = () => new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10);
@@ -100,7 +110,7 @@ export default function CreateOffer() {
   const createOffer = async () => {
     // Validate all required fields
     if (!form.title) {
-      return toast("Please enter the brand name");
+      return toast("Please enter the offer title");
     }
     if (!form.description) {
       return toast("Please enter a description");
@@ -200,7 +210,12 @@ export default function CreateOffer() {
 
   const toggle = (key, label) => (
     <label className={`br-where${form[key] ? " on" : ""}`}>
-      <input type="checkbox" checked={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.checked })} />
+      <input type="checkbox" checked={form[key]} onChange={(e) => {
+        const next = { ...form, [key]: e.target.checked };
+        // the steps follow the toggles until the brand writes their own
+        if (form.redeemInstructions === redeemInstructionsFor(form)) next.redeemInstructions = redeemInstructionsFor(next);
+        setForm(next);
+      }} />
       {label}
     </label>
   );
@@ -242,8 +257,8 @@ export default function CreateOffer() {
             </label>
           </Field>
 
-          <Field label={<>brand name <span className="k-error">*</span></>} htmlFor="co-title">
-            <Input id="co-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Enter brand name..." />
+          <Field label={<>offer title <span className="k-error">*</span></>} htmlFor="co-title">
+            <Input id="co-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. 20% off all coffees" />
           </Field>
 
           <Field label={<>what do students get? <span className="k-error">*</span></>} htmlFor="co-desc">
@@ -277,10 +292,10 @@ export default function CreateOffer() {
           </Field>
 
           <fieldset className="br-fieldset">
-            <legend className="k-label">where can they use it?</legend>
+            <legend className="k-label">how do students redeem it?</legend>
             <div className="k-row">
-              {toggle("isInStore", "in-store")}
-              {toggle("isOnline", "online")}
+              {toggle("isInStore", "in-store: QR at counter")}
+              {toggle("isOnline", "online: promo code")}
             </div>
           </fieldset>
 

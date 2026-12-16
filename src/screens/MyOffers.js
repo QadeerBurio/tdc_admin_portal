@@ -7,6 +7,7 @@ import Ico from "../portal/Ico";
 import { PageHeader, PageLoading, Button, Spinner, Field, Input, Textarea, Select, Checkbox, SearchInput, Segmented, StatCard, Modal, EmptyState, Pill, toast } from "../portal/kit";
 import "./styles/BrandPortal.css";
 import { API_ORIGIN } from "../config/api";
+import { offerRedeemsBy } from "../portal/redeemMethod";
 
 const BASE_URL = `${API_ORIGIN}`;
 const API_URL = `${BASE_URL}/api/offers`;
@@ -20,7 +21,7 @@ const OfferImage = ({ src, alt }) => (
   </div>
 );
 
-const where = (o) => (o.isInStore && o.isOnline ? "in-store and online" : o.isInStore ? "in-store" : o.isOnline ? "online" : "");
+
 
 export default function MyOffers() {
   const navigate = useNavigate();
@@ -245,7 +246,7 @@ export default function MyOffers() {
                 </div>
                 <div className="bo-body">
                   <h2>{offer.title}</h2>
-                  <p className="k-hint">{[offer.category, where(offer), offer.location].filter(Boolean).join(" · ")}</p>
+                  <p className="k-hint">{[offer.category, offerRedeemsBy(offer), offer.location].filter(Boolean).join(" · ")}</p>
                   {offer.description && <p className="bo-desc">{offer.description.substring(0, 80)}{offer.description.length > 80 ? "..." : ""}</p>}
                   <div className="bo-counts">
                     <span><b>{offer.claimedBy?.length || 0}</b> claims</span>
@@ -323,8 +324,8 @@ export default function MyOffers() {
               </Field>
               <Field label="Availability">
                 <div className="k-row">
-                  <Checkbox checked={currentOffer.isOnline || false} onChange={(e) => setCurrentOffer({...currentOffer, isOnline: e.target.checked})} label="online" />
-                  <Checkbox checked={currentOffer.isInStore || false} onChange={(e) => setCurrentOffer({...currentOffer, isInStore: e.target.checked})} label="in-store" />
+                  <Checkbox checked={currentOffer.isOnline || false} onChange={(e) => setCurrentOffer({...currentOffer, isOnline: e.target.checked})} label="online: promo code" />
+                  <Checkbox checked={currentOffer.isInStore || false} onChange={(e) => setCurrentOffer({...currentOffer, isInStore: e.target.checked})} label="in-store: QR at counter" />
                 </div>
               </Field>
             </div>
