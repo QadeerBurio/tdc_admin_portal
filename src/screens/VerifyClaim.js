@@ -119,7 +119,6 @@ const VerifyClaim = () => {
           uniqueStudents.push({
             _id: scan.studentId,
             name: scan.name || 'Student',
-            rollNo: scan.rollNo || 'N/A',
             universityName: scan.universityName || scan.university || 'University',
             offerTitle: scan.offerTitle || 'Offer',
             discountPercentage: scan.discountPercentage || 0,
@@ -176,7 +175,6 @@ const VerifyClaim = () => {
           const cleanStudent = {
             studentId: studentData.studentId || '',
             name: studentData.name || 'Student',
-            rollNo: studentData.rollNo || 'N/A',
             university: universityName,
             universityName: universityName,
             offerId: studentData.offerId || '', // Include offerId
@@ -191,11 +189,8 @@ const VerifyClaim = () => {
           setAlertMessage(`Student ${cleanStudent.name} scanned from QR!`);
           setShowStudentAlert(true);
           
-          setInputs({
-            name: cleanStudent.name,
-            rollNo: cleanStudent.rollNo,
-            university: cleanStudent.universityName
-          });
+          // a scan is matched by the student's account, not typed details (feat/brand-privacy)
+          setInputs({ name: "", rollNo: "", university: "" });
           
           await autoVerifyStudent(cleanStudent);
         }
@@ -216,9 +211,10 @@ const VerifyClaim = () => {
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
+      // the scan carries the student's account: match on it (and the scanned offer), not on name + roll number
       const found = res.data.find(u =>
-        u.name?.toLowerCase().trim() === (studentData.name || "").toLowerCase().trim() &&
-        u.rollNo?.toLowerCase().trim() === (studentData.rollNo || "").toLowerCase().trim()
+        String(u._id) === String(studentData.studentId || "") &&
+        (!studentData.offerId || String(u.offerId) === String(studentData.offerId))
       );
 
       if (found) {
@@ -378,18 +374,14 @@ const VerifyClaim = () => {
     setBill("");
 
     try {
-      const res = await axios.get(
-        `${API_ORIGIN}/api/offers/claimed-users`,
-        {
-          headers: { Authorization: `Bearer ${token}` }
-        }
+      // the server compares what was typed from the student's card and sends back only the matching claim
+      // (first name + university): the portal never receives roll numbers or e-mails (feat/brand-privacy)
+      const res = await axios.post(
+        `${API_ORIGIN}/api/offers/claimed-users/match`,
+        { name: inputs.name, rollNo: inputs.rollNo, university: inputs.university },
+        { headers: { Authorization: `Bearer ${token}` } }
       );
-
-      const match = res.data.find(u =>
-        u.name?.toLowerCase().trim() === inputs.name.toLowerCase().trim() &&
-        u.rollNo?.toLowerCase().trim() === inputs.rollNo.toLowerCase().trim() &&
-        u.universityName?.toLowerCase().trim() === inputs.university.toLowerCase().trim()
-      );
+      const match = (res.data || [])[0];
       const found = match ? await withCheckoutRewards(match) : null;
 
       setTimeout(() => {
@@ -403,7 +395,7 @@ const VerifyClaim = () => {
       }, 500);
 
     } catch (err) {
-      toast("Error connecting to server");
+      toast(err?.response?.data?.message || "Error connecting to server");
     } finally {
       setTimeout(() => setLoading(false), 500);
     }
@@ -571,11 +563,7 @@ const VerifyClaim = () => {
       offerId: student.offerId || ''
     };
     setResult(studentResult);
-    setInputs({
-      name: student.name || '',
-      rollNo: student.rollNo || '',
-      university: student.universityName || ''
-    });
+    setInputs({ name: "", rollNo: "", university: "" });
     setBill("");
     setPaymentInfo(null);
     setShowPaymentModal(true);
@@ -628,7 +616,7 @@ const VerifyClaim = () => {
       <div className="bv-avatar">{initial(s.name)}</div>
       <div className="bv-student-text">
         <b>{String(s.name || 'Student')}</b>
-        <span>{String(s.universityName || 'University')} · roll no {String(s.rollNo || 'N/A')}</span>
+        <span>{String(s.universityName || 'University')}</span>
         {extra}
       </div>
     </div>

@@ -96,7 +96,7 @@ export default function RewardsAdmin() {
     validDays: 30,
     redeemMethod: '',
     active: true,
-    brandScope: 'all',
+    brandScope: 'selected', // "All brands" is gone for new rewards (feat/brand-privacy)
     brands: [],
     brandTerms: {},
     voucherType: false,
@@ -277,6 +277,8 @@ export default function RewardsAdmin() {
     }
   };
 
+  // an older reward saved for all brands keeps that choice while editing; new rewards never get it (feat/brand-privacy)
+  const editingPlatformWide = !!editing && !(Array.isArray(editing.brands) ? editing.brands.length : editing.brand);
   const save = async () => {
     if (saving) return;
     if (!form.title.trim()) return toast('Enter a reward title.', 'bad');
@@ -392,6 +394,8 @@ export default function RewardsAdmin() {
       if (imageFile) payload.image = await uploadImage(imageFile);
       if (editing) {
         await engagementApi.updateReward(editing._id, payload);
+        // an older reward with no brands stays platform-wide: say so (feat/brand-privacy)
+        toast(payload.brands.length ? 'Reward saved.' : 'Reward saved. This is a platform-wide reward: any partner brand can accept its codes.', 'ok');
       } else {
         await engagementApi.createReward(payload);
         toast(payload.active ? 'Reward created. Notifications are queued.' : 'Draft saved. Students will be notified when you activate it.', 'ok');
@@ -613,11 +617,12 @@ export default function RewardsAdmin() {
             <Ico kind="store" tone="purple" size={32} />
             <h3 id="rw-brands-title">Where the code works</h3>
           </div>
-          <Field label="Brand access" htmlFor="rw-brand-scope">
+          <Field label="Brand access" htmlFor="rw-brand-scope"
+            hint={editingPlatformWide && form.brandScope === 'all' ? 'Platform-wide reward: any partner brand can accept its codes. New rewards must name their brands.' : 'Pick the brands that accept this reward.'}>
             <Select id="rw-brand-scope" value={form.brandScope}
               disabled={form.voucherType || (editing && form.redemptionMode === 'per_brand')}
               onChange={event => setForm({ ...form, brandScope: event.target.value, redemptionMode: 'shared' })}>
-              <option value="all">All brands</option>
+              {editingPlatformWide && <option value="all">All brands (platform-wide, existing reward)</option>}
               <option value="selected">Selected brands</option>
             </Select>
           </Field>

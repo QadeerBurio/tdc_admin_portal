@@ -8,11 +8,7 @@ import RedemptionTabs from "./RedemptionTabs";
 import "./styles/BrandPortal.css";
 import { API_ORIGIN } from "../config/api";
 
-// wa.me wants the number with country code and digits only: 0300... -> 92300..., 92... stays as it is
-const waNumber = (phone) => {
-  const d = String(phone || "").replace(/\D/g, "");
-  return d.startsWith("92") ? d : `92${d.replace(/^0/, "")}`;
-};
+// brands see a student's first name and university only: no e-mail, phone or roll number (feat/brand-privacy)
 
 const ClaimedUsers = () => {
   const { token } = useContext(AuthContext);
@@ -43,11 +39,9 @@ const ClaimedUsers = () => {
   useEffect(() => {
     let results = claimedUsers.filter(user =>
       user.name?.toLowerCase().includes(searchTerm.toLowerCase().trim()) ||
-      user.rollNo?.toLowerCase().includes(searchTerm.toLowerCase().trim()) ||
       user.universityName?.toLowerCase().includes(searchTerm.toLowerCase().trim()) ||
-      user.email?.toLowerCase().includes(searchTerm.toLowerCase().trim()) ||
       user.offerTitle?.toLowerCase().includes(searchTerm.toLowerCase().trim()) ||
-      user.phone?.toLowerCase().includes(searchTerm.toLowerCase().trim())
+      false // brands see first name + university only (feat/brand-privacy)
     );
     
     if (filterUniversity) {
@@ -146,15 +140,12 @@ const ClaimedUsers = () => {
   };
 
   const downloadCSV = () => {
-    const headers = ["Student Name", "Roll No", "University", "Email", "Phone", "Offer Title", "Discount", "Redeemed Count", "Date Claimed", "Status"];
+    const headers = ["Student (first name)", "University", "Offer Title", "Discount", "Redeemed Count", "Date Claimed", "Status"];
     const rows = filteredUsers.map(u => {
       const status = getStatusInfo(u.claimedAt);
       return [
         u.name || "N/A",
-        u.rollNo || "N/A",
         u.universityName || "N/A",
-        u.email || "N/A",
-        u.phone || "N/A",
         u.offerTitle || "N/A",
         `${u.discountPercentage || 0}%`,
         u.redemptionsCount || 0,
@@ -233,12 +224,6 @@ const ClaimedUsers = () => {
     switch(action) {
       case 'view':
         openUserDetails(user);
-        break;
-      case 'email':
-        window.location.href = `mailto:${user.email}`;
-        break;
-      case 'whatsapp':
-        window.open(`https://wa.me/${waNumber(user.phone)}`, '_blank');
         break;
       case 'print':
         window.print();
@@ -388,10 +373,8 @@ const ClaimedUsers = () => {
         open={showUserModal && !!selectedUser}
         onClose={closeUserModal}
         title={selectedUser?.name || "Unknown"}
-        sub={`Roll No: ${selectedUser?.rollNo || "N/A"}`}
+        sub={selectedUser?.universityName || "University"}
         footer={selectedUser && <>
-          <Button variant="secondary" icon="mail" onClick={() => handleAction('email', selectedUser)}>email</Button>
-          <Button variant="secondary" icon="phone" onClick={() => handleAction('whatsapp', selectedUser)}>whatsapp</Button>
           <Button variant="secondary" icon="file" onClick={() => handleAction('print', selectedUser)}>print</Button>
         </>}
       >
@@ -403,7 +386,6 @@ const ClaimedUsers = () => {
             </div>
             <Facts rows={[
               ["University", selectedUser.universityName || "N/A"],
-              ["Email", selectedUser.email || "N/A"],
               ["Offer", selectedUser.offerTitle || "N/A"],
               ["Discount", `${selectedUser.discountPercentage || 0}% OFF`],
               ["Redemptions", `${selectedUser.redemptionsCount || 0} times`],

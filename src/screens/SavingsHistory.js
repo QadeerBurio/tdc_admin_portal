@@ -41,9 +41,7 @@ const SavingsHistory = () => {
       results = results.filter(item =>
         item.name?.toLowerCase().includes(term) ||
         item.brand?.toLowerCase().includes(term) ||
-        item.rollNo?.toLowerCase().includes(term) ||
-        item.promoCode?.toLowerCase().includes(term) ||
-        item.email?.toLowerCase().includes(term)
+        item.promoCode?.toLowerCase().includes(term)
       );
     }
 
@@ -159,9 +157,7 @@ const SavingsHistory = () => {
 
   const downloadCSV = () => {
     const headers = [
-      "Student Name",
-      "Roll No",
-      "Email",
+      "Student (first name)",
       "University",
       "Brand/Offer",
       "Type",
@@ -175,8 +171,6 @@ const SavingsHistory = () => {
 
     const rows = filteredHistory.map(item => [
       item.name || "",
-      item.rollNo || "",
-      item.email || "",
       item.university || "",
       item.brand || "",
       item.redemptionType === "promo" ? "Online" : "In-Store",
@@ -327,7 +321,7 @@ const SavingsHistory = () => {
             <thead>
               <tr>
                 {sortTh("date", "date")}
-                {sortTh("rollNo", "customer")}
+                {sortTh("name", "customer")}
                 {sortTh("brand", "offer")}
                 <th>type</th>
                 {sortTh("bill", "bill")}
@@ -348,7 +342,7 @@ const SavingsHistory = () => {
                     </td>
                     <td>
                       <div className="vr-cell">
-                        <b>{item.rollNo || item.name || "N/A"}</b>
+                        <b>{item.name || "N/A"}</b>
                         {item.university && item.university !== "N/A" && (
                           <span className="k-muted">{item.university}</span>
                         )}

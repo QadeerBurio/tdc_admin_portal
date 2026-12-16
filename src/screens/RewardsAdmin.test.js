@@ -22,6 +22,12 @@ const reward = (over) => ({
   kind: "promo_code", brands: [{ _id: "b1", name: "Alpha" }], stats: { redeemed: 3, active: 1, used: 2, expired: 0, stockLeft: null }, ...over,
 });
 
+// new rewards name their brands (feat/brand-privacy): pick "Alpha"
+const pickBrand = async (dialog) => {
+  fireEvent.click(within(dialog).getByLabelText(/Eligible brands/));
+  fireEvent.mouseDown(await within(dialog).findByRole("option", { name: /Alpha/ }));
+};
+
 beforeEach(() => {
   jest.clearAllMocks();
   engagementApi.listBrands.mockResolvedValue([{ _id: "b1", name: "Alpha" }]);
@@ -78,6 +84,7 @@ test("per-user limit: 0 is refused in the form; \"unlimited per student\" sends 
   const dialog = await screen.findByRole("dialog");
   fireEvent.change(within(dialog).getByLabelText("title"), { target: { value: "free coffee" } });
   fireEvent.change(within(dialog).getByLabelText(/Redeems by/), { target: { value: "code" } });
+  await pickBrand(dialog);
   const limit = within(dialog).getByLabelText(/per-user limit/);
   fireEvent.change(limit, { target: { value: "0" } });
   fireEvent.click(within(dialog).getByRole("button", { name: "create reward" }));

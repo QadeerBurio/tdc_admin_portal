@@ -183,7 +183,7 @@ const VerifyReward = () => {
         } : {}), confirmation: lookup.confirmation },
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      setSuccess({ ...res.data, rewardTitle: lookup.redemption.reward?.title });
+      setSuccess({ ...res.data, rewardTitle: lookup.redemption.reward?.title, platformWide: !!lookup.redemption.reward?.platformWide });
       setCode("");
       setLookup(null);
       setBillAmount("");
@@ -216,8 +216,7 @@ const VerifyReward = () => {
         (r) =>
           r.code?.toLowerCase().includes(q) ||
           r.user?.name?.toLowerCase().includes(q) ||
-          r.user?.rollNo?.toLowerCase().includes(q) ||
-          r.user?.email?.toLowerCase().includes(q) ||
+          r.user?.university?.toLowerCase().includes(q) ||
           r.rewardTitle?.toLowerCase().includes(q)
       );
     }
@@ -328,6 +327,7 @@ const VerifyReward = () => {
                 <div>
                   <h3>Redemption confirmed</h3>
                   <p>{success.rewardTitle || "Reward"}{success.redemption?.code && <> / <span className="vr-mono">{success.redemption.code}</span></>}</p>
+                  {success.platformWide && <p className="k-hint">Platform-wide reward: any partner brand can accept it.</p>}
                   {success.redemption?.bill && <p>{money(success.redemption.bill.discountAmount)} off. <strong>{money(success.redemption.bill.amountDue)} due.</strong></p>}
                   <Button size="sm" variant="secondary" onClick={handleReset}>Check another code</Button>
                 </div>
@@ -340,7 +340,7 @@ const VerifyReward = () => {
                   <Ico kind={lookup.valid ? "checkCircle" : "alert"} tone={lookup.valid ? "green" : "orange"} size={36} />
                   <div>
                     <h3 id="vr-result-title">{reward?.title || "Reward details"}</h3>
-                    {!!reward && <p className="k-hint">{rewardRedeemsBy(reward)}</p>}
+                    {!!reward && <p className="k-hint">{rewardRedeemsBy(reward)}{reward.platformWide ? " · Platform-wide reward" : ""}</p>}
                     <p>{lookup.valid ? (rewardBenefit(benefit) || "Ready to use")
                       : `This code cannot be used${lookup.reason ? ` (${lookup.reason})` : ""}.`}</p>
                   </div>
@@ -351,7 +351,7 @@ const VerifyReward = () => {
                   <>
                     {!!reward?.description && <p className="vr-description">{reward.description}</p>}
                     <dl className="vr-details">
-                      <div><dt>Student</dt><dd>{redemption.user?.name || "Student"}{redemption.user?.rollNo && <small>{redemption.user.rollNo}</small>}</dd></div>
+                      <div><dt>Student</dt><dd>{redemption.user?.name || "Student"}{redemption.user?.university && <small>{redemption.user.university}</small>}</dd></div>
                       <div><dt>Reward code</dt><dd className="vr-mono">{redemption.code}</dd></div>
                       <div><dt>Issued for</dt><dd>{reward?.brand || "Any participating brand"}</dd></div>
                       <div><dt>Expires</dt><dd>{dateLabel(redemption.expiresAt) || "Unknown"}</dd></div>
@@ -466,7 +466,7 @@ const VerifyReward = () => {
               {filteredHistory.slice(0, historyLimit).map(item => (
                 <li key={item._id} className="vr-history-row">
                   <div><b>{item.rewardTitle || "Reward"}</b><span className="vr-mono">{item.code}</span></div>
-                  <div><b>{item.user?.name || "Student"}</b><span>{item.user?.rollNo || rewardCost(item.costPoints)}</span></div>
+                  <div><b>{item.user?.name || "Student"}</b><span>{item.user?.university || rewardCost(item.costPoints)}</span></div>
                   <div><span>Issued {dateLabel(item.createdAt) || "Unknown"}</span>
                     {item.bill?.discountAmount != null && <span>{money(item.bill.discountAmount)} off / {money(item.bill.amountDue)} due</span>}
                   </div>

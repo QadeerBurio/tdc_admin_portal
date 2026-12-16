@@ -22,6 +22,12 @@ const reward = (over) => ({
   brands: [{ _id: "b1", name: "Alpha" }], stats: { redeemed: 0, active: 0, used: 0, expired: 0, stockLeft: null }, ...over,
 });
 
+// new rewards name their brands (feat/brand-privacy): pick "Alpha"
+const pickBrand = async (dialog) => {
+  fireEvent.click(within(dialog).getByLabelText(/Eligible brands/));
+  fireEvent.mouseDown(await within(dialog).findByRole("option", { name: /Alpha/ }));
+};
+
 beforeEach(() => {
   jest.clearAllMocks();
   engagementApi.listBrands.mockResolvedValue([{ _id: "b1", name: "Alpha" }]);
@@ -63,6 +69,7 @@ test("a new reward needs the choice; \"Promo code\" sends redeemMethod code and 
   expect(engagementApi.createReward).not.toHaveBeenCalled();
 
   fireEvent.change(method, { target: { value: "code" } });
+  await pickBrand(dialog);
   fireEvent.click(within(dialog).getByRole("button", { name: "create reward" }));
   await waitFor(() => expect(engagementApi.createReward).toHaveBeenCalled());
   const sent = engagementApi.createReward.mock.calls[0][0];
