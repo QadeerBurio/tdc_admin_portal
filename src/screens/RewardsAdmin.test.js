@@ -83,6 +83,7 @@ test("per-user limit: 0 is refused in the form; \"unlimited per student\" sends 
   fireEvent.click((await screen.findAllByRole("button", { name: /new reward|create reward/ }))[0]);
   const dialog = await screen.findByRole("dialog");
   fireEvent.change(within(dialog).getByLabelText("title"), { target: { value: "free coffee" } });
+  fireEvent.change(within(dialog).getByLabelText(/Reward type/), { target: { value: "campaign" } });
   fireEvent.change(within(dialog).getByLabelText(/Redeems by/), { target: { value: "code" } });
   await pickBrand(dialog);
   const limit = within(dialog).getByLabelText(/per-user limit/);

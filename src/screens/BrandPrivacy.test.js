@@ -100,6 +100,7 @@ describe("rewards: brands are required for new rewards", () => {
     const scope = within(dialog).getByLabelText(/Brand access/);
     expect([...scope.options].map((o) => o.textContent)).toEqual(["Selected brands"]);
     fireEvent.change(within(dialog).getByLabelText("title"), { target: { value: "free coffee" } });
+    fireEvent.change(within(dialog).getByLabelText(/Reward type/), { target: { value: "campaign" } });
     fireEvent.change(within(dialog).getByLabelText(/Redeems by/), { target: { value: "code" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "create reward" }));
     expect(await screen.findByText("Select at least one brand.")).toBeTruthy();

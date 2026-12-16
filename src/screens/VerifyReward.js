@@ -293,7 +293,7 @@ const VerifyReward = () => {
             <div className="vr-qr-option vr-qr-primary">
               <Ico kind="qr" tone="yellow" size={34} />
               <h3>Student scans your QR</h3>
-              <p>They open My rewards, select their voucher, and tap Scan brand counter QR. Review the voucher here before confirming.</p>
+              <p>They open My rewards, select their reward, and tap Scan brand counter QR. Review it here before confirming. Rewards that redeem by promo code can be typed in instead.</p>
               <Button type="button" onClick={() => setShowCounter(true)} disabled={loading || actionLoading}>Show counter QR</Button>
             </div>
             <details className="vr-legacy" open={code ? true : undefined}>
@@ -441,7 +441,8 @@ const VerifyReward = () => {
             <h2 id="vr-help-title">At the counter</h2>
             <ol>
               <li>Ask the student to open <strong>Rewards / My rewards</strong> in the tdc app.</li>
-              <li>Check the code and review the reward details. Enter the original bill for a discount reward.</li>
+              <li>Show your counter QR for the student to scan, or type the code they show you: each reward says how it redeems. Either way you get the same review.</li>
+              <li>Review the reward details and enter the original bill for a discount reward.</li>
               <li>Give the reward, then select <strong>Mark as used</strong>.</li>
             </ol>
           </aside>

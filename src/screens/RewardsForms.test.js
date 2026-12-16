@@ -64,6 +64,7 @@ describe("reward form", () => {
     engagementApi.listRewards.mockResolvedValue([]);
     render(<RewardsAdmin />);
     const dialog = await openNew();
+    fireEvent.change(within(dialog).getByLabelText(/Reward type/), { target: { value: "voucher" } });
     fireEvent.change(within(dialog).getByLabelText(/Redeems by/), { target: { value: "qr" } });
     fireEvent.change(within(dialog).getByLabelText("Reward benefit"), { target: { value: "percent" } });
     expect(within(dialog).queryByLabelText("Eligible gender")).toBeNull();
@@ -98,6 +99,7 @@ describe("reward form", () => {
     engagementApi.listRewards.mockResolvedValue([]);
     render(<RewardsAdmin />);
     const dialog = await openNew();
+    fireEvent.change(within(dialog).getByLabelText(/Reward type/), { target: { value: "voucher" } });
     fireEvent.change(within(dialog).getByLabelText(/Redeems by/), { target: { value: "qr" } });
     fireEvent.change(within(dialog).getByLabelText("Total voucher stock"), { target: { value: "10" } });
     fireEvent.change(within(dialog).getByLabelText("Claim window opens"), { target: { value: "2030-01-10T10:00" } });
