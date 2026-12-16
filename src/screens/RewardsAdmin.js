@@ -89,6 +89,7 @@ export default function RewardsAdmin() {
     getQty: 1,
     stock: '',
     perUserLimit: 1,
+    perUserUnlimited: false,
     validDays: 30,
     kind: 'promo_code',
     active: true,
@@ -192,7 +193,9 @@ export default function RewardsAdmin() {
       legacyMaxBillAmount: r.benefit?.maxBillAmount ?? null,
       benefitItem: r.benefit?.item || '',
       stock: r.stock ?? '',
-      perUserLimit: r.perUserLimit ?? 1,
+      // 0 = no limit per student (saved through the "unlimited" box; a typed 0 is refused)
+      perUserLimit: r.perUserLimit || 1,
+      perUserUnlimited: r.perUserLimit === 0,
       validDays: r.validDays ?? 30,
       kind: r.kind || 'promo_code',
       active: r.active !== false,
@@ -281,6 +284,10 @@ export default function RewardsAdmin() {
     if (missingTarget) return toast('Select at least one student, university, city or gender.', 'bad');
     if (form.brandScope === 'selected' && !form.brands.length) return toast('Select at least one brand.', 'bad');
     if (form.redemptionMode === 'per_brand' && (form.brandScope !== 'selected' || form.brands.length < 2)) return toast('Select at least two brands for one redemption per brand.', 'bad');
+    const perUserLimit = Number(form.perUserLimit);
+    if (form.redemptionMode !== 'per_brand' && !form.perUserUnlimited && (!Number.isSafeInteger(perUserLimit) || perUserLimit < 1)) {
+      return toast('Enter a per-user limit of at least 1, or tick "unlimited per student".', 'bad');
+    }
     const hasBillLimit = form.benefitKind === 'percent' && form.minBillAmount !== '';
     const minBillAmount = Number(form.minBillAmount);
     const hasMaxDiscount = cappedKinds.includes(form.benefitKind) && form.maxDiscountAmount !== '';
@@ -365,7 +372,7 @@ export default function RewardsAdmin() {
       benefit,
       audience,
       stock: form.stock === '' ? null : Number(form.stock),
-      perUserLimit: form.redemptionMode === 'per_brand' ? 1 : Number(form.perUserLimit || 1),
+      perUserLimit: form.redemptionMode === 'per_brand' ? 1 : form.perUserUnlimited ? null : perUserLimit,
       redemptionMode: form.redemptionMode,
       brandTerms,
       ...(voucher ? { voucher } : {}),
@@ -400,8 +407,8 @@ export default function RewardsAdmin() {
     try {
       await engagementApi.toggleReward(r._id, !r.active);
       load();
-    } catch {
-      toast('failed');
+    } catch (e) {
+      toast(e?.response?.data?.message || 'Could not change the reward.', 'bad');
     } finally {
       setBusyId(null);
     }
@@ -413,8 +420,20 @@ export default function RewardsAdmin() {
     try {
       await engagementApi.deleteReward(r._id);
       load();
-    } catch {
-      toast('failed');
+    } catch (e) {
+      const data = e?.response?.data;
+      // students still hold active codes: deleting is blocked, pausing keeps their codes working
+      if (data?.code === 'REWARD_HAS_ACTIVE_CODES') {
+        if (r.active && await confirmDialog(data.message, { title: "this reward can't be deleted", confirmLabel: 'pause it', cancelLabel: 'keep it active', danger: false })) {
+          try {
+            await engagementApi.toggleReward(r._id, false);
+            toast('Paused. No new claims; students keep their codes.', 'ok');
+            load();
+          } catch (err) {
+            toast(err?.response?.data?.message || 'Could not pause the reward.', 'bad');
+          }
+        } else if (!r.active) toast(data.message, 'bad');
+      } else toast(data?.message || 'Could not delete the reward.', 'bad');
     } finally {
       setBusyId(null);
     }
@@ -844,8 +863,12 @@ export default function RewardsAdmin() {
           {!form.voucherType && <Field label="remaining stock (empty = ∞)" htmlFor="rw-stock">
             <Input id="rw-stock" type="number" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} />
           </Field>}
-          <Field label="per-user limit" htmlFor="rw-limit">
-            <Input id="rw-limit" type="number" disabled={form.redemptionMode === 'per_brand'} value={form.redemptionMode === 'per_brand' ? 1 : form.perUserLimit} onChange={(e) => setForm({ ...form, perUserLimit: e.target.value })} />
+          <Field label="per-user limit" htmlFor="rw-limit" hint={form.redemptionMode === 'per_brand' ? 'One use at each selected brand.' : 'At least 1.'}>
+            <Input id="rw-limit" type="number" min={1} step={1} disabled={form.redemptionMode === 'per_brand' || form.perUserUnlimited}
+              value={form.redemptionMode === 'per_brand' ? 1 : form.perUserLimit} onChange={(e) => setForm({ ...form, perUserLimit: e.target.value })} />
+            {form.redemptionMode !== 'per_brand' && (
+              <Checkbox checked={form.perUserUnlimited} onChange={(e) => setForm({ ...form, perUserUnlimited: e.target.checked })} label="unlimited per student" />
+            )}
           </Field>
           {form.voucherType && (!editing || editing.voucher?.version === 2) && (
             <Field label="Validity in hours after claim" htmlFor="rw-valid-hours" hint="Optional. Enter 6 for a six-hour voucher. Leave blank to use days.">
@@ -963,7 +986,7 @@ const RewardCard = ({
             ? `${stockLeft} left`
             : 'sold out'}
         </Pill>
-        <Pill tone="sand">{r.redemptionMode === 'per_brand' ? '1 use per brand' : `limit ${r.perUserLimit}/user`}</Pill>
+        <Pill tone="sand">{r.redemptionMode === 'per_brand' ? '1 use per brand' : r.perUserLimit === 0 ? 'no limit per student' : `limit ${r.perUserLimit}/user`}</Pill>
         {r.voucher && <Pill tone="sand">{r.stats?.stockLeft ?? 0} of {r.voucher.totalStock} vouchers left</Pill>}
         <Pill tone="sand">{r.voucher?.validHours ? `${r.voucher.validHours}h` : `${r.validDays}d`} valid</Pill>
         <Pill tone={r.active ? 'yellow' : 'sand'} dot>{r.active ? 'active' : 'inactive'}</Pill>

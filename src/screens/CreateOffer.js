@@ -42,6 +42,9 @@ const DEFAULT_REDEMPTION_INSTRUCTIONS = `1. Open the TDC App and navigate to the
 6. The store staff will verify your eligibility for the offer.
 7. Once verified, the discount will be applied, and you can redeem the offer successfully.`;
 
+// today in Karachi as YYYY-MM-DD: an offer runs until the end of its "valid until" day, Karachi time
+const karachiToday = () => new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10);
+
 const PERCENTS = [15, 20, 25, 30, 35, 40, 45, 50, 60];
 
 export default function CreateOffer() {
@@ -115,6 +118,14 @@ export default function CreateOffer() {
       return toast("Discount must be between 15% and 60%");
     }
     
+    // an offer needs a way to redeem it (the server refuses one without): in-store = QR at the counter, online = promo code
+    if (!form.isInStore && !form.isOnline) {
+      return toast("Choose how students redeem this offer: in-store, online, or both.");
+    }
+    if (form.validUntil && form.validUntil < karachiToday()) {
+      return toast("The end date has already passed. Choose today or a later day.");
+    }
+
     if (!image) {
       return toast("Please upload an offer image");
     }
@@ -246,8 +257,8 @@ export default function CreateOffer() {
                 {CATEGORIES.map((cat) => <option key={cat} value={cat}>{cat}</option>)}
               </Select>
             </Field>
-            <Field label="valid until" htmlFor="co-until">
-              <DateInput id="co-until" value={form.validUntil} onChange={(e) => setForm({ ...form, validUntil: e.target.value })} />
+            <Field label="valid until" htmlFor="co-until" hint="optional. after this day ends (Karachi time) the offer is hidden from students.">
+              <DateInput id="co-until" min={karachiToday()} value={form.validUntil} onChange={(e) => setForm({ ...form, validUntil: e.target.value })} />
             </Field>
           </div>
 
