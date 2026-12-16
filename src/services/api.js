@@ -159,6 +159,8 @@ export const engagementApi = {
   // ─── Rewards (admin) ───
 listVoucherGroups: () => api.get('/admin/engagement/voucher-groups').then(r => r.data),
 createVoucherGroup: (payload) => api.post('/admin/engagement/voucher-groups', payload).then(r => r.data),
+updateVoucherGroup: (id, payload) => api.put(`/admin/engagement/voucher-groups/${id}`, payload).then(r => r.data),
+deleteVoucherGroup: (id) => api.delete(`/admin/engagement/voucher-groups/${id}`).then(r => r.data),
 listVoucherCampaigns: () => api.get('/admin/engagement/voucher-campaigns').then(r => r.data),
 createVoucherCampaign: (payload) => api.post('/admin/engagement/voucher-campaigns', payload).then(r => r.data),
 reviewVoucherCampaign: (id, action) => api.post(`/admin/engagement/voucher-campaigns/${id}/review`, { action }).then(r => r.data),

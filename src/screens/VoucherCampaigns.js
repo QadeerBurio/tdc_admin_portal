@@ -3,10 +3,11 @@ import VoucherReportDetails from "./VoucherReportDetails";
 import Ico from "../portal/Ico";
 import QRCode from "qrcode";
 import { engagementApi } from "../services/api";
-import { Button, Checkbox, Dropdown, Field, Input, Modal, Pill, Select, Textarea, toast } from "../portal/kit";
+import { Button, Checkbox, Dropdown, Field, Input, Modal, Pill, Select, Textarea, toast, confirmDialog } from "../portal/kit";
+import { StepCard } from "./pushUi";
 
 const distributionLabels = {
-  open: "Open claim", promo: "Promo code", event_qr: "Event QR", auto: "Automatic issuance",
+  open: "Open claim", promo: "Unlock code", event_qr: "Event QR", auto: "Automatic issuance",
   draw: "Lucky draw", spin: "Spin to reveal",
 };
 const scopeLabels = { single: "Single voucher", pick_one: "Pick one brand", pass: "Multi-brand pass" };
@@ -20,7 +21,7 @@ function campaignStatus(item, now) {
 }
 
 const empty = { title: "", description: "", scope: "single", distribution: "open", unlockCode: "", triggerKind: "live", triggerValue: "", strategy: "fixed", pool: [], weights: {}, universities: [], groups: [], excludedGroups: [], poolGroups: {},
-  gender: "", match: "all", rules: [], exclusions: [], exclusiveGroup: "", priority: "0", payer: "brand", brandPercent: "50", costPerRedemption: "", internalApproval: false, brandApproval: false, giftable: false, completionPoints: "", repeat: false, uses: "4", unlimited: false, frequency: "week", cooldownDays: "0", drawAt: "", startsAt: "", endsAt: "", issueLimit: "", active: false };
+  gender: "", match: "all", rules: [], exclusions: [], exclusiveGroup: "", priority: "0", payer: "brand", brandPercent: "50", costPerRedemption: "", internalApproval: false, brandApproval: false, giftable: false, completionPoints: "", repeat: false, uses: "4", unlimited: false, frequency: "week", cooldownDays: "0", drawAt: "", startsAt: "", endsAt: "", issueLimit: "", active: true }; // claiming opens at once when nothing needs approving (feat/rewards-forms)
 const ruleTypes = [
   ["verified", "Verified student"], ["current_student", "Current student"], ["alumni", "Alumni"],
   ["app_opens", "App opens"], ["active_days", "Distinct days with an app open"],
@@ -45,6 +46,7 @@ export default function VoucherCampaigns({ vouchers }) {
   const [groups, setGroups] = useState([]);
   const [groupOpen, setGroupOpen] = useState(false);
   const [group, setGroup] = useState(emptyGroup);
+  const [editingGroup, setEditingGroup] = useState(null); // the group being edited (feat/rewards-forms)
   const [studentQuery, setStudentQuery] = useState("");
   const [students, setStudents] = useState([]);
   const [form, setForm] = useState(empty);
@@ -97,7 +99,7 @@ export default function VoucherCampaigns({ vouchers }) {
     setBusy(true);
     try {
       const created = await engagementApi.createVoucherCampaign({
-        title: form.title, description: form.description, scope: form.scope, distribution: form.distribution, unlockCode: form.unlockCode, strategy: form.strategy, active: form.active,
+        title: form.title, description: form.description, scope: form.scope, distribution: form.distribution, unlockCode: form.unlockCode, strategy: form.strategy, active: !form.internalApproval && !form.brandApproval ? form.active : false,
         trigger: form.distribution === "auto" ? {
           kind: form.triggerKind,
           value: ["inactive", "streak", "referral"].includes(form.triggerKind) ? Number(form.triggerValue) : form.triggerValue,
@@ -150,15 +152,48 @@ export default function VoucherCampaigns({ vouchers }) {
     try {
       const audience = group.kind === "manual" ? { students: group.students.map(item => item._id) }
         : group.kind === "rule" ? { universities: group.universities, cities: group.cities, genders: group.gender ? [group.gender] : [] } : {};
-      await engagementApi.createVoucherGroup({ name: group.name, kind: group.kind, csv: group.csv, audience });
+      // an e-mail list being edited keeps its e-mails unless a new list is given
+      const payload = { name: group.name, kind: group.kind, audience, ...(editingGroup && group.kind === "upload" && !group.csv.trim() ? {} : { csv: group.csv }) };
+      if (editingGroup) await engagementApi.updateVoucherGroup(editingGroup._id, payload);
+      else await engagementApi.createVoucherGroup(payload);
       setGroupOpen(false);
+      setEditingGroup(null);
+      toast(editingGroup ? "Group saved. Campaigns using it follow the new members from the next claim." : "Group created.", "ok");
       await load();
     } catch (error) {
-      toast(error?.response?.data?.message || "Could not create the group.", "bad");
+      toast(error?.response?.data?.message || "Could not save the group.", "bad");
     } finally {
       setBusy(false);
     }
   }
+
+  function editGroup(item) {
+    setEditingGroup(item);
+    setGroup({ ...emptyGroup, name: item.name, kind: item.kind, csv: "",
+      universities: (item.audience?.universities || []).map(String), cities: item.audience?.cities || [],
+      gender: (item.audience?.genders || [])[0] || "",
+      students: (item.audience?.students || []).map((id, i) => ({ _id: String(id), name: `saved student ${i + 1}` })) });
+    setStudents([]); setStudentQuery(""); setGroupOpen(true);
+  }
+
+  async function removeGroup(item) {
+    if (!(await confirmDialog(`Delete the group "${item.name}"? This cannot be undone.`))) return;
+    setBusy(true);
+    try {
+      await engagementApi.deleteVoucherGroup(item._id);
+      toast("Group deleted.", "ok");
+      await load();
+    } catch (error) {
+      toast(error?.response?.data?.message || "Could not delete the group.", "bad");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const membersLabel = (item) => item.kind === "upload"
+    ? `${Number(item.members || 0).toLocaleString()} of ${Number(item.listed || 0).toLocaleString()} e-mails joined`
+    : `${Number(item.members || 0).toLocaleString()} member${item.members === 1 ? "" : "s"}`;
+  const kindLabel = { rule: "Saved rules", manual: "Selected students", upload: "E-mail list" };
 
   async function review(item, action) {
     setBusy(true);
@@ -204,7 +239,7 @@ export default function VoucherCampaigns({ vouchers }) {
           </div>
         </div>
         <div className="rw-campaigns-actions">
-          <Button size="sm" variant="secondary" onClick={() => { setGroup(emptyGroup); setStudents([]); setStudentQuery(""); setGroupOpen(true); }}>Create group</Button>
+          <Button size="sm" variant="secondary" onClick={() => { setEditingGroup(null); setGroup(emptyGroup); setStudents([]); setStudentQuery(""); setGroupOpen(true); }}>Create group</Button>
           <Button size="sm" icon="plus" onClick={() => { setForm(empty); setStudents([]); setStudentQuery(""); setOpen(true); }}>Create campaign</Button>
         </div>
       </header>
@@ -238,6 +273,7 @@ export default function VoucherCampaigns({ vouchers }) {
               <div className="rw-campaign-card-head">
                 <h3>{item.title}</h3>
                 <Pill tone={tone}>{status}</Pill>
+                {(internalPending || brandPending) && <Pill tone="orange">Needs approval</Pill>}
               </div>
               <p className="rw-campaign-meta">{distributionLabels[item.distribution || "open"]} &middot; {scopeLabels[item.scope || "single"]}</p>
               {(item.startsAt || item.endsAt) && <p className="rw-campaign-meta">
@@ -253,6 +289,9 @@ export default function VoucherCampaigns({ vouchers }) {
                 {approval.internalRequired && <Pill tone={internalPending ? "yellow" : "green"}>Internal {approval.internalState}</Pill>}
                 {approval.brandRequired && <Pill tone={brandPending ? "yellow" : "green"}>{brandsApproved}/{brandsRequired} brands approved</Pill>}
               </div>}
+              {(internalPending || brandPending) && <p className="rw-campaign-meta" data-testid="approval-explainer">
+                Waiting for {[internalPending && "a second admin to approve", brandPending && `${brandsRequired - brandsApproved} brand${brandsRequired - brandsApproved === 1 ? "" : "s"} to approve in their portal`].filter(Boolean).join(" and ")}. Students can't claim it yet.
+              </p>}
               <div className="rw-campaigns-actions rw-campaign-card-actions">
                 {internalPending && (
                   <Button size="sm" variant="secondary" disabled={busy} onClick={() => review(item, approval.internalState === "draft" ? "submit" : "approve")}>
@@ -267,9 +306,29 @@ export default function VoucherCampaigns({ vouchers }) {
           );
         })}
       </div>
+      {!!groups.length && (
+        <section className="rw-groups" aria-labelledby="vc-groups-title" data-testid="voucher-groups">
+          <h3 id="vc-groups-title">Voucher groups</h3>
+          <div className="rw-campaigns-grid">
+            {groups.map(item => (
+              <article className="rw-campaign-card" key={item._id}>
+                <div className="rw-campaign-card-head"><h3>{item.name}</h3><Pill tone="sand">{kindLabel[item.kind] || item.kind}</Pill></div>
+                <p className="rw-campaign-meta">{membersLabel(item)}</p>
+                <p className="rw-campaign-meta">{item.usedBy?.length ? `Used by ${item.usedBy.length} campaign${item.usedBy.length === 1 ? "" : "s"}` : "Not used by any campaign"}</p>
+                <div className="rw-campaigns-actions rw-campaign-card-actions">
+                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => editGroup(item)} aria-label={`edit ${item.name}`}>Edit</Button>
+                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => removeGroup(item)} aria-label={`delete ${item.name}`}
+                    title={item.usedBy?.length ? "Remove it from its campaigns first" : undefined}>Delete</Button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
       {open && (
         <Modal open title="Create voucher campaign" onClose={() => setOpen(false)}
           footer={<Button onClick={save} loading={busy}>Save campaign</Button>}>
+          <StepCard n={1} title="campaign" id="vc-step-campaign" done={!!form.title.trim()}>
           <Field label="Campaign title" htmlFor="vc-title">
             <Input id="vc-title" value={form.title} maxLength={120} onChange={event => set("title", event.target.value)} />
           </Field>
@@ -279,7 +338,7 @@ export default function VoucherCampaigns({ vouchers }) {
           <Field label="How students unlock the campaign" htmlFor="vc-distribution">
             <Select id="vc-distribution" value={form.distribution} onChange={event => setForm({ ...form, distribution: event.target.value, strategy: event.target.value === "spin" ? "weighted" : ["auto", "draw"].includes(event.target.value) && form.strategy === "choose" ? "fixed" : form.strategy, scope: event.target.value === "spin" ? "single" : form.scope })}>
               <option value="open">Open to eligible students</option>
-              <option value="promo">Promo code</option>
+              <option value="promo">Unlock code (students type it)</option>
               <option value="event_qr">Event QR</option>
               <option value="auto">Issue automatically</option>
               <option value="draw">Lucky draw</option>
@@ -313,11 +372,13 @@ export default function VoucherCampaigns({ vouchers }) {
             </>
           )}
           {["promo", "event_qr"].includes(form.distribution) && (
-            <Field label="Campaign code" htmlFor="vc-unlock" hint="6?40 letters, numbers or hyphens. Keep a copy before saving.">
+            <Field label="Unlock code" htmlFor="vc-unlock" hint="6–40 letters, numbers or hyphens. Students type it to unlock the campaign. Keep a copy before saving.">
               <Input id="vc-unlock" value={form.unlockCode} maxLength={40} autoComplete="off" onChange={event => set("unlockCode", event.target.value)} />
             </Field>
           )}
           {form.distribution === "event_qr" && <p className="k-hint">The student claim QR is generated after saving. Students scan it from Rewards in the app.</p>}
+          </StepCard>
+          <StepCard n={2} title="vouchers" id="vc-step-vouchers" done={form.pool.length > 0}>
           <Field label="Voucher scope" htmlFor="vc-scope">
             <Select id="vc-scope" value={form.scope} onChange={event => setForm({ ...form, scope: event.target.value, pool: [], strategy: "fixed" })}>
               <option value="single">Single voucher</option>
@@ -371,6 +432,8 @@ export default function VoucherCampaigns({ vouchers }) {
               </Select>
             </Field>
           ))}
+          </StepCard>
+          <StepCard n={3} title="who can claim" id="vc-step-audience" done={true}>
           <Field label="Excluded groups" htmlFor="vc-excluded-groups" hint="Membership in an excluded group blocks the claim.">
             <Dropdown id="vc-excluded-groups" multiple value={form.excludedGroups} onChange={value => set("excludedGroups", value)}
               options={groups.map(item => ({ value: item._id, label: item.name }))} />
@@ -388,6 +451,25 @@ export default function VoucherCampaigns({ vouchers }) {
               <option value="">All</option><option value="Female">Female only</option><option value="Male">Male only</option>
             </Select>
           </Field>
+          </StepCard>
+          <StepCard n={4} title="when & how many" id="vc-step-limits" done={true}>
+          <div className="rw-two">
+            <Field label="Claim window opens (PKT)" htmlFor="vc-start">
+              <Input id="vc-start" type="datetime-local" value={form.startsAt} onChange={event => set("startsAt", event.target.value)} />
+            </Field>
+            <Field label="Claim window closes (PKT)" htmlFor="vc-end">
+              <Input id="vc-end" type="datetime-local" value={form.endsAt} onChange={event => set("endsAt", event.target.value)} />
+            </Field>
+          </div>
+          {form.distribution === "draw" && <Field label="Draw time (PKT)" htmlFor="vc-draw">
+            <Input id="vc-draw" type="datetime-local" value={form.drawAt} onChange={event => set("drawAt", event.target.value)} />
+          </Field>}
+          <Field label={form.distribution === "draw" ? "Maximum winners" : "Total campaign issue limit"} htmlFor="vc-limit">
+            <Input id="vc-limit" type="number" min={1} value={form.issueLimit} onChange={event => set("issueLimit", event.target.value)} />
+          </Field>
+          </StepCard>
+          <details className="pc-more" data-testid="vc-advanced">
+            <summary>Advanced: extra eligibility rules, exclusions, funding, one-per-student key, gifting</summary>
           <section className="rw-brand-settings" aria-label="Advanced campaign eligibility">
             <Field label="Additional eligibility rules" htmlFor="vc-rule-mode">
               <Select id="vc-rule-mode" value={form.match} onChange={event => set("match", event.target.value)}>
@@ -430,25 +512,11 @@ export default function VoucherCampaigns({ vouchers }) {
             <div className="k-row">{form.exclusions.map(item => <Button size="sm" variant="secondary" key={item._id}
               onClick={() => set("exclusions", form.exclusions.filter(member => member._id !== item._id))}>{item.name} &times;</Button>)}</div>
           </section>
-          <div className="rw-two">
-            <Field label="Claim window opens (PKT)" htmlFor="vc-start">
-              <Input id="vc-start" type="datetime-local" value={form.startsAt} onChange={event => set("startsAt", event.target.value)} />
-            </Field>
-            <Field label="Claim window closes (PKT)" htmlFor="vc-end">
-              <Input id="vc-end" type="datetime-local" value={form.endsAt} onChange={event => set("endsAt", event.target.value)} />
-            </Field>
-          </div>
           {form.scope === "pass" && (
             <Field label="Completion bonus (Crew Points)" htmlFor="vc-bonus" hint="Optional. Awarded after every brand in the pass is used.">
               <Input id="vc-bonus" type="number" min={0} max={10000} value={form.completionPoints} onChange={event => set("completionPoints", event.target.value)} />
             </Field>
           )}
-          {form.distribution === "draw" && <Field label="Draw time (PKT)" htmlFor="vc-draw">
-            <Input id="vc-draw" type="datetime-local" value={form.drawAt} onChange={event => set("drawAt", event.target.value)} />
-          </Field>}
-          <Field label={form.distribution === "draw" ? "Maximum winners" : "Total campaign issue limit"} htmlFor="vc-limit">
-            <Input id="vc-limit" type="number" min={1} value={form.issueLimit} onChange={event => set("issueLimit", event.target.value)} />
-          </Field>
           <div className="rw-two">
             <Field label="Funded by" htmlFor="vc-payer">
               <Select id="vc-payer" value={form.payer} onChange={event => set("payer", event.target.value)}>
@@ -463,7 +531,7 @@ export default function VoucherCampaigns({ vouchers }) {
             </Field>}
           </div>
           <div className="rw-two">
-            <Field label="Mutually exclusive group" htmlFor="vc-exclusive-group" hint="Campaigns with the same group ID allow one claim in total per student.">
+            <Field label="One-per-student key" htmlFor="vc-exclusive-group" hint="Students get only one campaign with this key. Give the same key to campaigns a student should choose between.">
               <Input id="vc-exclusive-group" value={form.exclusiveGroup} maxLength={48} onChange={event => set("exclusiveGroup", event.target.value)} />
             </Field>
             <Field label="Priority for open campaigns" htmlFor="vc-priority" hint="A higher eligible priority in the same group takes precedence.">
@@ -472,9 +540,18 @@ export default function VoucherCampaigns({ vouchers }) {
           </div>
           <Checkbox label="Allow one gift transfer to an eligible student" checked={form.giftable} onChange={event => set("giftable", event.target.checked)} />
           <p className="k-hint">A recipient must verify the invited email and meet the campaign rules. Gifts do not earn referral credit.</p>
-          <Checkbox label="Require a second admin to approve" checked={form.internalApproval} onChange={event => set("internalApproval", event.target.checked)} />
-          <Checkbox label="Require approval from every participating brand" checked={form.brandApproval} onChange={event => set("brandApproval", event.target.checked)} />
-          <Checkbox label="Enable claiming when no approvals are required" checked={form.active} onChange={event => set("active", event.target.checked)} />
+          </details>
+          <StepCard n={5} title="approval & launch" id="vc-step-launch" done={true}>
+            <Checkbox label="Require a second admin to approve" checked={form.internalApproval} onChange={event => set("internalApproval", event.target.checked)} />
+            <p className="k-hint">Another admin reviews the campaign before any student can claim it.</p>
+            <Checkbox label="Require approval from every participating brand" checked={form.brandApproval} onChange={event => set("brandApproval", event.target.checked)} />
+            <p className="k-hint">Each brand in the voucher pool approves it in its own portal.</p>
+            {!form.internalApproval && !form.brandApproval ? (
+              <Checkbox label="Open for claiming now (no approvals needed)" checked={form.active} onChange={event => set("active", event.target.checked)} />
+            ) : (
+              <div className="k-note warn" role="note">Claiming opens once every approval is in. Until then students can't see or claim it.</div>
+            )}
+          </StepCard>
         </Modal>
       )}
       {eventQr && (
@@ -525,11 +602,11 @@ export default function VoucherCampaigns({ vouchers }) {
         </Modal>
       )}
       {groupOpen && (
-        <Modal open title="Create voucher group" onClose={() => setGroupOpen(false)}
+        <Modal open title={editingGroup ? "Edit voucher group" : "Create voucher group"} onClose={() => { setGroupOpen(false); setEditingGroup(null); }}
           footer={<Button onClick={saveGroup} loading={busy}>Save group</Button>}>
           <Field label="Group name" htmlFor="vg-name"><Input id="vg-name" value={group.name} maxLength={100} onChange={event => setGroupField("name", event.target.value)} /></Field>
           <Field label="Membership" htmlFor="vg-kind">
-            <Select id="vg-kind" value={group.kind} onChange={event => setGroupField("kind", event.target.value)}>
+            <Select id="vg-kind" value={group.kind} disabled={!!editingGroup} onChange={event => setGroupField("kind", event.target.value)}>
               <option value="rule">Saved rules</option><option value="manual">Selected students</option><option value="upload">Email CSV</option>
             </Select>
           </Field>
@@ -544,7 +621,7 @@ export default function VoucherCampaigns({ vouchers }) {
                   onChange={id => { const item = students.find(member => member._id === id); if (item) setGroupField("students", [...group.students, item]); }} />
               </Field>
               <div className="k-row">{group.students.map(item => <Button size="sm" variant="secondary" key={item._id}
-                onClick={() => setGroupField("students", group.students.filter(member => member._id !== item._id))}>{item.name} ?</Button>)}</div>
+                onClick={() => setGroupField("students", group.students.filter(member => member._id !== item._id))} aria-label={`remove ${item.name}`}>{item.name} &times;</Button>)}</div>
             </>
           )}
           {group.kind === "upload" && (
@@ -557,7 +634,7 @@ export default function VoucherCampaigns({ vouchers }) {
                   try { setGroupField("csv", await file.text()); } catch { toast("Could not read the CSV.", "bad"); }
                 }} />
               </Field>
-              <Field label="Email list" htmlFor="vg-emails"><Textarea id="vg-emails" value={group.csv} onChange={event => setGroupField("csv", event.target.value)} /></Field>
+              <Field label="Email list" htmlFor="vg-emails" hint={editingGroup ? `Leave empty to keep the current ${Number(editingGroup.listed || 0).toLocaleString()} e-mails.` : undefined}><Textarea id="vg-emails" value={group.csv} onChange={event => setGroupField("csv", event.target.value)} /></Field>
             </>
           )}
           {group.kind === "rule" && (
