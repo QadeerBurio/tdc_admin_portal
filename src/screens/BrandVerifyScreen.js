@@ -305,7 +305,6 @@ const BrandVerifyScreen = () => {
             <h3 className="bp-sub">Student Information</h3>
             <Facts rows={[
               ['name', verificationResult.student.name],
-              ['email', verificationResult.student.email],
               ['university', verificationResult.student.university],
             ]} />
             <h3 className="bp-sub">Offer Details</h3>
