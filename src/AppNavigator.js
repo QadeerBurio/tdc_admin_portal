@@ -42,6 +42,7 @@ const Home = lazy(() => import("./screens/Home"));
 const ClaimedUsers = lazy(() => import("./screens/ClaimedUsers"));
 const VerifyClaim = lazy(() => import("./screens/VerifyClaim"));
 const SavingsHistory = lazy(() => import("./screens/SavingsHistory"));
+const BrandRevenue = lazy(() => import("./screens/BrandRevenue")); // feat/brand-revenue
 const CreateOffer = lazy(() => import("./screens/CreateOffer"));
 const BrandVerifyScreen = lazy(() => import("./screens/BrandVerifyScreen"));
 const Branches = lazy(() => import("./screens/Branches"));
@@ -298,6 +299,7 @@ export default function AppNavigator() {
         <Route path="/claimedUsers" element={<ClaimedUsers />} />
         <Route path="/verifyclaim" element={<VerifyClaim />} />
         <Route path="/savinghistory" element={<SavingsHistory />} />
+        <Route path="/revenue" element={<BrandRevenue />} />
         <Route path="/BrandVerifyScreen" element={<BrandVerifyScreen />} />
         <Route path="/Branches" element={<Branches />} />
         <Route path="/loyalty" element={<BrandLoyalty />} />

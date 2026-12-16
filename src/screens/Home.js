@@ -18,6 +18,7 @@ import "./styles/BrandPortal.css";
 import { API_ORIGIN } from "../config/api";
 import useFlagsMe from "../portal/useFlagsMe";
 import { offerRedeemsBy } from "../portal/redeemMethod";
+import { revenueApi } from "../portal/revenueApi";
 
 // path -> menu item (create offer sits under discounts, claimed users under redemptions)
 const NAV_FOR_PATH = {
@@ -157,10 +158,9 @@ export default function Home() {
         }
       );
 
-      const revenue = savingRes.data.reduce(
-        (acc, curr) => acc + (curr.bill - curr.saved),
-        0
-      );
+      // revenue from tdc: the shared server total (feat/brand-revenue), every source, all time; the same number as the
+      // Revenue page and the admin's view of this brand. The offers list above still gives the redemption count.
+      const revenue = await revenueApi.mine({ period: "all", pageSize: 1 }).then((d) => d?.totals?.revenue || 0).catch(() => 0);
 
       setLeads(Array.isArray(leadRes.data) ? leadRes.data : []);
       setSavings(Array.isArray(savingRes.data) ? savingRes.data : []);
@@ -283,6 +283,7 @@ const timeAgo = (d) => {
 
 export function BrandDashboard() {
   const { stats, leads, offers, loading, brandName } = useOutletContext();
+  const navigate = useNavigate(); // the revenue tile opens the Revenue page (feat/brand-revenue)
 
   if (loading) return <div className="tdcp k-page"><PageLoading label="loading your dashboard…" /></div>;
 
@@ -311,7 +312,7 @@ export function BrandDashboard() {
       <div className="k-stats">
         <StatCard label="total claims" value={stats.totalLeads.toLocaleString()} sub="students who saved your discount" icon="tag" tone="red" />
         <StatCard label="redemptions" value={stats.completedRedemptions.toLocaleString()} sub="completed at your counter" icon="check" tone="green" />
-        <StatCard label="revenue from tdc" value={rs(stats.totalRevenue)} sub="from bills" icon="coin" tone="orange" />
+        <StatCard label="revenue from tdc" value={rs(stats.totalRevenue)} sub="paid by students, all time" icon="coin" tone="orange" onClick={() => navigate("/revenue")} />
       </div>
 
       <div className="br-dash-grid">
