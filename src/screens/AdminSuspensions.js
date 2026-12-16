@@ -148,7 +148,8 @@ export default function AdminSuspensions() {
   const [tab, setTab] = useState("accounts");
   const [counts, setCounts] = useState(null);
   const [refresh, setRefresh] = useState(0);
-  const onCounts = useCallback((d) => setCounts({ total: d.total, appeals: d.appealsWaiting }), []);
+  // "suspended now" is everyone, whatever the filters (fix/suspension-check: it showed the filtered count)
+  const onCounts = useCallback((d) => setCounts({ total: d.allTotal ?? d.total, appeals: d.appealsWaiting }), []);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
       <PageHeader title="suspended accounts" sub="students, brands and employers suspended now, and their appeals. times are Karachi time." />
