@@ -7,7 +7,7 @@ import React from "react";
 beforeAll(() => { window.scrollTo = () => {}; });
 import { render, screen, within } from "@testing-library/react";
 
-jest.mock("react-router-dom", () => ({ Link: ({ to, children, ...rest }) => <a href={to} {...rest}>{children}</a>, NavLink: ({ to, children }) => <a href={to}>{children}</a>, useNavigate: () => jest.fn(), useLocation: () => ({ pathname: "/" }) }), { virtual: true });
+jest.mock("react-router-dom", () => ({ Link: ({ to, children, ...rest }) => <a href={to} {...rest}>{children}</a>, NavLink: ({ to, children }) => <a href={to}>{children}</a>, useNavigate: () => jest.fn(), useLocation: () => ({ pathname: "/" }) }));
 jest.mock("./useOffers", () => ({ useOffers: () => ({ brands: [], loading: false, live: false }) }));
 // eslint-disable-next-line import/first
 import { FeaturedIn, PRESS, PARTNERS, pieceLine, logoPath } from "./site";

@@ -7,7 +7,7 @@ import InviteRedirect from "./InviteRedirect";
 
 // jest can't load react-router v7's package exports in this setup (as in PortalNav.test.js): the two hooks it uses
 const mockRoute = { params: {}, search: "" };
-jest.mock("react-router-dom", () => ({ useParams: () => mockRoute.params, useLocation: () => ({ search: mockRoute.search }) }), { virtual: true });
+jest.mock("react-router-dom", () => ({ useParams: () => mockRoute.params, useLocation: () => ({ search: mockRoute.search }) }));
 
 const HTML = fs.readFileSync(path.join(__dirname, "..", "..", "public", "i", "index.html"), "utf8");
 const body = HTML.slice(HTML.indexOf("<body>") + 6, HTML.indexOf("<script>"));

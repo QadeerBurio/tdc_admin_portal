@@ -9,7 +9,7 @@ import SignUp from "./SignUp";
 import SignIn from "./SignIn";
 
 const mockNavigate = jest.fn();
-jest.mock("react-router-dom", () => ({ useNavigate: () => mockNavigate, useLocation: () => ({ search: "" }), Link: ({ to, children, ...p }) => require("react").createElement("a", { href: to, ...p }, children) }), { virtual: true });
+jest.mock("react-router-dom", () => ({ useNavigate: () => mockNavigate, useLocation: () => ({ search: "" }), Link: ({ to, children, ...p }) => require("react").createElement("a", { href: to, ...p }, children) }));
 jest.mock("axios", () => ({ __esModule: true, default: { post: jest.fn(), get: jest.fn(), defaults: { headers: { common: {} } } } }));
 jest.mock("../services/api", () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn() } }));
 jest.mock("../web/site", () => ({ Logo: () => null, LINKS: { getApp: "#", hello: "x@y" }, pageTitle: (t) => t, IconTile: () => null, ICONS: new Proxy({}, { get: () => "M0 0" }) }));

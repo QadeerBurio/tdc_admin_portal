@@ -22,12 +22,12 @@ jest.mock("react-router-dom", () => {
     return hit ? hit.props.element : null;
   };
   return { Routes, Route, Navigate: ({ to }) => R.createElement("div", { "data-navigate": to }), useNavigate: () => jest.fn(), useLocation: () => ({ pathname: `/event-creator${mockPath ? `/${mockPath}` : ""}`, search: "" }), useParams: () => mockParams, Link: ({ to, children, ...p }) => R.createElement("a", { href: to, ...p }, children) };
-}, { virtual: true });
+});
 jest.mock("../../services/api", () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn(), put: jest.fn(), patch: jest.fn(), delete: jest.fn() } }));
 jest.mock("axios", () => ({ __esModule: true, default: { post: jest.fn(), get: jest.fn(), defaults: { headers: { common: {} } } } }));
 jest.mock("../../portal/UniversitySelect", () => ({ __esModule: true, default: () => null }));
 jest.mock("../../portal/assets/tdc-logo-ink.png", () => "logo.png", { virtual: true });
-jest.mock("html5-qrcode", () => ({ Html5Qrcode: function () { this.start = () => Promise.resolve(); this.stop = () => Promise.resolve(); } }), { virtual: true });
+jest.mock("html5-qrcode", () => ({ Html5Qrcode: function () { this.start = () => Promise.resolve(); this.stop = () => Promise.resolve(); } }));
 
 const ws = (extra = {}) => ({ id: "w1", name: "IBA Debating Society", type: "university_society", city: "Karachi", status: "active", verification: { method: "document", documents: 1 }, ...extra });
 const EV = { draftId: "d1", eventId: "e1", title: "Debate Night", date: "Sat 6 Dec", startAt: "2026-12-06T13:00:00Z", endAt: "2026-12-06T16:00:00Z", status: "approved", open: true, window: { opensAt: "2026-12-06T10:00:00Z", closesAt: "2026-12-06T22:00:00Z" }, checkedIn: 3, registered: 40 };

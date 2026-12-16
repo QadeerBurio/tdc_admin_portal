@@ -62,7 +62,10 @@ const stats = () => screen.getByRole("group", { name: "university counts" });
 describe("stat cards", () => {
   test("four counts, each a button that opens its tab", async () => {
     render(<AdminUniversities />);
-    await screen.findByRole("button", { name: "open the list of approved universities (2)" });
+    // wait on text (cheap), then role queries inside the counts only: a whole-page findByRole re-walks every node on
+    // each poll and, as the first test of the file in a loaded full run, ran out of its 1 s (fix/portalnav-flaky)
+    await screen.findByText("42 students of 50 on an approved university");
+    expect(within(stats()).getByRole("button", { name: "open the list of approved universities (2)" })).toBeInTheDocument();
     // approved 12 + 30 of every linked student (12 + 30 + 6 + 2) = 42 / 50
     expect(within(stats()).getByRole("button", { name: "open every university: 84% of students matched" })).toBeInTheDocument();
     expect(within(stats()).getByText("42 students of 50 on an approved university")).toBeInTheDocument();

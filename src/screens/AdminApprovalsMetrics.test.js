@@ -16,7 +16,13 @@ jest.mock("../services/analyticsApi", () => ({ __esModule: true, default: { admi
 jest.mock("./EngagementMetrics", () => () => <div>engagement page</div>);
 jest.mock("./BusinessAnalytics", () => ({ AdminOverview: () => <div>resume studio and employers</div> }));
 jest.mock("../portal/DeleteAccountDialog", () => () => null);
-jest.mock("react-router-dom", () => ({ useNavigate: () => jest.fn(), Link: ({ children }) => children }), { virtual: true });
+jest.mock("react-router-dom", () => ({ useNavigate: () => jest.fn(), Link: ({ children }) => children }));
+// fix/portalnav-flaky (16 Dec 2026): these tests are CPU-bound (axe-core WCAG scans + role queries in jsdom), measured
+// 0.4–2.7 s each alone and up to 3.8 s in a full run, where Jest starts cpus−1 = 7 workers on this laptop's 4 physical
+// cores; past full runs went over the default 5 s on the first and the drawer test. Role queries are scoped to the
+// table / status tabs (less work); the budget is 15 s, like the other heavy jsdom files (UniversitySelect 30 s,
+// AdminUniversitiesPages 20 s).
+jest.setTimeout(15000);
 
 async function a11y(container) {
   const r = await axe.run(container, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] }, rules: { "color-contrast": { enabled: false } } });
@@ -36,9 +42,12 @@ test("brand approvals: rows with the columns; tab counts; search is debounced an
   const { container } = renderBA();
   expect(await screen.findByText("Pending Perfumes")).toBeInTheDocument();
   expect(brandApprovalApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ status: "pending", sort: "newest", page: 1, limit: 25 }));
-  for (const h of ["brand", "category", "city", "joined", "branches", "offers", "status"]) expect(screen.getByRole("columnheader", { name: h })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: /Pending\s*5/ })).toHaveAttribute("aria-pressed", "true");
-  expect(screen.getByRole("button", { name: /All\s*7/ })).toBeInTheDocument();
+  // role queries scoped to the table and the status tabs: a whole-page getByRole walks every node (slow under load)
+  const heads = within(screen.getByRole("table")).getAllByRole("columnheader").map((th) => th.textContent);
+  for (const h of ["brand", "category", "city", "joined", "branches", "offers", "status"]) expect(heads).toContain(h);
+  const tabs = within(screen.getByRole("group", { name: "status" }));
+  expect(tabs.getByRole("button", { name: /Pending\s*5/ })).toHaveAttribute("aria-pressed", "true");
+  expect(tabs.getByRole("button", { name: /All\s*7/ })).toBeInTheDocument();
   expect(await a11y(container)).toEqual([]);
 
   const calls = brandApprovalApi.list.mock.calls.length;
@@ -84,7 +93,8 @@ test("brand approvals: the drawer shows details, branches, offers, contact and h
     history: [{ id: "h1", action: "brand.request_info", reason: "send your NTN", admin: { id: "a1", name: "Ayesha Admin" }, at: "2026-10-06T05:00:00Z" }, { id: "legacy", action: "brand.reject", reason: "blurry logo", admin: null, at: "2026-09-01T05:00:00Z", legacy: true }],
   });
   renderBA();
-  fireEvent.click(await screen.findByRole("button", { name: "Pending Perfumes" }));
+  await screen.findByText("Pending Perfumes");
+  fireEvent.click(within(screen.getByRole("table")).getByRole("button", { name: "Pending Perfumes" }));
   const drawer = await screen.findByRole("dialog", { name: "Pending Perfumes" });
   const d = within(drawer);
   for (const t of ["business details", "contact", "documents", "branches (1)", "offers (1)", "history"]) expect(await d.findByText(t)).toBeInTheDocument();
@@ -109,7 +119,7 @@ test("brand approvals: the drawer shows details, branches, offers, contact and h
   fireEvent.click(within(dlg).getByRole("button", { name: "reject" }));
   await waitFor(() => expect(brandApprovalApi.setStatus).toHaveBeenCalledWith(BRANDS[0]._id, "rejected", "Logo is unreadable"));
   // the list refreshes in place: the tab count follows
-  expect(await screen.findByRole("button", { name: /Pending\s*4/ })).toBeInTheDocument();
+  expect(await within(screen.getByRole("group", { name: "status" })).findByRole("button", { name: /Pending\s*4/ })).toBeInTheDocument();
 });
 
 test("brand approvals: request info needs a reason and notifies; approve needs none", async () => {

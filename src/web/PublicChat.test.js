@@ -1,6 +1,6 @@
 ﻿import { answerPublicChat } from "./PublicChat";
 
-jest.mock("react-router-dom", () => ({ Link: "a" }), { virtual: true });
+jest.mock("react-router-dom", () => ({ Link: "a" }));
 
 test("distinguishes student discount questions from brand offer setup", () => {
   const browse = answerPublicChat("How do I find brands and discounts?");

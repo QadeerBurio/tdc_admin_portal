@@ -18,7 +18,7 @@ jest.mock("../services/api", () => ({
   crewPublicApi: { verify: jest.fn(), config: jest.fn() },
 }));
 let mockId = "64b000000000000000000001";
-jest.mock("react-router-dom", () => ({ useParams: () => ({ id: mockId }), Link: ({ children }) => children }), { virtual: true });
+jest.mock("react-router-dom", () => ({ useParams: () => ({ id: mockId }), Link: ({ children }) => children }));
 jest.mock("../web/site", () => ({
   WebNav: () => null, WebFooter: () => null, IconTile: () => null, ICONS: {},
   pageTitle: (n) => `tdc. ${n}`,

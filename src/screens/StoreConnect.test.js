@@ -12,7 +12,7 @@ import { nodeSample, phpSample, curlSample, postmanCollection } from "../portal/
 
 // react-router 7 doesn't load under CRA's jest: the page only reads the query string
 let mockSearch = "";
-jest.mock("react-router-dom", () => ({ useLocation: () => ({ pathname: "/store-connect", search: mockSearch }) }), { virtual: true });
+jest.mock("react-router-dom", () => ({ useLocation: () => ({ pathname: "/store-connect", search: mockSearch }) }));
 jest.mock("../services/storeConnectApi", () => {
   const brand = { status: jest.fn(), startShopify: jest.fn(), startWoo: jest.fn(), startPlugin: jest.fn(), pluginZip: jest.fn(), startCustom: jest.fn(), rotate: jest.fn(), testEvent: jest.fn(), events: jest.fn(), codes: jest.fn(), retryCode: jest.fn(), analytics: jest.fn(), disconnect: jest.fn() };
   const admin = { list: jest.fn(), events: jest.fn(), disconnect: jest.fn(), available: jest.fn() };

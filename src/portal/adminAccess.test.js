@@ -10,7 +10,7 @@ import P from "./adminPermissions";
 import NoAccess from "./NoAccess";
 
 jest.mock("../services/api", () => ({ __esModule: true, default: { get: jest.fn() } }));
-jest.mock("react-router-dom", () => ({}), { virtual: true });
+jest.mock("react-router-dom", () => ({}));
 
 function Probe() {
   const a = useAdminAccess(true);

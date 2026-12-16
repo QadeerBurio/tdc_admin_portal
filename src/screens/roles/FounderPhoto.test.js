@@ -5,7 +5,7 @@ import fs from "fs";
 import path from "path";
 import { render, screen } from "@testing-library/react";
 
-jest.mock("react-router-dom", () => ({ Link: ({ to, children, ...rest }) => <a href={to} {...rest}>{children}</a>, NavLink: ({ to, children }) => <a href={to}>{children}</a>, useNavigate: () => jest.fn(), useLocation: () => ({ pathname: "/founder" }) }), { virtual: true });
+jest.mock("react-router-dom", () => ({ Link: ({ to, children, ...rest }) => <a href={to} {...rest}>{children}</a>, NavLink: ({ to, children }) => <a href={to}>{children}</a>, useNavigate: () => jest.fn(), useLocation: () => ({ pathname: "/founder" }) }));
 // eslint-disable-next-line import/first
 import Founder from "./Founder";
 

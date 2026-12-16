@@ -9,7 +9,7 @@ import { engagementApi } from "../services/api";
 
 jest.mock("../services/api", () => ({ __esModule: true, default: {}, engagementApi: { metrics: jest.fn(), drilldown: jest.fn() } }));
 jest.mock("axios");
-jest.mock("react-router-dom", () => ({ useNavigate: () => jest.fn(), Link: ({ children }) => children }), { virtual: true });
+jest.mock("react-router-dom", () => ({ useNavigate: () => jest.fn(), Link: ({ children }) => children }));
 
 const ENGAGEMENT = {
   range: { weeks: 8, fromDay: "2026-09-25", toDay: "2026-11-19", timeZone: "Asia/Karachi" }, exclusions: { test: "test accounts left out (METRICS_TEST_* variables)" },
