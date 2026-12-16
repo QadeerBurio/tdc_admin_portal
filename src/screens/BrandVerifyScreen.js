@@ -226,8 +226,9 @@ const BrandVerifyScreen = () => {
       {stats && (
         <div className="k-stats">
           <StatCard label="Active Codes" value={stats.activeCodes} icon="ticket" tone="orange" />
-          <StatCard label="Used Today" value={stats.usedCodes} icon="check" tone="green" />
-          <StatCard label="Total Savings" value={`Rs. ${stats.totalSavings || 0}`} icon="coin" tone="blue" />
+          {/* fix/revenue-consistency: used codes are all time (this said "today"); the discount is the Revenue page's */}
+          <StatCard label="Codes used" value={stats.usedCodes} sub="all time" icon="check" tone="green" />
+          <StatCard label="Discount given" value={`Rs ${Number(stats.totalSavings || 0).toLocaleString("en-US", { maximumFractionDigits: 2 })}`} sub="all time, as on the Revenue page" icon="coin" tone="blue" />
         </div>
       )}
 

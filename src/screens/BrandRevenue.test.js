@@ -39,7 +39,7 @@ describe("brand Revenue page", () => {
     render(<BrandRevenue />);
     expect(await screen.findByText("Revenue is what students paid you through tdc, after their discount.")).toBeTruthy();
     const cards = await screen.findByTestId("revenue-totals");
-    for (const [label, value] of [["revenue", "Rs 14,700"], ["sales before discount", "Rs 18,800"], ["discount given", "Rs 4,100"], ["transactions", "18"], ["unique students", "3"], ["without a bill", "2"]]) {
+    for (const [label, value] of [["Revenue (paid by students)", "Rs 14,700"], ["Sales before discount", "Rs 18,800"], ["Discount given", "Rs 4,100"], ["Transactions", "18"], ["Students", "3"], ["without a bill", "2"]]) {
       expect(within(cards).getByText(label)).toBeTruthy();
       expect(within(cards).getByText(value)).toBeTruthy();
     }

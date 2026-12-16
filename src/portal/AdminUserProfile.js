@@ -191,10 +191,10 @@ export default function AdminUserProfile({ role, id, onBack }) {
     <>
       <div className="tdcp-grid-small">
         <Stat label="offers" value={fmt(extra.offers?.length)} icon="tag" tone="red" />
-        <Stat label="redeemed" value={fmt(extra.stats?.totalRedemptions)} icon="check" tone="green" />
-        <Stat label="revenue via tdc" value={rs(extra.stats?.totalRevenue)} icon="coin" tone="orange" />
-        <Stat label="students saved" value={rs(extra.stats?.totalSaved)} icon="heart" tone="pink" />
-        <Stat label="unique students" value={fmt(extra.stats?.uniqueStudents)} icon="users" tone="blue" />
+        <Stat label="Transactions" value={fmt(extra.stats?.totalRedemptions)} icon="check" tone="green" />
+        <Stat label="Revenue (paid by students)" value={rs(extra.stats?.totalRevenue)} icon="coin" tone="orange" />
+        <Stat label="Discount given" value={rs(extra.stats?.totalSaved)} icon="heart" tone="pink" />
+        <Stat label="Students" value={fmt(extra.stats?.uniqueStudents)} icon="users" tone="blue" />
       </div>
       <div className="tdcp-grid-2">
         <Card title="brand details" icon="store" tone="red">
