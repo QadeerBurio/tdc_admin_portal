@@ -7,6 +7,7 @@ import Ico from "./Ico";
 import DeleteAccountDialog from "./DeleteAccountDialog";
 import AccountFeatures from "./AccountFeatures";
 import { useAdminCan } from "./adminAccess";
+import { SuspensionCard } from "./AccountSuspension"; // feat/account-suspension
 
 const ROLE = {
   student: { list: "all students", icon: "grad", tone: "orange", label: "student" },
@@ -122,7 +123,8 @@ export default function AdminUserProfile({ role, id, onBack }) {
     const lvl = extra.profile?.level?.id; if (lvl) chips.push([String(lvl).replace(/_/g, " "), "warn"]);
   }
   if (r === "brand" && user.brandApprovalStatus) chips.push([user.brandApprovalStatus === "approved" ? "approved" : user.brandApprovalStatus, user.brandApprovalStatus === "approved" ? "ok" : user.brandApprovalStatus === "rejected" ? "bad" : "warn"]);
-  if (user.accountStatus && user.accountStatus !== "active") chips.push([user.accountStatus, "bad"]);
+  // feat/account-suspension: an older "banned" is shown as permanently suspended
+  if (user.accountStatus && user.accountStatus !== "active") chips.push([user.accountStatus === "banned" ? "permanently suspended" : user.accountStatus, "bad"]);
 
   const allTabs = r === "student" ? ["overview", "crew", "features", "account"] : r === "brand" ? ["overview", "offers", "redemptions", "features", "account"] : r === "employee" ? ["overview", "features", "account"] : ["overview", "account"];
   const tabs = allTabs.filter((t) => t !== "features" || can("features.manage"));
@@ -139,7 +141,12 @@ export default function AdminUserProfile({ role, id, onBack }) {
   );
 
   let body = null;
-  if (tab === "account") body = account;
+  if (tab === "account") body = (
+    <>
+      {account}
+      {can("students.suspend") && <SuspensionCard id={user._id || id} name={name} />}
+    </>
+  );
   else if (tab === "features") body = <AccountFeatures accountId={user._id || id} />; // turn features on per account (admin log, reason)
   else if (r === "student" && tab === "overview") body = (
     <>
@@ -251,11 +258,18 @@ export default function AdminUserProfile({ role, id, onBack }) {
             {chips.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }}>{chips.map(([t, c]) => <span key={t} className={`tdcp-chip ${c}`}>{t}</span>)}</div>}
           </div>
         </div>
-        {r === "student" && can("students.delete") && (
+        {(can("students.suspend") || (r === "student" && can("students.delete"))) && (
           <div className="tdcp-actions">
+            {can("students.suspend") && (
+              <button type="button" className="tdcp-btn tdcp-btn-secondary" onClick={() => setTab("account")} data-testid="profile-suspension">
+                <Ico kind="pause" tone="plain" size={16} /> suspension
+              </button>
+            )}
+            {r === "student" && can("students.delete") && (
             <button type="button" className="tdcp-btn tdcp-btn-secondary" onClick={() => setDeleting(true)} style={{ color: "var(--danger)" }}>
               <Ico kind="trash" tone="plain" size={16} /> delete account
             </button>
+            )}
           </div>
         )}
       </div>

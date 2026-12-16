@@ -122,8 +122,9 @@ test("a bad email is caught before anything is sent", async () => {
 test("every router has the route, and Vercel serves the page itself on a direct visit (no redirect)", () => {
   const root = path.join(__dirname, "..", "..", "..");
   const navigation = fs.readFileSync(path.join(root, "src", "AppNavigator.js"), "utf8");
-  expect(navigation.match(/path="\/delete-account" element=\{<DeleteAccount \/>\}/g)).toHaveLength(6);
-  expect(navigation.match(/path="\/child-safety"/g)).toHaveLength(6); // one per router, next to it
+  // 7 routers: signed out, admin, traveler, employer, organizer, brand / student, suspended (feat/account-suspension)
+  expect(navigation.match(/path="\/delete-account" element=\{<DeleteAccount \/>\}/g)).toHaveLength(7);
+  expect(navigation.match(/path="\/child-safety"/g)).toHaveLength(7); // one per router, next to it
   const hosting = JSON.parse(fs.readFileSync(path.join(root, "vercel.json"), "utf8"));
   const rule = hosting.rewrites.find(({ source }) => new RegExp(`^${source.replace(/:path\*/g, ".*").replace(/:[a-z]+/g, "[^/]+")}$`).test("/delete-account"));
   expect(rule && rule.destination).toBe("/index.html");

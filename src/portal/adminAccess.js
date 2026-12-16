@@ -18,6 +18,7 @@ export const PAGE_PERMISSIONS = {
   resume_metrics: "analytics.view", // P3d
   admin_actions: "audit.view",
   safety: "safety.view",
+  suspensions: "students.suspend", // feat/account-suspension
   students: "students.view",
   brands: "brands.view",
   employees: "employers.view",

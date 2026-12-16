@@ -75,6 +75,7 @@ import { API_ORIGIN } from "../config/api";
 import { AdminAccessContext, useAdminAccess, PAGE_PERMISSIONS } from "../portal/adminAccess";
 import NoAccess from "../portal/NoAccess";
 import AdminTeam from "./AdminTeam";
+import AdminSuspensions from "./AdminSuspensions"; // feat/account-suspension
 import AdminResumeMetrics from "./AdminResumeMetrics"; // P3d
 // pilot pages show only once their pilot is set up on the server: Surprise Boxes, First Hire Free, hire disputes
 const FHF_PAGES = ["free_hire_trials"]; // company verifications: every employer (on.company)
@@ -541,6 +542,7 @@ export default function AdminDashboard() {
       case "universities": return <AdminUniversities />;
       case "features": return <AdminFeatures />;
       case "safety": return <AdminSafety />;
+      case "suspensions": return <AdminSuspensions />;
       case "loyalty_programs": return <AdminLoyaltyPrograms />;
       case "hiring_overview": return <HiringOverview />;
       case "surplus_ops": return <SurplusOps />;

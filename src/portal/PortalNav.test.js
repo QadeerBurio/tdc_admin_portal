@@ -30,7 +30,7 @@ test("the menu: groups in order, names, no duplicates", () => {
     ["company verifications", "hiring overview", "hiring funnel", "hire disputes", "ratings reports", "job reports", "first hire free", "hiring plans"],
     ["daily drops", "push test", "push campaigns"], // push targeting phase 2 (shown only with pushTargeting)
     ["crew inbox", "crew partners", "crew campaigns", "crew credentials"],
-    ["safety"],
+    ["safety", "suspended accounts"], // feat/account-suspension
     ["features", "team & access"],
   ]);
   const ids = ADMIN_MENU.flatMap((g) => g.items.map((i) => i[0]));
