@@ -18,7 +18,7 @@ jest.mock("../services/universitiesApi", () => {
     STATUS_TONE: { approved: "green", pending: "yellow", hidden: "sand", unmatched: "orange" },
   };
 });
-jest.setTimeout(20000); // 50 rows a page: slower in jsdom
+// time limits: src/setupTests.js (one measured setting for every suite)
 jest.mock("../services/adminActionsApi", () => ({ __esModule: true, default: { list: jest.fn() } }));
 
 // 301 sample universities, most students first; every 3rd in Lahore, types in turn
