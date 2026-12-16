@@ -41,6 +41,7 @@ export default function AdminOffers() {
 
   useEffect(() => {
     fetchItems();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch only when filter changes, as before
   }, [filter]);
 
   const handleToggle = async (id) => {

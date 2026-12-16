@@ -141,6 +141,7 @@ export default function AdminUserList({ role, title, heading = "", initialStatus
     setSelectedIds(new Set());
     setFilterUniversity("all");
     setCopyFallback("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when role changes, as before
   }, [role]);
 
   useEffect(() => {

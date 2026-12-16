@@ -213,6 +213,7 @@ const AdminJobsManager = ({ userRole, userName }) => {
   useEffect(() => {
     fetchJobs();
     fetchStats();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch only when filters change, as before
   }, [filters]);
 
   const fetchJobs = async () => {

@@ -179,12 +179,6 @@ export default function Home() {
     navigate("/login", { replace: true });
   };
 
-  const handleCreateOfferNavigation = () => {
-    setShowDiscountModal(false);
-    navigate("/create-offer");
-    setIsMobileMenuOpen(false);
-  };
-
   const handleCloseDiscountModal = () => {
     if (!hasOffers) {
       toast("Please create your first Discount to get started!");

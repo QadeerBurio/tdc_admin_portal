@@ -23,6 +23,7 @@ export default function CrewPartners() {
     finally { setLoading(false); }
   };
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- load once on mount, as before
   useEffect(() => { load(); }, []);
 
   const add = async () => {
