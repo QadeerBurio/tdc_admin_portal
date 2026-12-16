@@ -3,6 +3,7 @@ import React, { useContext, lazy } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { AuthContext } from "./context/AuthContext";
 import { PortalShell } from "./PortalFallback";
+import { PixelTracker, CookieBanner } from "./web/CookieConsent"; // Meta Pixel: public pages, signed out, after "accept" only
 
 // ── Auth ────────────────────────────────────────────────────────────────
 import SignIn from "./screens/SignIn";
@@ -109,6 +110,9 @@ export default function AppNavigator() {
   // ────────────────────────────────────────────────────────────────────────
   if (!user) {
     return (
+      <>
+      <PixelTracker />
+      <CookieBanner />
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<SignIn />} />
@@ -138,6 +142,7 @@ export default function AppNavigator() {
         <Route path="/c/:id" element={<ConfessionPageRedirect />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </>
     );
   }
 

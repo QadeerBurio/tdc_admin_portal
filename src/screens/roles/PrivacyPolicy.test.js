@@ -14,8 +14,10 @@ test("the Meta section matches the app on main", () => {
   render(<PrivacyPolicy />);
   const text = document.body.textContent;
   expect(screen.getByRole("heading", { name: /privacy policy/i })).toBeInTheDocument();
-  // the 17 Meta events, the same words as the app's Privacy Center (app/src/components/Privacy.js)
-  expect(text).toContain("the install (counted when the app first connects), app opens, sign-up, finishing the app tour, offer claims, discounts redeemed, job applications, AI resumes, event registrations, scholarship applications, new posts, new confessions, likes and comments, AI chat use, travel assistant use, new skillshare listings and new skillshare offers");
+  // the 19 Meta activities, the same words as the app's Privacy Center (app/src/components/Privacy.js, checked by the
+  // app's tests/app/privacy-center-events.test.js: job and offer views and searches added by fix/meta-measurement)
+  expect(text).toContain("the install (counted when the app first connects), app opens, sign-up, finishing the app tour, offer claims, discounts redeemed, job applications, AI resumes, event registrations, scholarship applications, new posts, new confessions, likes and comments, AI chat use, travel assistant use, new skillshare listings, new skillshare offers, job and offer views and searches");
+  expect(text).toContain("only that it happened (and, for some, which offer, job, scholarship or listing, and for a discount the amount you saved), never what you wrote or searched for.");
   expect(text).not.toMatch(/counted the first time you open the app/);
   expect(text).toMatch(/so Meta can tell us which ads worked/);
   expect(text).toMatch(/on Android, your phone's advertising ID is included unless you turn off "ads with your details"/);
@@ -24,7 +26,7 @@ test("the Meta section matches the app on main", () => {
   expect(text).toMatch(/"ad measurement" turns off everything the app shares with Meta; "ads with your details" turns off the advertising ID and the hashed email and phone/);
   // the old wording said email and phone are never shared: no longer true
   expect(text).not.toMatch(/never share your name, email, phone number/);
-  expect(text).toMatch(/last updated 17 November 2026/);
+  expect(text).toMatch(/last updated 16 December 2026/);
 });
 
 test("the route and the footer link", () => {
@@ -47,4 +49,17 @@ test("P5a: the contact is the one privacy address, privacy@gettdc.pk (same as th
 test("anonymous install and open counts are explained, in the app's words", () => {
   render(<PrivacyPolicy />);
   expect(document.body.textContent).toContain("we count app installs and opens anonymously to understand how many people use tdc.");
+});
+
+test("feat/privacy-meta-pixel: the website's cookies and Meta Pixel are explained, decline = nothing loaded", () => {
+  render(<PrivacyPolicy />);
+  const text = document.body.textContent;
+  expect(screen.getByRole("heading", { name: "cookies and the Meta Pixel on this website" })).toBeInTheDocument();
+  expect(text).toMatch(/uses the Meta Pixel only if you choose "accept" in the cookie banner/);
+  expect(text).toMatch(/if you choose "decline", or don't answer, the Pixel is never loaded: no Meta script and no Meta cookies/);
+  expect(text).toMatch(/only on our public pages \(never once you sign in to a portal\)/);
+  expect(text).toMatch(/it never sends your name, email, phone number or what you type/);
+  expect(text).toMatch(/_fbp and _fbc/);
+  expect(text).toMatch(/declining then stops the Pixel and deletes those two cookies/);
+  expect(text).toMatch(/accept or decline the Meta Pixel with "cookie choices" in the site footer/);
 });
