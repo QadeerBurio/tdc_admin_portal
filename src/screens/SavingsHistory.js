@@ -10,16 +10,20 @@ import { API_ORIGIN } from "../config/api";
 
 const SavingsHistory = () => {
   const { token } = useContext(AuthContext);
-  const [history, setHistory] = useState([]);
+  // feat/brand-revenue: filtered, sorted and paged on the server; dates are Karachi days worked out there, so a sale
+  // never moves to another day because of the browser's timezone. The cards are the totals of every matching sale.
   const [filteredHistory, setFilteredHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [sortField, setSortField] = useState("date");
   const [sortDirection, setSortDirection] = useState("desc");
-  const [dateRange, setDateRange] = useState({ start: "", end: "" });
   const [showFilters, setShowFilters] = useState(false);
+  const [dateRange, setDateRange] = useState({ start: "", end: "" });
   const [redemptionType, setRedemptionType] = useState("all"); // "all" | "qr" | "promo"
   const [platform, setPlatform] = useState("all"); // "all" | "shopify" | "woocommerce" | "in-store" | "custom"
+  const [page, setPage] = useState(1);
+  const [paging, setPaging] = useState({ total: 0, pages: 1, pageSize: 50 });
+  const [loadError, setLoadError] = useState("");
   const [brandStats, setBrandStats] = useState({
     totalRevenue: 0,
     totalTransactions: 0,
@@ -29,133 +33,58 @@ const SavingsHistory = () => {
     inStoreCount: 0,
   });
 
+  const queryParams = (p = page, size = 50) => ({
+    page: p, pageSize: size, sort: sortField, dir: sortDirection,
+    ...(searchTerm.trim() ? { q: searchTerm.trim() } : {}),
+    ...(redemptionType !== "all" ? { type: redemptionType } : {}),
+    ...(platform !== "all" ? { platform } : {}),
+    ...(dateRange.start || dateRange.end ? { from: dateRange.start || dateRange.end, to: dateRange.end || dateRange.start } : {}),
+  });
+
+  useEffect(() => { setPage(1); }, [searchTerm, dateRange, sortField, sortDirection, redemptionType, platform]);
   useEffect(() => {
-    fetchHistory();
-  }, [token]);
-
-  useEffect(() => {
-    let results = [...history];
-
-    if (searchTerm) {
-      const term = searchTerm.toLowerCase().trim();
-      results = results.filter(item =>
-        item.name?.toLowerCase().includes(term) ||
-        item.brand?.toLowerCase().includes(term) ||
-        item.promoCode?.toLowerCase().includes(term)
-      );
-    }
-
-    if (redemptionType !== "all") {
-      results = results.filter(item => item.redemptionType === redemptionType);
-    }
-
-    if (platform !== "all") {
-      results = results.filter(item => item.platform === platform);
-    }
-
-    if (dateRange.start) {
-      results = results.filter(item => new Date(item.date) >= new Date(dateRange.start));
-    }
-    if (dateRange.end) {
-      const endDate = new Date(dateRange.end);
-      endDate.setHours(23, 59, 59, 999);
-      results = results.filter(item => new Date(item.date) <= endDate);
-    }
-
-    results.sort((a, b) => {
-      let aVal = a[sortField];
-      let bVal = b[sortField];
-
-      if (sortField === "date") {
-        aVal = new Date(aVal);
-        bVal = new Date(bVal);
-      } else if (sortField === "bill" || sortField === "saved") {
-        aVal = Number(aVal) || 0;
-        bVal = Number(bVal) || 0;
-      } else {
-        aVal = (aVal || "").toString().toLowerCase();
-        bVal = (bVal || "").toString().toLowerCase();
-      }
-
-      if (aVal < bVal) return sortDirection === "asc" ? -1 : 1;
-      if (aVal > bVal) return sortDirection === "asc" ? 1 : -1;
-      return 0;
-    });
-
-    setFilteredHistory(results);
-    calculateBrandStats(results);
-  }, [searchTerm, dateRange, sortField, sortDirection, history, redemptionType, platform]);
+    const t = setTimeout(fetchHistory, searchTerm ? 300 : 0); // typing: one request when it settles
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, page, searchTerm, dateRange, sortField, sortDirection, redemptionType, platform]);
 
   const fetchHistory = async () => {
     try {
-      const res = await axios.get(
-        `${API_ORIGIN}/api/offers/savings-report`,
-        {
-          headers: { Authorization: `Bearer ${token}` }
-        }
-      );
-      const data = Array.isArray(res.data) ? res.data : [];
-      setHistory(data);
-      setFilteredHistory(data);
-      calculateBrandStats(data);
-    } catch (err) {
-      console.error("Error fetching history", err);
-      setHistory([]);
-      setFilteredHistory([]);
-    } finally {
-      setTimeout(() => setLoading(false), 400);
-    }
-  };
-
-  const calculateBrandStats = (data) => {
-    if (!data || data.length === 0) {
+      const res = await axios.get(`${API_ORIGIN}/api/offers/savings-report`, { headers: { Authorization: `Bearer ${token}` }, params: queryParams() });
+      const items = Array.isArray(res.data?.items) ? res.data.items : [];
+      setFilteredHistory(items);
+      setPaging({ total: res.data?.total || 0, pages: res.data?.pages || 1, pageSize: res.data?.pageSize || 50 });
+      const t = res.data?.totals || {};
       setBrandStats({
-        totalRevenue: 0,
-        totalTransactions: 0,
-        averageDiscount: 0,
-        topPerformingOffer: "No data",
-        onlineCount: 0,
-        inStoreCount: 0,
+        totalRevenue: t.paid || 0,
+        totalTransactions: res.data?.total || 0,
+        averageDiscount: t.averageDiscount || 0,
+        topPerformingOffer: t.topOffer || "No data",
+        onlineCount: t.online || 0,
+        inStoreCount: t.inStore || 0,
       });
-      return;
+      setLoadError("");
+    } catch (err) {
+      setFilteredHistory([]);
+      setLoadError(err?.response?.data?.message || "Could not load the redemptions.");
+    } finally {
+      setTimeout(() => setLoading(false), 200);
     }
-
-    const totalRevenue = data.reduce((acc, curr) => acc + ((curr.bill || 0) - (curr.saved || 0)), 0);
-    const totalTransactions = data.length;
-    const averageDiscount = totalTransactions > 0
-      ? (data.reduce((acc, curr) => acc + (curr.saved || 0), 0) / totalTransactions)
-      : 0;
-
-    const onlineItems = data.filter(d => d.redemptionType === "promo");
-    const inStoreItems = data.filter(d => d.redemptionType === "qr");
-    const onlineCount = onlineItems.length;
-    const inStoreCount = inStoreItems.length;
-
-    const offerCounts = {};
-    data.forEach(item => {
-      const key = item.brand || "Unknown";
-      offerCounts[key] = (offerCounts[key] || 0) + 1;
-    });
-    let topOffer = "N/A";
-    let topCount = 0;
-    Object.entries(offerCounts).forEach(([offer, count]) => {
-      if (count > topCount) {
-        topCount = count;
-        topOffer = offer;
-      }
-    });
-
-    setBrandStats({
-      totalRevenue,
-      totalTransactions,
-      averageDiscount,
-      topPerformingOffer: topOffer,
-      onlineCount,
-      inStoreCount,
-    });
   };
 
-  const downloadCSV = () => {
+  // every matching sale (all pages), for the CSV
+  const fetchAll = async () => {
+    const all = [];
+    for (let p = 1; p <= 100; p += 1) {
+      const res = await axios.get(`${API_ORIGIN}/api/offers/savings-report`, { headers: { Authorization: `Bearer ${token}` }, params: queryParams(p, 200) });
+      all.push(...(res.data?.items || []));
+      if (p >= (res.data?.pages || 1)) break;
+    }
+    return all;
+  };
+
+  const downloadCSV = async () => {
+    const allRows = await fetchAll().catch(() => filteredHistory);
     const headers = [
       "Student (first name)",
       "University",
@@ -169,7 +98,7 @@ const SavingsHistory = () => {
       "Date",
     ];
 
-    const rows = filteredHistory.map(item => [
+    const rows = allRows.map(item => [
       item.name || "",
       item.university || "",
       item.brand || "",
@@ -371,18 +300,15 @@ const SavingsHistory = () => {
         ) : null}
       </div>
 
-      {filteredHistory.length > 0 && (
+      {loadError && <div className="k-note bad" role="alert">{loadError} <Button size="sm" variant="secondary" onClick={fetchHistory}>try again</Button></div>}
+      {paging.total > 0 && (
         <div className="br-foot">
-          <span>Showing {filteredHistory.length} of {history.length} transactions</span>
+          <span>{`Page ${page} of ${paging.pages} · ${paging.total.toLocaleString()} transactions`}</span>
           <span>
-            Revenue:{" "}
-            <strong>
-              ₨{" "}
-              {filteredHistory
-                .reduce((acc, curr) => acc + ((curr.bill || 0) - (curr.saved || 0)), 0)
-                .toLocaleString()}
-            </strong>
+            <Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>previous</Button>{" "}
+            <Button size="sm" variant="secondary" disabled={page >= paging.pages} onClick={() => setPage(page + 1)}>next</Button>
           </span>
+          <span>Revenue: <strong>₨ {brandStats.totalRevenue.toLocaleString()}</strong></span>
         </div>
       )}
     </div>

@@ -174,11 +174,10 @@ export default function AdminDashboard() {
 
       let totalRevenue = 0;
       if (mayCall("revenue.view")) try {
-        const revenueRes = await fetch(`${API_BASE}/offers/admin/brands-revenue`, { headers });
-        const revenueData = await revenueRes.json();
-        if (revenueData.success && revenueData.summary) {
-          totalRevenue = revenueData.summary.totalRevenue || 0;
-        }
+        // the shared revenue total (feat/brand-revenue): every source, all time, the same as Brands revenue
+        const revenueRes = await fetch(`${API_BASE}/brand-revenue/admin/brands?period=all`, { headers });
+        const revenueData = revenueRes.ok ? await revenueRes.json() : null;
+        totalRevenue = revenueData?.totals?.revenue || 0;
       } catch (revErr) {
         console.error("Revenue fetch failed:", revErr);
       }
