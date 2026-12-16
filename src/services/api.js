@@ -4,6 +4,7 @@
 
 import axios from 'axios';
 import { API_ORIGIN } from "../config/api";
+import { guardAxios } from "../portal/suspension"; // feat/account-suspension: the suspended screen
 
 // ─────────────────────────────────────────────
 // Base configuration
@@ -17,6 +18,8 @@ const api = axios.create({
   timeout: 900000,
   headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
 });
+
+guardAxios(api);
 
 // Attach token from localStorage
 api.interceptors.request.use(

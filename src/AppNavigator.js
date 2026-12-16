@@ -30,6 +30,8 @@ import PrivacyPolicy from "./screens/roles/PrivacyPolicy";
 import ChildSafetyStandards from "./screens/roles/ChildSafetyStandards";
 import DeleteAccount from "./screens/roles/DeleteAccount"; // feat/delete-account: Google Play's account / data deletion link
 import Founder from "./screens/roles/Founder";
+import Suspended from "./screens/Suspended"; // feat/account-suspension
+import { useSuspension } from "./portal/suspension";
 
 // ── Portal screens: loaded on demand, so the public pages ship without portal code ──
 // Their CSS stays in the main stylesheet, in the same order as before (it includes the global reset).
@@ -105,6 +107,7 @@ const PublicInvite = lazy(() => import("./screens/eventCreator/EventCreator").th
 
 export default function AppNavigator() {
   const { user } = useContext(AuthContext);
+  const suspension = useSuspension();
 
   // ────────────────────────────────────────────────────────────────────────
   // NOT LOGGED IN
@@ -144,6 +147,21 @@ export default function AppNavigator() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </>
+    );
+  }
+
+  // ────────────────────────────────────────────────────────────────────────
+  // SUSPENDED (feat/account-suspension): brand / employer / organizer accounts see only the suspended screen, the
+  // privacy policy and account deletion. Admin accounts are never suspended.
+  // ────────────────────────────────────────────────────────────────────────
+  if (suspension && user.role !== "admin") {
+    return (
+      <Routes>
+        <Route path="/privacy" element={<PrivacyPolicy />} />
+        <Route path="/delete-account" element={<DeleteAccount />} />
+        <Route path="/child-safety" element={<ChildSafetyStandards />} />
+        <Route path="*" element={<Suspended />} />
+      </Routes>
     );
   }
 

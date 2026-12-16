@@ -9,6 +9,7 @@ import { AuthContext } from "../context/AuthContext";
 import { Logo, LINKS, pageTitle } from "../web/site";
 import { API_ORIGIN } from "../config/api";
 import { deviceId } from "../portal/adminAccess";
+import { setSuspension, clearSuspension } from "../portal/suspension"; // feat/account-suspension
 import { eventsPortalOpen } from "./eventCreator/ecApi";
 
 const HEADINGS = {
@@ -106,6 +107,9 @@ export default function SignIn() {
     }
 
     axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
+    // feat/account-suspension: a suspended brand / employer signs in to the suspended screen
+    if (data.suspension && user.role !== "admin") setSuspension(data.suspension);
+    else clearSuspension();
     setToken(token);
     setUser(user);
 

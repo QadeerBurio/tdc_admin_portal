@@ -2,6 +2,7 @@
 import React, { createContext, useState, useEffect, useContext } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
+import { clearSuspension } from "../portal/suspension";
 
 export const AuthContext = createContext();
 
@@ -68,6 +69,7 @@ export default function AuthProvider({ children }) {
 
   // Logout function
   const logout = () => {
+    clearSuspension(); // feat/account-suspension
     setUser(null);
     setToken(null);
     localStorage.removeItem("user");
