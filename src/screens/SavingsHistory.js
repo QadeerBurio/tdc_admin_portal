@@ -8,6 +8,11 @@ import "./styles/BrandPortal.css";
 import { redemptionPlace } from "../portal/storeBadge";
 import { API_ORIGIN } from "../config/api";
 
+// fix/revenue-consistency: the totals are the server's (services/brandRevenue), the same as the Revenue page for the
+// same period: Revenue (paid by students), Sales before discount, Discount given, Transactions, Students
+const pkr = (n) => `₨ ${(Number(n) || 0).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+const SOURCE_LABEL = { loyalty: "loyalty reward", surprise_box: "Surprise Box", reward: "reward" };
+
 const SavingsHistory = () => {
   const { token } = useContext(AuthContext);
   // feat/brand-revenue: filtered, sorted and paged on the server; dates are Karachi days worked out there, so a sale
@@ -25,9 +30,7 @@ const SavingsHistory = () => {
   const [paging, setPaging] = useState({ total: 0, pages: 1, pageSize: 50 });
   const [loadError, setLoadError] = useState("");
   const [brandStats, setBrandStats] = useState({
-    totalRevenue: 0,
-    totalTransactions: 0,
-    averageDiscount: 0,
+    revenue: 0, sales: 0, discount: 0, transactions: 0, students: 0,
     topPerformingOffer: "",
     onlineCount: 0,
     inStoreCount: 0,
@@ -56,9 +59,11 @@ const SavingsHistory = () => {
       setPaging({ total: res.data?.total || 0, pages: res.data?.pages || 1, pageSize: res.data?.pageSize || 50 });
       const t = res.data?.totals || {};
       setBrandStats({
-        totalRevenue: t.paid || 0,
-        totalTransactions: res.data?.total || 0,
-        averageDiscount: t.averageDiscount || 0,
+        revenue: t.revenue ?? t.paid ?? 0,
+        sales: t.sales ?? t.bill ?? 0,
+        discount: t.discount ?? t.saved ?? 0,
+        transactions: t.transactions ?? res.data?.total ?? 0,
+        students: t.students ?? 0,
         topPerformingOffer: t.topOffer || "No data",
         onlineCount: t.online || 0,
         inStoreCount: t.inStore || 0,
@@ -102,12 +107,12 @@ const SavingsHistory = () => {
       item.name || "",
       item.university || "",
       item.brand || "",
-      item.redemptionType === "promo" ? "Online" : "In-Store",
+      SOURCE_LABEL[item.redemptionType] || (item.redemptionType === "promo" ? "Online" : "In-Store"),
       item.platform || "in-store",
       item.promoCode || "-",
-      (item.bill || 0).toFixed(2),
-      (item.saved || 0).toFixed(2),
-      ((item.bill || 0) - (item.saved || 0)).toFixed(2),
+      item.bill == null ? "" : Number(item.bill).toFixed(2),
+      item.bill == null ? "" : Number(item.saved || 0).toFixed(2),
+      item.bill == null ? "" : Number(item.paid ?? item.bill - (item.saved || 0)).toFixed(2),
       new Date(item.date).toLocaleString(),
     ]);
 
@@ -162,6 +167,7 @@ const SavingsHistory = () => {
     if (item.redemptionType === "qr") {
       return <Pill tone="orange">in-store</Pill>;
     }
+    if (SOURCE_LABEL[item.redemptionType]) return <Pill tone="purple">{SOURCE_LABEL[item.redemptionType]}{item.combined ? " + offer" : ""}</Pill>;
 
     // the store the code was used on, or "checked by brand" (promo code verify)
     const { tone, label } = redemptionPlace(item.platform);
@@ -190,10 +196,11 @@ const SavingsHistory = () => {
       </div>
 
       <div className="k-stats">
-        <StatCard label="redemptions" value={brandStats.totalTransactions} icon="receipt" tone="blue" />
-        <StatCard label="revenue from tdc" value={`₨ ${brandStats.totalRevenue.toLocaleString()}`} icon="coin" tone="green" />
-        <StatCard label="average discount" value={`₨ ${brandStats.averageDiscount.toFixed(0)}`} icon="tag" tone="red" />
-        <StatCard label="top offer" value={<span className="br-stat-text">{brandStats.topPerformingOffer}</span>} icon="star" tone="orange" />
+        <StatCard label="Revenue (paid by students)" value={pkr(brandStats.revenue)} sub="after discount" icon="coin" tone="green" />
+        <StatCard label="Sales before discount" value={pkr(brandStats.sales)} icon="receipt" tone="sand" />
+        <StatCard label="Discount given" value={pkr(brandStats.discount)} icon="tag" tone="red" />
+        <StatCard label="Transactions" value={brandStats.transactions.toLocaleString()} sub="a bill paid two ways counts once" icon="check" tone="blue" />
+        <StatCard label="Students" value={brandStats.students.toLocaleString()} icon="users" tone="orange" />
         <StatCard
           label="online / in-store"
           value={`${brandStats.onlineCount} / ${brandStats.inStoreCount}`}
@@ -211,6 +218,9 @@ const SavingsHistory = () => {
             { value: "all", label: "all" },
             { value: "qr", label: "in-store (QR)" },
             { value: "promo", label: "online (promo code)" },
+            { value: "loyalty", label: "loyalty" },
+            { value: "surprise_box", label: "Surprise Box" },
+            { value: "reward", label: "rewards" },
           ]}
         />
         <Select aria-label="platform" style={{ width: "auto" }} value={platform} onChange={(e) => setPlatform(e.target.value)}>
@@ -284,9 +294,15 @@ const SavingsHistory = () => {
                         {item.promoCode && <span className="vr-mono k-muted">{item.promoCode}</span>}
                       </div>
                     </td>
-                    <td className="br-nowrap">₨ {(item.bill || 0).toLocaleString()}</td>
-                    <td className="br-nowrap br-off">- ₨ {(item.saved || 0).toLocaleString()}</td>
-                    <td className="br-nowrap"><b>₨ {((item.bill || 0) - (item.saved || 0)).toLocaleString()}</b></td>
+                    {item.bill == null ? (
+                      <><td className="br-nowrap k-muted" colSpan={3}>no bill entered</td></>
+                    ) : (
+                      <>
+                        <td className="br-nowrap">{pkr(item.bill)}</td>
+                        <td className="br-nowrap br-off">- {pkr(item.saved)}</td>
+                        <td className="br-nowrap"><b>{pkr(item.paid ?? item.bill - (item.saved || 0))}</b></td>
+                      </>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -308,7 +324,7 @@ const SavingsHistory = () => {
             <Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>previous</Button>{" "}
             <Button size="sm" variant="secondary" disabled={page >= paging.pages} onClick={() => setPage(page + 1)}>next</Button>
           </span>
-          <span>Revenue: <strong>₨ {brandStats.totalRevenue.toLocaleString()}</strong></span>
+          <span data-testid="redemptions-totals">Revenue (paid by students): <strong>{pkr(brandStats.revenue)}</strong> · Sales before discount: {pkr(brandStats.sales)} · Discount given: {pkr(brandStats.discount)} · Transactions: {brandStats.transactions.toLocaleString()}</span>
         </div>
       )}
     </div>

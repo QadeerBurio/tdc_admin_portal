@@ -92,11 +92,11 @@ export default function AllBrandsRevenue() {
         : !data ? <SkeletonRows rows={6} label="loading brands revenue" /> : (
           <>
             <div className="k-stats" data-testid="brands-totals">
-              <StatCard label="revenue" value={rs(t.revenue)} sub="paid by students, after discount" icon="coin" tone="green" />
-              <StatCard label="sales before discount" value={rs(t.sales)} sub="the bills" icon="wallet" tone="blue" />
-              <StatCard label="discount given" value={rs(t.discount)} sub="through tdc" icon="gift" tone="yellow" />
-              <StatCard label="transactions" value={fmt(t.transactions)} sub={t.combined ? `${fmt(t.combined)} combined bills` : "sales"} icon="receipt" tone="purple" />
-              <StatCard label="unique students" value={fmt(t.uniqueStudents)} sub="each counted once" icon="users" tone="pink" />
+              <StatCard label="Revenue (paid by students)" value={rs(t.revenue)} sub="after discount" icon="coin" tone="green" />
+              <StatCard label="Sales before discount" value={rs(t.sales)} sub="the bills" icon="wallet" tone="blue" />
+              <StatCard label="Discount given" value={rs(t.discount)} sub="through tdc" icon="gift" tone="yellow" />
+              <StatCard label="Transactions" value={fmt(t.transactions)} sub={t.combined ? `${fmt(t.combined)} combined bills` : "sales"} icon="receipt" tone="purple" />
+              <StatCard label="Students" value={fmt(t.uniqueStudents)} sub="each counted once" icon="users" tone="pink" />
               <StatCard label="without a bill" value={fmt(t.withoutBill)} sub="used, no bill entered" icon="ticket" tone="sand" />
             </div>
             <section className="k-card pad" aria-labelledby="ab-table">

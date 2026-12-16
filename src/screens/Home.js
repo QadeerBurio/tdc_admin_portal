@@ -158,16 +158,16 @@ export default function Home() {
         }
       );
 
-      // revenue from tdc: the shared server total (feat/brand-revenue), every source, all time; the same number as the
-      // Revenue page and the admin's view of this brand. The offers list above still gives the redemption count.
-      const revenue = await revenueApi.mine({ period: "all", pageSize: 1 }).then((d) => d?.totals?.revenue || 0).catch(() => 0);
+      // fix/revenue-consistency: revenue AND transactions from the shared server totals (services/brandRevenue), every
+      // source, all time: the same numbers as the Revenue page, the Redemptions page and the admin's view of this brand
+      const totals = await revenueApi.mine({ period: "all", pageSize: 1 }).then((d) => d?.totals || {}).catch(() => ({}));
 
       setLeads(Array.isArray(leadRes.data) ? leadRes.data : []);
       setSavings(Array.isArray(savingRes.data) ? savingRes.data : []);
       setStats({
         totalLeads: leadRes.data.length,
-        completedRedemptions: savingRes.data.length,
-        totalRevenue: revenue,
+        completedRedemptions: totals.transactions || 0,
+        totalRevenue: totals.revenue || 0,
       });
     } catch (err) {
       console.error("Error fetching dashboard stats", err);
@@ -304,9 +304,9 @@ export function BrandDashboard() {
       </div>
 
       <div className="k-stats">
-        <StatCard label="total claims" value={stats.totalLeads.toLocaleString()} sub="students who saved your discount" icon="tag" tone="red" />
-        <StatCard label="redemptions" value={stats.completedRedemptions.toLocaleString()} sub="completed at your counter" icon="check" tone="green" />
-        <StatCard label="revenue from tdc" value={rs(stats.totalRevenue)} sub="paid by students, all time" icon="coin" tone="orange" onClick={() => navigate("/revenue")} />
+        <StatCard label="claims" value={stats.totalLeads.toLocaleString()} sub="students who saved your discount (not yet used)" icon="tag" tone="red" />
+        <StatCard label="Transactions" value={stats.completedRedemptions.toLocaleString()} sub="bills paid through tdc, all time · a bill paid two ways counts once" icon="check" tone="green" onClick={() => navigate("/revenue")} />
+        <StatCard label="Revenue (paid by students)" value={rs(stats.totalRevenue)} sub="all time, after discount" icon="coin" tone="orange" onClick={() => navigate("/revenue")} />
       </div>
 
       <div className="br-dash-grid">
