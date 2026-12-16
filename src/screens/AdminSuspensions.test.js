@@ -55,6 +55,13 @@ test("filters go to the server", async () => {
   await waitFor(() => expect(lastParams()).toMatchObject({ appeals: "waiting" }));
 });
 
+test("'suspended now' is everyone, not the filtered rows (fix/suspension-check)", async () => {
+  suspensionsApi.list.mockResolvedValue(list({ total: 1, allTotal: 4, rows: [list().rows[1]] }));
+  render(<AdminSuspensions />);
+  await screen.findByText("Brand One");
+  expect(screen.getByText("suspended now").parentElement).toHaveTextContent("4");
+});
+
 test("enforcement off: the orange note", async () => {
   suspensionsApi.list.mockResolvedValue(list({ enforcementConfigured: false }));
   render(<AdminSuspensions />);
