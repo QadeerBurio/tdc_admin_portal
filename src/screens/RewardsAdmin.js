@@ -8,7 +8,7 @@ import Ico from '../portal/Ico';
 import { PageHeader, PageLoading, Button, Field, FileUpload, Input, Textarea, Select, Dropdown, Checkbox, StatCard, Modal, Table, EmptyState, Pill, toast, confirmDialog } from '../portal/kit';
 import './styles/RewardsAdmin.css';
 import { uploadImage, IMAGE_TYPES, MAX_IMAGE_BYTES } from './events/eventsApi';
-import { REDEEM_LABELS, redeemMethodOf, rewardRedeemsBy } from "../portal/redeemMethod";
+import { REDEEM_LABELS, redeemMethodOf, rewardRedeemsBy, redeemMethodsOf, METHOD_CHOICES, choiceOf } from "../portal/redeemMethod";
 
 function studentLabel(student) {
   return typeof student === 'object' && student
@@ -96,7 +96,8 @@ export default function RewardsAdmin() {
     perUserLimit: 1,
     perUserUnlimited: false,
     validDays: 30,
-    redeemMethod: '',
+    rewardType: '', // 'voucher' (brand voucher) or 'campaign' (reward campaign) (feat/redeem-methods)
+    redeemChoice: '', // 'qr', 'code' or 'both'
     active: true,
     brandScope: 'selected', // "All brands" is gone for new rewards (feat/brand-privacy)
     brands: [],
@@ -202,7 +203,8 @@ export default function RewardsAdmin() {
       perUserLimit: r.perUserLimit || 1,
       perUserUnlimited: r.perUserLimit === 0,
       validDays: r.validDays ?? 30,
-      redeemMethod: redeemMethodOf(r),
+      rewardType: r.voucher ? 'voucher' : 'campaign',
+      redeemChoice: choiceOf(redeemMethodsOf(r)),
       active: r.active !== false,
       brandScope: (Array.isArray(r.brands) ? r.brands.length : r.brand) ? 'selected' : 'all',
       brands: Array.isArray(r.brands) ? r.brands.map(brand => brand._id || brand) : r.brand ? [r.brand._id || r.brand] : [],
@@ -286,6 +288,8 @@ export default function RewardsAdmin() {
   const formWarnings = (() => {
     const out = [];
     const num = (v) => (v === '' || v == null ? null : Number(v));
+    // a brand voucher by promo code only: older app versions hide a voucher's code (feat/redeem-methods)
+    if (form.voucherType && form.redeemChoice === 'code') out.push({ tone: 'warn', text: "Students on older app versions won't see this code. Use Both until everyone has updated." });
     const total = form.voucherType ? num(form.voucher.totalStock) : num(form.stock);
     if (total === 0) out.push({ tone: 'bad', text: 'Stock is 0: nobody can claim this reward.' });
     if (form.voucherType) {
@@ -311,7 +315,8 @@ export default function RewardsAdmin() {
   const save = async () => {
     if (saving) return;
     if (!form.title.trim()) return toast('Enter a reward title.', 'bad');
-    if (!form.redeemMethod) return toast('Choose how students redeem this reward: QR at counter or promo code.', 'bad');
+    if (!form.rewardType) return toast('Choose the reward type: brand voucher or reward campaign.', 'bad');
+    if (!form.redeemChoice) return toast('Choose how students redeem this reward: QR at counter, promo code or both.', 'bad');
     const qrVoucher = form.voucherType && (!editing || editing.voucher?.version === 2);
     const costPoints = qrVoucher || form.claimMode === 'free' ? 0 : Number(form.costPoints);
     if (!qrVoucher && form.claimMode === 'points' && (!Number.isSafeInteger(costPoints) || costPoints < 1)) return toast('Enter a positive whole number of points.', 'bad');
@@ -412,7 +417,7 @@ export default function RewardsAdmin() {
       brandTerms,
       ...(voucher ? { voucher } : {}),
       validDays: Number(form.validDays || 30),
-      redeemMethod: form.redeemMethod,
+      redeemMethods: METHOD_CHOICES[form.redeemChoice],
       active: !!form.active,
       brands: form.brandScope === 'selected' ? form.brands : [],
     };
@@ -561,7 +566,7 @@ export default function RewardsAdmin() {
           <Button onClick={save} loading={saving} disabled={saving}>{editing ? 'save changes' : 'create reward'}</Button>
         </>}
       >
-        <StepCard n={1} title="basics" id="rw-step-basics" done={!!form.title.trim() && !!form.redeemMethod && (form.brandScope === 'all' || form.brands.length > 0)}>
+        <StepCard n={1} title="basics" id="rw-step-basics" done={!!form.title.trim() && !!form.rewardType && !!form.redeemChoice && (form.brandScope === 'all' || form.brands.length > 0)}>
         <Field label="title" htmlFor="rw-title">
           <Input id="rw-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. 20% off at foo cafe" />
         </Field>
@@ -569,18 +574,29 @@ export default function RewardsAdmin() {
         <Field label={form.voucherType ? "Additional voucher terms" : "Description"} htmlFor="rw-desc">
           <Textarea id="rw-desc" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="short line about the perk" />
         </Field>
-        <Field label="Redeems by" htmlFor="rw-redeem-method"
-          hint={editing ? 'Set when the reward was created.' : 'QR at counter: the student scans the brand\'s counter QR (one brand). Promo code: the student shows a code the brand types in.'}>
-          <Select id="rw-redeem-method" value={form.redeemMethod} disabled={!!editing}
+        <Field label="Reward type" htmlFor="rw-reward-type"
+          hint={editing ? 'Set when the reward was created.' : 'Brand voucher: one brand, with voucher rules (stock, branches, days), free to claim. Reward campaign: one or more brands, claimed with points or free.'}>
+          <Select id="rw-reward-type" value={form.rewardType} disabled={!!editing}
             onChange={event => {
-              const voucherType = event.target.value === 'qr';
-              if (!event.target.value) return setForm({ ...form, redeemMethod: '' });
-              setForm({ ...form, redeemMethod: event.target.value, voucherType, brandScope: voucherType ? 'selected' : form.brandScope,
+              const rewardType = event.target.value;
+              const voucherType = rewardType === 'voucher';
+              setForm({ ...form, rewardType, voucherType, brandScope: voucherType ? 'selected' : form.brandScope,
                 brands: voucherType ? form.brands.slice(0, 1) : form.brands, redemptionMode: 'shared', claimMode: voucherType ? 'free' : form.claimMode, validDays: voucherType ? 7 : 30 });
             }}>
+            {!editing && <option value="">Choose the reward type</option>}
+            <option value="voucher">Brand voucher</option>
+            <option value="campaign">Reward campaign</option>
+          </Select>
+        </Field>
+        <Field label="Redeems by" htmlFor="rw-redeem-method"
+          hint={editing ? 'You can add a way to redeem; one that students\' codes use can\'t be removed.' : 'QR at counter: the student scans the brand\'s counter QR. Promo code: the brand types the student\'s code. Both: either way, used once.'}>
+          <Select id="rw-redeem-method" value={form.redeemChoice}
+            onChange={event => setForm({ ...form, redeemChoice: event.target.value })}>
             {!editing && <option value="">Choose how students redeem</option>}
-            <option value="qr">QR at counter (brand voucher)</option>
-            <option value="code">Promo code (reward campaign)</option>
+            {Object.keys(METHOD_CHOICES)
+              // editing: only the current methods or more (add-only)
+              .filter(choice => !editing || redeemMethodsOf(editing).every(m => METHOD_CHOICES[choice].includes(m)))
+              .map(choice => <option key={choice} value={choice}>{choice === 'both' ? 'Both (QR at counter or promo code)' : REDEEM_LABELS[choice]}</option>)}
           </Select>
         </Field>
         <section className="rw-audience" aria-labelledby="rw-brands-title">
@@ -917,7 +933,7 @@ export default function RewardsAdmin() {
               </Field>
             )}
             {editing && editing.voucher?.version !== 2 && <Checkbox checked={form.voucher.dineInOnly} onChange={event => setVoucher('dineInOnly', event.target.checked)} label="Dine-in only" />}
-            <p className="k-hint">Use Verify Reward at the counter. New vouchers require a scan from the student app.</p>
+            <p className="k-hint">Use Verify Reward at the counter: the student scans your counter QR (QR at counter) or you type their code (promo code); both get the same review and confirm, and every rule above.</p>
             {audienceError && form.audience !== 'targeted' && <p className="k-hint" role="alert">{audienceError}</p>}
             </section>
           )}

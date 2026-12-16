@@ -6,6 +6,9 @@ test("rewards: the stored choice, or the voucher type for older rewards", () => 
   expect(rewardRedeemsBy({ voucher: { version: 2 } })).toBe("Redeems by: QR at counter");
   expect(rewardRedeemsBy({ kind: "tdc_card_discount" })).toBe("Redeems by: Promo code");
   expect(rewardRedeemsBy({ kind: "brand_perk", voucher: { totalStock: 4 } })).toBe("Redeems by: Promo code");
+  // feat/redeem-methods: both, in a fixed order
+  expect(rewardRedeemsBy({ redeemMethods: ["code", "qr"] })).toBe("Redeems by: QR at counter · Promo code");
+  expect(rewardRedeemsBy({ redeemMethods: ["code"], voucher: { version: 2 } })).toBe("Redeems by: Promo code");
   expect(redeemMethodOf(null)).toBe("code");
 });
 
