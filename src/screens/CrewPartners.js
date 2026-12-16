@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { crewApi } from '../services/api';
 import { Modal } from '../portal/kit';
 import { useAdminCan } from '../portal/adminAccess';
+import AmbassadorPopupStats from '../portal/AmbassadorPopupStats'; // feat/ambassador-popup
 
 export default function CrewPartners() {
   const canManage = useAdminCan()('crew.manage'); // P5a: changes need crew.manage (as on the server); crew.view only reads
@@ -49,6 +50,7 @@ export default function CrewPartners() {
         <h1 style={s.title}>crew partners</h1>
         {canManage && <button style={s.btnPrimary} onClick={() => setOpen(true)}>+ add partner</button>}
       </div>
+      <AmbassadorPopupStats />
       <form style={s.filter} onSubmit={(e) => { e.preventDefault(); const v = uni.trim(); setApplied(v); load(v); }}>
         <label htmlFor="crew-uni-filter" style={s.filterLabel}>university</label>
         <input id="crew-uni-filter" style={{ ...s.input, maxWidth: 280 }} value={uni} onChange={(e) => setUni(e.target.value)} placeholder="e.g. NED University" />

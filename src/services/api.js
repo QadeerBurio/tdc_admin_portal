@@ -74,6 +74,8 @@ export const pushCampaignsApi = {
 export const crewApi = {
   // Inbox — pending posts + applications
   inbox: () => api.get('/admin/crew/inbox').then((r) => r.data),
+  // feat/ambassador-popup: the new-student popup's counts (counts only)
+  popupStats: () => api.get('/admin/crew/popup-stats').then((r) => r.data),
 
   // Partners
   // P2: optional { university } (a University id or name); none = every partner, as before
