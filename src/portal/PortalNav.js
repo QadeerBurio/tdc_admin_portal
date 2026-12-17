@@ -90,7 +90,8 @@ export const ADMIN_MENU = [
   {
     // owner (Phase A): safety has its own group (confession safety log: reports for all content, held posts, plan P4-7)
     title: "safety",
-    items: [["safety", "safety", "shield", "red"], ["suspensions", "suspended accounts", "pause", "orange"]], // feat/account-suspension
+    // fix/health-portal (#16): "safety reports", so the item's name differs from the group header "safety"
+    items: [["safety", "safety reports", "shield", "red"], ["suspensions", "suspended accounts", "pause", "orange"]], // feat/account-suspension
   },
   {
     title: "settings",

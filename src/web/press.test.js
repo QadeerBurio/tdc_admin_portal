@@ -3,9 +3,9 @@
 // has the outlet's name as alt text and loads lazily; the home strip links to /founder ("read the story"); the
 // founder page's meta description mentions the coverage; plain copy (lowercase "tdc", no em dashes, no "as seen on").
 import React from "react";
+import { render, screen, within } from "@testing-library/react";
 
 beforeAll(() => { window.scrollTo = () => {}; });
-import { render, screen, within } from "@testing-library/react";
 
 jest.mock("react-router-dom", () => ({ Link: ({ to, children, ...rest }) => <a href={to} {...rest}>{children}</a>, NavLink: ({ to, children }) => <a href={to}>{children}</a>, useNavigate: () => jest.fn(), useLocation: () => ({ pathname: "/" }) }));
 jest.mock("./useOffers", () => ({ useOffers: () => ({ brands: [], loading: false, live: false }) }));
