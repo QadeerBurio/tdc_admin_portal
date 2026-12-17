@@ -66,7 +66,7 @@ test("search, pick (unmatched names: merge first, can't be picked), preview, the
   expect(save).toBeDisabled(); // preview first
   fireEvent.click(screen.getByRole("button", { name: "preview" }));
   const pv = await screen.findByTestId("ur-preview");
-  expect(featuresApi.uniPreview).toHaveBeenCalledWith({ target: { kind: "group", key: "social" }, universityIds: ["u1"], hideExisting: true });
+  expect(featuresApi.uniPreview).toHaveBeenCalledWith({ target: { kind: "group", key: "social" }, universityIds: ["u1"], hideExisting: true, effect: "restrict" });
   expect(pv).toHaveTextContent("1240 students affected");
   expect(screen.getByTestId("ur-merge-first")).toHaveTextContent("Mehran Engg Univ (12 students)");
   expect(pv).toHaveTextContent("what Mehran University of Engineering and Technology students will see");
@@ -74,7 +74,32 @@ test("search, pick (unmatched names: merge first, can't be picked), preview, the
   expect(save).toBeDisabled(); // a reason too
   fireEvent.change(screen.getByLabelText(/reason/), { target: { value: "campus pilot: social off" } });
   fireEvent.click(save);
-  await waitFor(() => expect(featuresApi.uniCreate).toHaveBeenCalledWith({ target: { kind: "group", key: "social" }, universityIds: ["u1"], hideExisting: true, reason: "campus pilot: social off" }));
+  await waitFor(() => expect(featuresApi.uniCreate).toHaveBeenCalledWith({ target: { kind: "group", key: "social" }, universityIds: ["u1"], hideExisting: true, effect: "restrict", reason: "campus pilot: social off" }));
+});
+
+test("phase 2: \"on ONLY for these universities\" (a pilot): who keeps it, who loses it, the admin types the feature's name", async () => {
+  featuresApi.uniPreview.mockResolvedValue({ target: { kind: "group", key: "jobs" }, effect: "allow", students: 300, others: 9700, universities: [{ id: "u1", name: "NED University", students: 300 }], unmatched: [], confirmText: "jobs & career",
+    theyLose: ["only the students of NED University have Jobs & career", "every other student (9700) loses it", "students with no university lose it too"] });
+  featuresApi.uniTargets.mockResolvedValue({ ...TARGETS, groups: [...TARGETS.groups, { key: "jobs", label: "Jobs & career", what: "Jobs and internships…", content: false, flags: [], needs: ["Resume builder & coach"] }] });
+  render(<UniversityRules />);
+  await screen.findByTestId("university-rules", {}, { timeout: 5000 });
+  fireEvent.change(screen.getByLabelText("what to switch off"), { target: { value: "group:jobs" } });
+  expect(screen.getByTestId("ur-needs")).toHaveTextContent("works together with: Resume builder & coach");
+  fireEvent.change(screen.getByLabelText("how"), { target: { value: "allow" } });
+  fireEvent.change(screen.getByLabelText("search a university"), { target: { value: "ned" } });
+  fireEvent.click(within(await screen.findByTestId("ur-found", {}, { timeout: 3000 })).getAllByRole("option")[0]);
+  fireEvent.click(screen.getByRole("button", { name: "preview" }));
+  const pv = await screen.findByTestId("ur-preview");
+  expect(pv).toHaveTextContent("300 students keep it · 9700 other students lose it");
+  fireEvent.change(screen.getByLabelText(/reason \(kept/), { target: { value: "pilot at one campus" } });
+  const save = screen.getByRole("button", { name: /on only for 1 university/ });
+  expect(save).toBeDisabled(); // not typed yet
+  fireEvent.change(screen.getByTestId("ur-confirm"), { target: { value: "jobs" } });
+  expect(save).toBeDisabled(); // wrong words
+  fireEvent.change(screen.getByTestId("ur-confirm"), { target: { value: "Jobs & Career" } });
+  expect(save).not.toBeDisabled();
+  fireEvent.click(save);
+  await waitFor(() => expect(featuresApi.uniCreate).toHaveBeenCalledWith(expect.objectContaining({ effect: "allow", confirm: "Jobs & Career", target: { kind: "group", key: "jobs" }, hideExisting: false })));
 });
 
 test("a group without content (messages): no 'hide their posts' choice; changing anything asks for a new preview", async () => {

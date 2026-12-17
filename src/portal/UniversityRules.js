@@ -1,6 +1,7 @@
 // src/portal/UniversityRules.js (feat/university-rules): the Features page's "university rules": switch a feature
 // group (social, messages, skillshare, AI assistant) or one student feature off for the students of some
-// universities. Restrict only for now ("allow" for pilots comes in phase 2).
+// universities ("restrict"), or on ONLY for some universities ("allow", a pilot: every other student loses it; the
+// admin types the feature's name to confirm; phase 2).
 //   new rule: pick what, pick universities (search; unmatched names say "merge first"), "hide their existing posts"
 //   (groups with content, on by default), a reason; "preview" shows the counts per university, look-alike names to
 //   merge first and "what <university> students will see"; then save.
@@ -25,6 +26,8 @@ export default function UniversityRules() {
   const [found, setFound] = useState([]);
   const [picked, setPicked] = useState([]); // [{ id, name }]
   const [hide, setHide] = useState(true);
+  const [effect, setEffect] = useState("restrict"); // restrict | allow (phase 2)
+  const [confirm, setConfirm] = useState("");
   const [reason, setReason] = useState("");
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -49,9 +52,11 @@ export default function UniversityRules() {
   const [kind, key] = target.split(":");
   const group = kind === "group" ? targets?.groups.find((g) => g.key === key) : null;
   const flag = kind === "flag" ? targets?.flags.find((f) => f.key === key) : null;
-  const content = !!group?.content;
-  const body = { target: { kind, key }, universityIds: picked.map((u) => u.id), hideExisting: content ? hide : false };
-  const changed = () => setPreview(null);
+  const content = !!group?.content && effect === "restrict";
+  const body = { target: { kind, key }, universityIds: picked.map((u) => u.id), hideExisting: content ? hide : false, effect };
+  const changed = () => { setPreview(null); setConfirm(""); };
+  const confirmText = preview?.confirmText || "";
+  const confirmed = effect !== "allow" || (confirmText && confirm.trim().toLowerCase() === confirmText);
 
   const runPreview = async () => {
     setBusy(true);
@@ -60,9 +65,9 @@ export default function UniversityRules() {
   const save = async () => {
     setBusy(true);
     try {
-      await featuresApi.uniCreate({ ...body, reason: reason.trim() });
-      toast(`${group?.label || flag?.label}: off for ${picked.map((u) => u.name).join(", ")}: saved`);
-      setPicked([]); setReason(""); setPreview(null); setQ("");
+      await featuresApi.uniCreate({ ...body, reason: reason.trim(), ...(effect === "allow" ? { confirm: confirm.trim() } : {}) });
+      toast(effect === "allow" ? `${group?.label || flag?.label}: only for ${picked.map((u) => u.name).join(", ")}: saved` : `${group?.label || flag?.label}: off for ${picked.map((u) => u.name).join(", ")}: saved`);
+      setPicked([]); setReason(""); setPreview(null); setQ(""); setConfirm("");
       await load();
     } catch (e) { toast(e?.message || "could not save"); } finally { setBusy(false); }
   };
@@ -72,7 +77,7 @@ export default function UniversityRules() {
 
   const active = list.filter((r) => r.active);
   const columns = [
-    { key: "label", label: "feature", render: (r) => <strong>{r.label}</strong> },
+    { key: "label", label: "feature", render: (r) => <span><strong>{r.label}</strong>{r.effect === "allow" ? <span className="k-hint" style={{ display: "block" }}>only these universities</span> : null}</span> },
     { key: "universities", label: "universities", style: { maxWidth: 280 }, render: (r) => r.universities.map((u) => u.name).join(", ") },
     { key: "students", label: "students", render: (r) => (r.active ? (r.students == null ? "–" : r.students) : "–") },
     { key: "hide", label: "their posts", render: (r) => (r.target.kind === "group" ? (r.hideExisting ? "hidden from others" : "still visible") : "–") },
@@ -100,6 +105,11 @@ export default function UniversityRules() {
               </optgroup>
             </Select>
             <span className="k-hint" style={{ display: "block", marginTop: 4 }} data-testid="ur-what">{group ? group.what : flag ? `one feature${flag.groups.length ? ` (part of ${flag.groups.join(", ")})` : ""}` : ""}</span>
+            {group?.needs?.length > 0 && <span className="k-hint" style={{ display: "block", marginTop: 2 }} data-testid="ur-needs">works together with: {group.needs.join(", ")} (switching this off never switches that off)</span>}
+            <Select aria-label="how" value={effect} onChange={(e) => { setEffect(e.target.value); changed(); }} style={{ marginTop: 8 }} data-testid="ur-effect">
+              <option value="restrict">switch it off for these universities</option>
+              <option value="allow">on ONLY for these universities (a pilot)</option>
+            </Select>
           </Field>
           <Field label="universities" htmlFor="ur-search">
             <SearchInput id="ur-search" placeholder="search a university" aria-label="search a university" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -128,19 +138,24 @@ export default function UniversityRules() {
         </Field>
         <div style={{ display: "flex", gap: 10, marginTop: 10, flexWrap: "wrap" }}>
           <Button variant="secondary" onClick={runPreview} loading={busy && !preview} disabled={!picked.length}>preview</Button>
-          <Button onClick={save} loading={busy && !!preview} disabled={!preview || reason.trim().length < 3}>switch it off for {plural(picked.length, "university", "universities")}</Button>
+          <Button onClick={save} loading={busy && !!preview} disabled={!preview || reason.trim().length < 3 || !confirmed}>{effect === "allow" ? `on only for ${plural(picked.length, "university", "universities")}` : `switch it off for ${plural(picked.length, "university", "universities")}`}</Button>
         </div>
         {preview && (
           <div data-testid="ur-preview" style={{ marginTop: 14, padding: 14, borderRadius: 16, background: "#FFF6DC" }}>
-            <strong>{plural(preview.students, "student", "students")} affected</strong>
+            <strong>{effect === "allow" ? `${plural(preview.students, "student", "students")} keep it · ${plural(preview.others || 0, "other student loses", "other students lose")} it` : `${plural(preview.students, "student", "students")} affected`}</strong>
             <span className="k-hint"> ({preview.universities.map((u) => `${u.name}: ${u.students}`).join(" · ")})</span>
             {preview.unmatched?.length > 0 && (
               <p className="k-hint" style={{ margin: "6px 0 0" }} data-testid="ur-merge-first">merge first (unmatched names that look like it, not covered yet): {preview.unmatched.map((u) => `${u.name} (${plural(u.students, "student", "students")})`).join(", ")}</p>
             )}
-            <p style={{ margin: "10px 0 4px", fontWeight: 600 }}>what {firstName} students will see</p>
+            <p style={{ margin: "10px 0 4px", fontWeight: 600 }}>{effect === "allow" ? "what changes" : `what ${firstName} students will see`}</p>
             <ul style={{ margin: 0, paddingLeft: 18 }} data-testid="ur-they-lose">
               {preview.theyLose.map((x) => <li key={x}>{x}</li>)}
             </ul>
+            {effect === "allow" && (
+              <Field label={`type "${confirmText}" to confirm (every other student loses it)`} htmlFor="ur-confirm" style={{ marginTop: 10 }}>
+                <input id="ur-confirm" className="k-input" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" data-testid="ur-confirm" />
+              </Field>
+            )}
           </div>
         )}
       </Card>
