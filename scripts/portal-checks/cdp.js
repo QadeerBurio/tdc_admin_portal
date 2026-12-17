@@ -13,6 +13,7 @@
 //     page.idle() (no network request for a moment), page.settled() (idle and no CSS animation or transition
 //     running: run it before axe, or a dialog still fading in reads as low contrast); each with a timeout
 const { spawn, spawnSync } = require("child_process");
+require("./cors-headers"); // the portal's own request headers allowed by every mock API (X-TDC-Suspension)
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
