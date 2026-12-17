@@ -140,3 +140,10 @@
 @media (min-width: 1080px) {
   .sb-pickup { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* fix/loyalty-boxes: warnings, the allergen checklist, "more details", orders tdc marked paid */
+.sb-notice-warn { background: var(--yellow-soft); color: var(--ink); }
+.sb-checklist { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px 12px; margin: 6px 0 10px; }
+.sb-advanced { margin: 0 0 12px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+.sb-advanced > summary { cursor: pointer; font-weight: 700; min-height: 32px; display: flex; align-items: center; }
+.sb-advanced-body { display: grid; gap: 12px; margin-top: 10px; }
+.sb-autopaid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-bottom: 18px; }

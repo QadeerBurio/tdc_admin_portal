@@ -8,7 +8,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import Ico from "../portal/Ico";
-import { PageLoading, Button, IconButton, Field, Input, Textarea, Dropdown, DateInput, Modal, PageHeader, Segmented, Select, StatCard, EmptyState, Pill, Facts, Tabs, toast, confirmDialog } from "../portal/kit";
+import { PageLoading, Button, IconButton, Field, Input, Textarea, Dropdown, DateInput, Modal, PageHeader, Segmented, Select, StatCard, EmptyState, Pill, Facts, Tabs, Checkbox, toast, confirmDialog } from "../portal/kit";
+import { loyaltyWarnings } from "../portal/loyaltyWarnings";
 import LoyaltyMembers from "../portal/LoyaltyMembers";
 import LoyaltyPreview, { ruleText, StampPreview, rewardLabelOf } from "../portal/LoyaltyPreview";
 import loyaltyApi from "../services/loyaltyApi";
@@ -31,7 +32,8 @@ const blankForm = () => ({
   startDate: "",
   endDate: "",
   mode: "tiers",
-  reward: { visitsNeeded: 5, kind: "item", value: "", item: "", maxPerStudent: "", maxPerMonth: "", combine: "stack" },
+  reward: { visitsNeeded: 5, kind: "item", value: "", item: "", maxPerStudent: "", maxPerMonth: "", combine: "stack", expiryDays: 60 },
+  boxVisits: false, // fix/loyalty-boxes (D6): Surprise Box pickups count as visits
 });
 const QUICK_VISITS = [1, 2, 3, 5, 10];
 export const MIN_VISITS = 1;
@@ -115,9 +117,10 @@ export default function BrandLoyalty() {
           eligibleOfferIds: p.eligibleOfferIds || [],
           branchIds: p.branchIds || [],
           mode: p.mode === "reward" ? "reward" : "tiers",
-          reward: p.reward ? { visitsNeeded: p.reward.visitsNeeded, kind: p.reward.kind, value: p.reward.value ?? "", item: p.reward.item || "", maxPerStudent: p.reward.maxPerStudent ?? "", maxPerMonth: p.reward.maxPerMonth ?? "", combine: p.reward.combine === "replace" ? "replace" : "stack" } : blankForm().reward,
+          reward: p.reward ? { visitsNeeded: p.reward.visitsNeeded, kind: p.reward.kind, value: p.reward.value ?? "", item: p.reward.item || "", maxPerStudent: p.reward.maxPerStudent ?? "", maxPerMonth: p.reward.maxPerMonth ?? "", combine: p.reward.combine === "replace" ? "replace" : "stack", expiryDays: p.reward.expiryDays ?? 60 } : blankForm().reward,
           startDate: toDay(p.startsAt),
           endDate: toDay(p.endsAt),
+          boxVisits: !!p.boxVisits,
         });
       }
     } catch (err) {
@@ -163,7 +166,9 @@ export default function BrandLoyalty() {
       ...(form.reward.kind === "item" ? { item: form.reward.item.trim() } : { value: Number(form.reward.value) }),
       maxPerStudent: form.reward.maxPerStudent === "" ? null : Number(form.reward.maxPerStudent),
       maxPerMonth: form.reward.maxPerMonth === "" ? null : Number(form.reward.maxPerMonth),
+      expiryDays: form.reward.expiryDays === "" ? null : Number(form.reward.expiryDays),
     } } : {}),
+    boxVisits: !!form.boxVisits,
     startsAt: startOfDay(form.startDate),
     endsAt: endOfDay(form.endDate),
   });
@@ -178,7 +183,8 @@ export default function BrandLoyalty() {
       : rw.kind === "percent" && !(Number(rw.value) >= 1 && Number(rw.value) <= cap) ? `% off: 1 to ${cap}`
         : rw.kind === "amount" && !(Number.isInteger(Number(rw.value)) && Number(rw.value) >= 1) ? "PKR off: a whole amount"
           : rw.kind === "item" && rw.item.trim().length < 2 ? "name the free item"
-            : null;
+            : rw.expiryDays !== "" && !(Number.isInteger(Number(rw.expiryDays)) && (Number(rw.expiryDays) === 0 || (Number(rw.expiryDays) >= 7 && Number(rw.expiryDays) <= 365))) ? "use within: 7 to 365 days, or 0 for no end"
+              : null;
   const setReward = (k, v) => setForm((f) => ({ ...f, reward: { ...f.reward, [k]: v } }));
   const invalid = !!dateError || tierError || !!rewardError;
 
@@ -338,6 +344,7 @@ export default function BrandLoyalty() {
             </div>
             <div className="k-row" style={{ flexWrap: "wrap", gap: 12 }}>
               <Field label="most rewards per student" hint="empty = no limit" htmlFor="rw-max" style={{ flex: "1 1 160px" }}><Input id="rw-max" type="number" min={1} max={100} value={rw.maxPerStudent} onChange={(e) => setReward("maxPerStudent", e.target.value)} /></Field>
+              <Field label="use within (days)" hint="new rewards only; 0 = no end (default 60)" htmlFor="rw-expiry" style={{ flex: "1 1 160px" }}><Input id="rw-expiry" type="number" min={0} max={365} value={rw.expiryDays} onChange={(e) => setReward("expiryDays", e.target.value)} /></Field>
               <Field label="most rewards per student a month" hint="empty = no limit" htmlFor="rw-month" style={{ flex: "1 1 160px" }}><Input id="rw-month" type="number" min={1} max={31} value={rw.maxPerMonth} onChange={(e) => setReward("maxPerMonth", e.target.value)} /></Field>
             </div>
             {rw.kind !== "item" && (
@@ -416,6 +423,8 @@ export default function BrandLoyalty() {
           <Field label="branches that count" hint="none selected = every branch">
             <Dropdown multiple options={branchOptions} value={form.branchIds} onChange={(v) => setForm((f) => ({ ...f, branchIds: v }))} placeholder="every branch" disabled={ended} />
           </Field>
+          <Checkbox label="surprise box pickups count as visits (a box picked up and paid adds a visit)" checked={!!form.boxVisits} disabled={ended} onChange={(e) => setForm((f) => ({ ...f, boxVisits: e.target.checked }))} />
+          {loyaltyWarnings(form, offers).map((w) => <p key={w.id} className="k-note warn" role="status" data-warning={w.id}>{w.text}</p>)}
           <Field label="terms students see" htmlFor="loy-terms">
             <Textarea id="loy-terms" rows={3} maxLength={1000} value={form.terms} onChange={(e) => setForm((f) => ({ ...f, terms: e.target.value }))} placeholder="e.g. one visit a day counts. dine-in only." />
           </Field>

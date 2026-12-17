@@ -34,12 +34,17 @@ export const surplusApi = {
   removePhoto: (id, version) => unwrap(api.delete(`/surplus/merchant/listings/${id}/image`, { data: { version } })),
   orders: (scope = "live") => unwrap(api.get("/surplus/merchant/orders", { params: { scope } })),
   transition: (id, body) => unwrap(api.post(`/surplus/merchant/orders/${id}/transition`, body)),
+  // an order tdc marked paid ("auto"): { paid: false, reason } → not paid, or { paid: true }; within 7 days
+  setPayment: (id, body) => unwrap(api.post(`/surplus/merchant/orders/${id}/payment`, body)),
   // { code | qr, branchId, markPaid }
   verifyPickup: (body) => unwrap(api.post("/surplus/merchant/verify-pickup", body)),
   summary: () => unwrap(api.get("/surplus/merchant/summary")),
   // admin
   adminOrders: (params) => unwrap(api.get("/surplus/admin/orders", { params })),
   adminNoShows: () => unwrap(api.get("/surplus/admin/no-shows")),
+  // Surprise Box order pauses (3 no-shows in 30 days → 7 days); lift needs a reason
+  adminPauses: (status = "active") => unwrap(api.get("/surplus/admin/pauses", { params: { status } })),
+  liftPause: (id, body) => unwrap(api.post(`/surplus/admin/pauses/${id}/lift`, body)),
   adminCases: (status = "open") => unwrap(api.get("/surplus/admin/cases", { params: { status } })),
   decideCase: (id, body) => unwrap(api.post(`/surplus/admin/cases/${id}/decide`, body)),
   adminBrands: () => unwrap(api.get("/surplus/admin/brands")),
