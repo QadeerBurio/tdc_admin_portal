@@ -105,7 +105,7 @@ export default function AdminSafety() {
   return (
     <div className="tdcp k-page admin-safety">
       <div className="safety-header">
-        <PageHeader title="safety" sub="Review reports, check moderation decisions, and manage confession safety settings." />
+        <PageHeader title="safety reports" sub="Review reports, check moderation decisions, and manage confession safety settings." /> {/* the menu item's name (fix/health-portal #16) */}
       </div>
       <div className="k-card safety-tabs"><Tabs tabs={tabs} value={tab} onChange={setTab} label="safety" /></div>
       {tab === "settings" ? <SafetySettings /> : tab === "observed" ? <Observed /> :

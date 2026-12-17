@@ -41,6 +41,11 @@ function handle(method, url) {
   if (p === "/api/admin/actions/facets") return ok({ actions: [], targetTypes: [], admins: [] });
   if (p === "/api/admin/safety/queue") return ok({ tab: "reported", items: [] });
   if (p === "/api/analytics/admin/metrics") return require("./mock-admin-metrics").metrics();
+  // feat/brand-revenue: the brands revenue page reads totals and the per-source split (an empty list, zero totals)
+  if (p === "/api/brand-revenue/admin/brands") {
+    const zero = { revenue: 0, sales: 0, discount: 0, transactions: 0 };
+    return { period: { key: "all" }, totals: { ...zero, uniqueStudents: 0, withoutBill: 0 }, bySource: { offer: zero, loyalty: zero, surprise_box: zero, reward: zero }, brands: [], deletedBrands: null };
+  }
   return undefined;
 }
 
@@ -73,7 +78,7 @@ const MENU = [
   ["crew", ["crew inbox", "crew partners", "crew campaigns", "crew credentials"]],
   // Phase A (owner): safety has its own group. This mock has no /api/admin/me/access (an older server): every page an
   // admin had before, so not the super admins' team & access page
-  ["safety", ["safety"]],
+  ["safety", ["safety reports", "suspended accounts"]], // fix/health-portal #16: "safety reports"; feat/account-suspension
   ["settings", ["features"]],
 ];
 

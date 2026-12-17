@@ -69,7 +69,7 @@ const GATED = [
   let pg = await open("member");
   const memberAsked = GATED.filter(([k]) => asked("member", k)).map(([k, p]) => `${k} (${p})`);
   check("member: no background call without its permission", memberAsked.length === 0, memberAsked.join(", "));
-  check("member: the metrics and revenue tiles are still asked (they have analytics.view and revenue.view)", asked("member", "GET /api/analytics/admin/metrics") && asked("member", "GET /api/offers/admin/brands-revenue"));
+  check("member: the metrics and revenue tiles are still asked (they have analytics.view and revenue.view)", asked("member", "GET /api/analytics/admin/metrics") && asked("member", "GET /api/brand-revenue/admin/brands")); // feat/brand-revenue: the shared revenue total
   const early = calls.filter((c) => c.who === "member" && !/me\/access|flags\/me|auth\/me/.test(c.k) && /\/api\/admin\/|\/api\/analytics\/admin|\/api\/offers\/admin|\/api\/organizer\/admin|\/api\/events\/my-events/.test(c.k) && (!accessAt.member || c.at < accessAt.member));
   check("member: nothing asked before their access was known", early.length === 0, early.map((c) => c.k).join(", "));
   check("member: the dashboard opens, no page error", !pg.errs.length && /dashboard|overview/i.test(await pg.evaluate(`document.body.innerText || ""`)), pg.errs.join(" | "));
