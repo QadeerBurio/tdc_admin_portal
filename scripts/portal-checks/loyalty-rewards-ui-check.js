@@ -144,7 +144,8 @@ const AXE = fs.readFileSync(require.resolve("axe-core/axe.min.js", { paths: [pat
   await click("save changes");
   await sleep(1200);
   const p = patches[patches.length - 1] || {};
-  check("save: PATCH mode reward + the reward (combine, limits as numbers or null), no maxDiscountPct", p.mode === "reward" && JSON.stringify(p.reward) === JSON.stringify({ visitsNeeded: 3, kind: "item", combine: "stack", item: "a free coffee", maxPerStudent: null, maxPerMonth: 2 }) && !("maxDiscountPct" in p), JSON.stringify(p));
+  // fix/loyalty-boxes: the reward carries "use within" (default 60 days) and the program "box pickups count" (off)
+  check("save: PATCH mode reward + the reward (combine, limits as numbers or null, use within 60 days), box visits off, no maxDiscountPct", p.mode === "reward" && JSON.stringify(p.reward) === JSON.stringify({ visitsNeeded: 3, kind: "item", combine: "stack", item: "a free coffee", maxPerStudent: null, maxPerMonth: 2, expiryDays: 60 }) && p.boxVisits === false && !("maxDiscountPct" in p), JSON.stringify(p));
 
   // verify student: the waiting reward BEFORE confirming, applied to this bill
   await go(pg, `http://127.0.0.1:${WEB}/verifyclaim`);

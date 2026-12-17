@@ -58,7 +58,9 @@ if (!fs.existsSync(path.join(build, "index.html"))) {
 }
 
 // Node 20-21 needs the flag for the WebSocket the Chrome driver uses; Node 22+ has it built in
-const nodeArgs = typeof WebSocket === "undefined" ? ["--experimental-websocket"] : [];
+// every check: the portal's own request headers (X-TDC-Suspension) allowed by its mock API's CORS answer, also for
+// the checks that don't load cdp.js (cors-headers.js)
+const nodeArgs = [...(typeof WebSocket === "undefined" ? ["--experimental-websocket"] : []), "--require", path.join(HERE, "cors-headers.js")];
 // run one check in its own process with a hard time limit (CHECK_TIMEOUT_MS, default 4 minutes): past it, the
 // check and everything it started (Chrome, its mock servers) are killed, so a hung check can't hold the run or the
 // shared mock ports, and it's reported as a TIMEOUT

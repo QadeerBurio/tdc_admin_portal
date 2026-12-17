@@ -122,14 +122,15 @@ http.createServer((q, s) => {
 
     const page = await ev(`(() => {
       const root = document.querySelector('${SCREEN}');
-      const counts = [...root.querySelectorAll('[aria-label="unmatched counts"] .k-stat')].map((s) => s.innerText.replace(/\\s+/g, " ").trim());
+      // the redesign (73f154d / 83cbd1d): the counts are "11 unmatched names" chips, the high names are cards
+      const counts = [...root.querySelectorAll('[aria-label="unmatched counts"] > *')].map((s) => [...s.children].map((c) => c.textContent.trim()).join(" ").replace(/\\s+/g, " ").trim());
       const heads = [...root.querySelectorAll("section h3")].map((x) => x.innerText.trim());
-      const high = [...root.querySelectorAll('section[data-group="high"] tbody input[type=checkbox]')];
+      const high = [...root.querySelectorAll('section[data-group="high"] .uni-ucard input[type=checkbox]')];
       return { counts, heads, high: high.length, ticked: high.filter((c) => c.checked).length, sideways: document.scrollingElement.scrollWidth - innerWidth,
         selects: root.querySelectorAll('section[data-group="review"] select').length, addNew: [...root.querySelectorAll("button")].filter((x) => /as new$/.test(x.getAttribute("aria-label") || "")).length };
     })()`);
-    check(`${label}: counts: 11 unmatched names, 34 students affected, 2 matched today`, page.counts.some((c) => /unmatched names 11/.test(c)) && page.counts.some((c) => /students affected 34/.test(c)) && page.counts.some((c) => /matched today 2/.test(c)), JSON.stringify(page.counts));
-    check(`${label}: grouped high → medium / low → none`, page.heads.join(" | ") === "high confidence · 7 | medium and low confidence · 3 | no likely match · 1", page.heads.join(" | "));
+    check(`${label}: counts: 11 unmatched names, 34 students affected, 2 matched today`, page.counts.some((c) => /^11 unmatched names$/.test(c)) && page.counts.some((c) => /^34 students affected$/.test(c)) && page.counts.some((c) => /^2 matched today$/.test(c)), JSON.stringify(page.counts));
+    check(`${label}: grouped high → medium / low → none`, page.heads.join(" | ") === "high confidence · 7 | check these · 3 | no match · 1", page.heads.join(" | "));
     check(`${label}: 7 high names, the 6 exact ones ticked (Karachi University is not exact)`, page.high === 7 && page.ticked === 6 && (await ev(`!document.querySelector('[aria-label="select Karachi University"]').checked && [...document.querySelectorAll('${SCREEN} button')].some((x) => x.innerText.trim() === "Select exact matches (6)")`)));
     check(`${label}: medium / low names each have a dropdown; add as new on the rest`, page.selects === 3 && page.addNew === 4, JSON.stringify(page));
     check(`${label}: no page scroll sideways`, page.sideways <= 0, String(page.sideways));
@@ -153,8 +154,8 @@ http.createServer((q, s) => {
     const bulk = writes.filter((x) => x.p === "/api/admin/universities/unmatched/match-bulk");
     check(`${label}: one bulk call with the 6 ticked names and their suggestions`, writes.length === 1 && bulk.length === 1 && bulk[0].body.items.length === 6 && bulk[0].body.items.every((it) => (it.id.startsWith("h") && it.toId === "u1") || (it.id.startsWith("n") && it.toId === "u2")), JSON.stringify(writes));
     await sleep(1000);
-    const after = await ev(`[...document.querySelectorAll('${SCREEN} [aria-label="unmatched counts"] .k-stat')].map((s) => s.innerText.replace(/\\s+/g, " ").trim()).join(" | ")`);
-    check(`${label}: counts after: 5 left, 8 matched today`, /unmatched names 5/.test(after) && /matched today 8/.test(after), after);
+    const after = await ev(`[...document.querySelectorAll('${SCREEN} [aria-label="unmatched counts"] > *')].map((s) => [...s.children].map((c) => c.textContent.trim()).join(" ").replace(/\\s+/g, " ").trim()).join(" | ")`);
+    check(`${label}: counts after: 5 left, 8 matched today`, /\b5 unmatched names\b/.test(after) && /\b8 matched today\b/.test(after), after);
 
     // a medium one, matched to another university from its dropdown
     await ev(`(() => { const s = document.querySelector('[aria-label="match UET to"]'); const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set; set.call(s, "u5"); s.dispatchEvent(new Event("change", { bubbles: true })); return true; })()`);
