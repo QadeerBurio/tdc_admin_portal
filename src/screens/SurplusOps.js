@@ -2,7 +2,8 @@
 //   cases     support cases (disputes) opened within 24 hours of pickup: decide upheld / not upheld / no action
 //             with a note. Nothing is refunded: no money passes through tdc.
 //   orders    every order, filter by state
-//   no-shows  students with no-shows in the last 90 days, for review. Nobody is banned automatically.
+//   no-shows  students with no-shows in the last 90 days. 3 in 30 days pause Surprise Box orders for 7 days (nothing
+//             else); an admin can lift a pause early with a reason. Cases and no-shows are one queue (fix/loyalty-boxes).
 //   brands    upheld cases and no-shows per brand; block or unblock a brand's listings (with a reason)
 import React, { useCallback, useEffect, useState } from "react";
 import { PageHeader, PageLoading, Button, Field, Textarea, Select, Tabs, EmptyState, Pill, Table, Modal, toast } from "../portal/kit";
@@ -12,7 +13,7 @@ import AdminSurplusListings from "./AdminSurplusListings";
 const REASON = { not_as_described: "not as described", food_safety: "food safety", not_handed_over: "not handed over", wrong_no_show: "wrong no-show", merchant_cancelled_late: "cancelled late by the brand", charged_wrong_price: "charged the wrong price", other: "other" };
 
 export default function SurplusOps() {
-  const [tab, setTab] = useState("cases");
+  const [tab, setTab] = useState("queue");
   const [available, setAvailable] = useState(null);
   useEffect(() => { surplusApi.adminAvailable().then(setAvailable); }, []);
   if (available === null) return <PageLoading />;
@@ -20,14 +21,24 @@ export default function SurplusOps() {
   return (
     <div className="tdcp k-page" data-screen="surplus-ops">
       <PageHeader title="surprise boxes" sub="pickup-only pilot, paid at pickup: tdc records orders, no-shows and disputes; it never takes money." />
-      <Tabs label="surprise box operations" value={tab} onChange={setTab} tabs={[{ id: "cases", label: "support cases", icon: "alert" }, { id: "orders", label: "orders", icon: "receipt" }, { id: "noshows", label: "no-shows", icon: "clock" }, { id: "brands", label: "brands", icon: "store" }, { id: "listings", label: "listings", icon: "gift" }]} />
+      <Tabs label="surprise box operations" value={tab} onChange={setTab} tabs={[{ id: "queue", label: "cases & no-shows", icon: "alert" }, { id: "orders", label: "orders", icon: "receipt" }, { id: "brands", label: "brands", icon: "store" }, { id: "listings", label: "listings", icon: "gift" }]} />
       <div style={{ marginTop: 16 }}>
-        {tab === "cases" && <Cases />}
+        {tab === "queue" && <Queue />}
         {tab === "orders" && <Orders />}
-        {tab === "noshows" && <NoShows />}
+
         {tab === "brands" && <Brands />}
         {tab === "listings" && <AdminSurplusListings />}
       </div>
+    </div>
+  );
+}
+
+// fix/loyalty-boxes: one queue for the admin: open cases first, then no-shows and pauses
+function Queue() {
+  return (
+    <div style={{ display: "grid", gap: 24 }} data-section="surplus-queue">
+      <section aria-labelledby="sq-cases"><h3 id="sq-cases" style={{ margin: "0 0 10px", fontSize: 18 }}>support cases</h3><Cases /></section>
+      <section aria-labelledby="sq-noshows"><h3 id="sq-noshows" style={{ margin: "0 0 10px", fontSize: 18 }}>no-shows and pauses</h3><NoShows /></section>
     </div>
   );
 }
@@ -104,18 +115,37 @@ function Orders() {
 
 function NoShows() {
   const [data, setData] = useState(null);
-  useEffect(() => { surplusApi.adminNoShows().then(setData).catch((e) => { toast(e.message, "bad"); setData({ students: [] }); }); }, []);
+  const [lifting, setLifting] = useState(null);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => surplusApi.adminNoShows().then(setData).catch((e) => { toast(e.message, "bad"); setData({ students: [] }); }), []);
+  useEffect(() => { load(); }, [load]);
+  const lift = async () => {
+    setBusy(true);
+    try {
+      await surplusApi.liftPause(lifting.pause.id, { reason });
+      toast(`${lifting.name} can order surprise boxes again`, "ok"); setLifting(null);
+    } catch (e) { toast(e.message, "bad"); } finally { setBusy(false); load(); }
+  };
   if (!data) return <PageLoading />;
   return (
     <>
       <p className="k-hint">{data.note} last 90 days.</p>
-      <Table rows={data.students} rowKey={(r) => r.studentId} minWidth={640} empty={<EmptyState icon="check" tone="green" title="no no-shows" />}
+      <Table rows={data.students} rowKey={(r) => r.studentId} minWidth={760} empty={<EmptyState icon="check" tone="green" title="no no-shows" />}
         columns={[
           { key: "name", label: "student", render: (r) => r.name },
           { key: "count", label: "no-shows", render: (r) => <Pill tone={r.count >= 3 ? "red" : r.count === 2 ? "orange" : "sand"}>{r.count}</Pill> },
           { key: "last", label: "last", render: (r) => karachi(r.last) },
           { key: "refs", label: "orders", render: (r) => r.refs.join(", ") },
+          { key: "pause", label: "surprise box orders", render: (r) => (r.pause
+            ? <><Pill tone="red">paused until {karachi(r.pause.until)}</Pill> <Button size="sm" variant="secondary" onClick={() => { setLifting(r); setReason(""); }}>lift</Button></>
+            : <Pill tone="green">open</Pill>) },
         ]} />
+      <Modal open={!!lifting} onClose={() => setLifting(null)} title={`lift ${lifting?.name || ""}'s pause?`} icon="lock" tone="green"
+        sub="they can order surprise boxes again straight away. the reason is recorded."
+        footer={<><Button variant="secondary" onClick={() => setLifting(null)}>keep it</Button><Button loading={busy} disabled={reason.trim().length < 3} onClick={lift}>lift the pause</Button></>}>
+        <Field label="reason (recorded)" htmlFor="so-lift-reason"><Textarea id="so-lift-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+      </Modal>
     </>
   );
 }

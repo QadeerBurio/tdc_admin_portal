@@ -90,12 +90,14 @@ http.createServer((q, s) => {
   expect("listings", await text(pg), ["Evening bakery box", "boxes available", "3 / 5", "PKR 450", "usually PKR 1,200", "contains gluten and dairy", "pause", "new surprise box"]);
   await pg.evaluate(`[...document.querySelectorAll("button")].find((x) => x.innerText.trim().toLowerCase() === "new surprise box")?.click(); true`);
   await sleep(600);
-  expect("new listing form: the food disclosures", await text(pg), ["branch (pickup place)", "contents may vary", "allergens", "allergen notes (required)", "best before", "pickup from (Karachi)", "pickup until (Karachi)", "price at pickup (PKR)", "until 30 minutes before pickup starts", "publish now"]);
+  await pg.evaluate(`document.querySelectorAll(".sb-advanced").forEach((d) => { d.open = true; }); true`); // fix/loyalty-boxes: "more details" folded
+  await sleep(200);
+  expect("new listing form: the food disclosures", await text(pg), ["branch (pickup place)", "contents may vary", "allergens", "none known", "gluten", "more details (optional)", "best before", "pickup from", "pickup until", "price at pickup (PKR)", "until 30 minutes before pickup starts", "publish now"]);
   await pg.evaluate(`[...document.querySelectorAll(".k-modal button, [role=dialog] button")].find((x) => x.innerText.trim().toLowerCase() === "cancel")?.click(); true`);
   await sleep(400);
   await pg.evaluate(`[...document.querySelectorAll("button")].find((x) => x.innerText.trim().toLowerCase() === "edit")?.click(); true`);
   await sleep(600);
-  const locked = await pg.evaluate(`!!document.querySelector("#sb-allergen-notes")?.disabled && !!document.querySelector("#sb-qty") && !document.querySelector("#sb-qty").disabled`);
+  const locked = await pg.evaluate(`!!document.querySelector("#sb-title")?.disabled && !!document.querySelector("#sb-price")?.disabled && !!document.querySelector("#sb-qty") && !document.querySelector("#sb-qty").disabled`);
   if (!locked) bad = 1;
   console.log(`edit after orders: ${locked ? "disclosures locked, quantity editable" : "NOT LOCKED"}`);
   await pg.evaluate(`[...document.querySelectorAll(".k-modal button, [role=dialog] button")].find((x) => x.innerText.trim().toLowerCase() === "cancel")?.click(); true`);

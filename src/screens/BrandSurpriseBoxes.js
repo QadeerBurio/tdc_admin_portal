@@ -4,14 +4,19 @@
 //   listings  create / edit a box with the food disclosures (contents may vary, allergens, best-before),
 //             quantity, prices and the pickup window; publish, pause, close. Once a student has ordered,
 //             the disclosures, price and window are locked (they accepted them).
-//             duplicate (same box, next possible pickup day, as a draft); cancel box (closes it and cancels
-//             its open orders with one reason the students see)
+//             duplicate (same box, next possible pickup day, as a draft); stop selling: close it (open orders
+//             stay) or close it and cancel its open orders with one reason the students see (one choice)
+//   fix/loyalty-boxes: the essentials first and "more details" folded away; an allergen checklist with "none known";
+//   warnings for no saving / a free box / pickup already started; orders show first name + university; cancelling
+//   one order puts the box back on sale unless "remove it from sale"; orders tdc marked paid automatically can be
+//   switched to "not paid" within 7 days
 //   pickup    verify a student's 6-character code or QR at the branch, then "paid at pickup" completes it
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Ico from "../portal/Ico";
-import { PageHeader, PageLoading, Button, Field, Input, Textarea, Select, DateInput, Checkbox, Tabs, StatCard, EmptyState, Pill, Facts, Modal, toast, confirmDialog } from "../portal/kit";
+import { PageHeader, PageLoading, Button, Field, Input, Textarea, Select, DateInput, Checkbox, Segmented, Tabs, StatCard, EmptyState, Pill, Facts, Modal, toast, confirmDialog } from "../portal/kit";
 import surplusApi, { STATE_LABEL, STATE_TONE, ACTION_LABEL, karachi, karachiToUtc, utcToKarachiInput } from "../services/surplusApi";
 import { duplicateForm, cancellableOrders } from "../portal/surplusDuplicate";
+import { ALLERGENS, toggleAllergen, isNoneKnown, extraNote, allergenNotesFor, formProblems, formWarnings } from "../portal/surpriseBoxForm";
 import useFlagsMe from "../portal/useFlagsMe";
 import "./styles/BrandSurpriseBoxes.css";
 
@@ -52,10 +57,13 @@ function Today() {
   const [busy, setBusy] = useState(null);
   const [cancelling, setCancelling] = useState(null);
   const [reason, setReason] = useState("");
+  const [removeBox, setRemoveBox] = useState(false);
+  const [autoPaid, setAutoPaid] = useState([]);
+  const [paying, setPaying] = useState(null); // an auto-paid order being switched: { order, reason }
   const load = useCallback(async () => {
     try {
-      const [s, o] = await Promise.all([surplusApi.summary(), surplusApi.orders("live")]);
-      setSummary(s); setOrders(o);
+      const [s, o, all] = await Promise.all([surplusApi.summary(), surplusApi.orders("live"), surplusApi.orders("all").catch(() => [])]);
+      setSummary(s); setOrders(o); setAutoPaid((all || []).filter((x) => x.canChangePayment));
     } catch (e) { toast(e.message, "bad"); setOrders([]); }
   }, []);
   useEffect(() => { load(); const t = setInterval(load, 20000); return () => clearInterval(t); }, [load]);
@@ -64,7 +72,7 @@ function Today() {
     try {
       await surplusApi.transition(o.id, { to, version: o.version, ...extra });
       toast(`order ${o.ref}: ${STATE_LABEL[to] || to}`, "ok");
-      setCancelling(null); setReason("");
+      setCancelling(null); setReason(""); setRemoveBox(false);
     } catch (e) {
       toast(e.code === "STALE_VERSION" ? "this order changed meanwhile; reloaded" : e.message, "bad");
     } finally { setBusy(null); load(); }
@@ -100,13 +108,13 @@ function Today() {
                     <strong>{o.ref}</strong><Pill tone={STATE_TONE[o.state]}>{STATE_LABEL[o.state]}</Pill>
                   </div>
                   <div className="sb-order-title">{o.qty} × {o.title}</div>
-                  <div className="k-hint">{o.student.firstName} · pickup {time(o.pickupStart)}–{time(o.pickupEnd)} · {o.branchName}</div>
+                  <div className="k-hint">{o.student.firstName}{o.student.university ? ` · ${o.student.university}` : ""} · pickup {time(o.pickupStart)}–{time(o.pickupEnd)} · {o.branchName}</div>
                   <div className="sb-order-total">collect {money(o.total, o.currency)} at pickup</div>
                   <div className="sb-actions">
                     {o.next.filter((n) => n !== "MERCHANT_CANCELLED").map((n) => (
                       <Button key={n} size="sm" disabled={busy === o.id} onClick={() => move(o, n, n === "COMPLETED" ? { markPaid: true } : {})}>{n === "COMPLETED" ? `paid ${money(o.total, o.currency)}: complete` : ACTION_LABEL[n]}</Button>
                     ))}
-                    {o.next.includes("MERCHANT_CANCELLED") && <Button size="sm" variant="secondary" disabled={busy === o.id} onClick={() => { setCancelling(o); setReason(""); }}>cancel</Button>}
+                    {o.next.includes("MERCHANT_CANCELLED") && <Button size="sm" variant="secondary" disabled={busy === o.id} onClick={() => { setCancelling(o); setReason(""); setRemoveBox(false); }}>cancel</Button>}
                   </div>
                 </div>
               ))}
@@ -115,8 +123,33 @@ function Today() {
         })}
       </div>
       <Modal open={!!cancelling} onClose={() => setCancelling(null)} title={`cancel order ${cancelling?.ref || ""}?`} sub="the student is told straight away, with your reason." icon="close" tone="red"
-        footer={<><Button variant="secondary" onClick={() => setCancelling(null)}>keep it</Button><Button variant="danger" disabled={reason.trim().length < 3} loading={busy === cancelling?.id} onClick={() => move(cancelling, "MERCHANT_CANCELLED", { reason })}>cancel order</Button></>}>
+        footer={<><Button variant="secondary" onClick={() => setCancelling(null)}>keep it</Button><Button variant="danger" disabled={reason.trim().length < 3} loading={busy === cancelling?.id} onClick={() => move(cancelling, "MERCHANT_CANCELLED", { reason, removeBox })}>cancel order</Button></>}>
         <Field label="reason (the student sees it)" htmlFor="sb-cancel-reason"><Textarea id="sb-cancel-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. we sold out earlier than expected" /></Field>
+        <Checkbox label={`also remove ${cancelling?.qty === 1 ? "this box" : "these boxes"} from sale (otherwise ${cancelling?.qty === 1 ? "it goes" : "they go"} back on sale)`} checked={removeBox} onChange={(e) => setRemoveBox(e.target.checked)} />
+      </Modal>
+      {autoPaid.length > 0 && (
+        <>
+          <h2 className="sb-section-title">Marked paid by tdc</h2>
+          <p className="k-hint">these were handed over but not marked paid, so tdc marked them paid 2 hours after pickup. if a student didn't pay, switch it within 7 days: your revenue follows.</p>
+          <div className="sb-autopaid" aria-label="marked paid by tdc">
+            {autoPaid.map((o) => (
+              <div key={o.id} className="k-card sb-order" data-order={o.ref}>
+                <div className="sb-card-heading"><strong>{o.ref}</strong><Pill tone={o.paymentState === "paid_at_pickup" ? "green" : "red"}>{o.paymentState === "paid_at_pickup" ? "paid · auto" : "not paid"}</Pill></div>
+                <div className="sb-order-title">{o.qty} × {o.title}</div>
+                <div className="k-hint">{o.student.firstName}{o.student.university ? ` · ${o.student.university}` : ""} · {money(o.total, o.currency)}{o.notPaid?.reason ? ` · ${o.notPaid.reason}` : ""}</div>
+                <div className="sb-actions">
+                  {o.paymentState === "paid_at_pickup"
+                    ? <Button size="sm" variant="secondary" onClick={() => setPaying({ order: o, reason: "" })}>not paid</Button>
+                    : <Button size="sm" variant="secondary" onClick={async () => { try { await surplusApi.setPayment(o.id, { paid: true }); toast(`order ${o.ref}: paid`, "ok"); } catch (e) { toast(e.message, "bad"); } load(); }}>paid after all</Button>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      <Modal open={!!paying} onClose={() => setPaying(null)} title={`order ${paying?.order?.ref || ""} wasn't paid?`} sub="it comes out of your surprise box revenue. the reason is recorded." icon="coin" tone="orange"
+        footer={<><Button variant="secondary" onClick={() => setPaying(null)}>keep it paid</Button><Button variant="danger" disabled={(paying?.reason || "").trim().length < 3} onClick={async () => { try { await surplusApi.setPayment(paying.order.id, { paid: false, reason: paying.reason.trim() }); toast(`order ${paying.order.ref}: not paid`, "ok"); setPaying(null); } catch (e) { toast(e.message, "bad"); } load(); }}>mark not paid</Button></>}>
+        <Field label="what happened" htmlFor="sb-notpaid-reason"><Textarea id="sb-notpaid-reason" value={paying?.reason || ""} onChange={(e) => { const v = e.target.value; setPaying((p) => ({ ...p, reason: v })); }} placeholder="e.g. the student left without paying" /></Field>
       </Modal>
     </>
   );
@@ -145,10 +178,12 @@ function Listings({ branches }) {
   const locked = !!editing?.listing && editing.listing.orders > 0;
   const save = async () => {
     const f = editing.form;
+    const problems = locked ? [] : formProblems(f);
+    if (problems.length) return toast(problems[0], "bad");
     setSaving(true);
     try {
       const disclosures = {
-        title: f.title, description: f.description, contentsMayVary: !!f.contentsMayVary, allergens: f.allergens, allergenNotes: f.allergenNotes, dietary: f.dietary,
+        title: f.title, description: f.description, contentsMayVary: !!f.contentsMayVary, allergens: isNoneKnown(f) ? "" : f.allergens, allergenNotes: allergenNotesFor(f), dietary: f.dietary,
         bestBefore: f.bestBefore ? karachiToUtc(f.bestBefore) : null, listPrice: Number(f.listPrice), price: Number(f.price),
         pickupStart: karachiToUtc(f.pickupStart), pickupEnd: karachiToUtc(f.pickupEnd), ...(f.orderCutoff ? { orderCutoff: karachiToUtc(f.orderCutoff) } : {}),
       };
@@ -164,7 +199,7 @@ function Listings({ branches }) {
     finally { setSaving(false); load(); }
   };
   const openCancel = async (l) => {
-    setCancelBox({ listing: l, cancel: null, stay: [], reason: "", busy: false, result: null });
+    setCancelBox({ listing: l, cancel: null, stay: [], reason: "", busy: false, result: null, mode: "stop" });
     try {
       const { cancel, stay } = cancellableOrders(await surplusApi.orders("live"), l.id);
       setCancelBox((c) => c && { ...c, cancel, stay });
@@ -185,6 +220,14 @@ function Listings({ branches }) {
       toast(e.code === "STALE_VERSION" ? "this box changed meanwhile (a student may have just ordered); try again" : e.message, "bad");
       setCancelBox((c) => ({ ...c, busy: false }));
     }
+    load();
+  };
+  // stop selling, keep the orders already placed (the box closes: no new orders)
+  const stopOnly = async () => {
+    const l = cancelBox.listing;
+    setCancelBox((c) => ({ ...c, busy: true }));
+    try { await surplusApi.updateListing(l.id, { version: l.version, status: "closed" }); toast("stopped selling: open orders stay", "ok"); setCancelBox(null); }
+    catch (e) { toast(e.code === "STALE_VERSION" ? "this box changed meanwhile (a student may have just ordered); try again" : e.message, "bad"); setCancelBox((c) => c && { ...c, busy: false }); }
     load();
   };
   const setStatus = async (l, status) => {
@@ -220,9 +263,8 @@ function Listings({ branches }) {
                 {!["closed", "blocked"].includes(l.status) && <Button size="sm" variant="secondary" onClick={() => open(l)}>edit</Button>}
                 {["draft", "paused"].includes(l.status) && <Button size="sm" onClick={() => setStatus(l, "published")}>publish</Button>}
                 {["published", "sold_out"].includes(l.status) && <Button size="sm" variant="secondary" onClick={() => setStatus(l, "paused")}>pause</Button>}
-                {!["closed", "blocked"].includes(l.status) && <Button size="sm" variant="secondary" onClick={() => setStatus(l, "closed")}>close</Button>}
                 {!data.blocked && branchOptions.length > 0 && <Button size="sm" variant="secondary" icon="copy" onClick={() => duplicate(l)} aria-label={`duplicate ${l.title}`}>duplicate</Button>}
-                {l.status !== "blocked" && (l.status !== "closed" || l.orders > 0) && <Button size="sm" variant="danger" onClick={() => openCancel(l)} aria-label={`cancel box ${l.title}`}>cancel box</Button>}
+                {l.status !== "blocked" && (l.status !== "closed" || l.orders > 0) && <Button size="sm" variant="danger" onClick={() => openCancel(l)} aria-label={`stop selling ${l.title}`}>stop selling</Button>}
               </div>
             </section>
           ))}
@@ -240,21 +282,13 @@ function Listings({ branches }) {
             )}
             {locked && <p className="sb-notice" role="note">students have ordered this box, so its contents, allergens, prices and pickup window are locked. you can still change the quantity.</p>}
             <fieldset className="sb-fieldset">
-              <legend>Box details</legend>
+              <legend>The box</legend>
               {!editing.listing && (
                 <Field label="branch (pickup place)" htmlFor="sb-branch">
                   <Select id="sb-branch" value={editing.form.branchId} onChange={(e) => set("branchId", e.target.value)}>{branchOptions.map((b) => <option key={b._id} value={b._id}>{b.name}{b.city ? `, ${b.city}` : ""}</option>)}</Select>
                 </Field>
               )}
               <Field label="title" htmlFor="sb-title"><Input id="sb-title" disabled={locked} value={editing.form.title} onChange={(e) => set("title", e.target.value)} placeholder="e.g. evening bakery box" /></Field>
-              <Field label="what's usually inside" htmlFor="sb-desc"><Textarea id="sb-desc" disabled={locked} value={editing.form.description} onChange={(e) => set("description", e.target.value)} placeholder="e.g. 3-4 breads and pastries from today" /></Field>
-              <Checkbox label="contents may vary (shown to students)" disabled={locked} checked={!!editing.form.contentsMayVary} onChange={(e) => set("contentsMayVary", e.target.checked)} />
-            </fieldset>
-            <fieldset className="sb-fieldset">
-              <legend>Food disclosures</legend>
-              <Field label="allergens (comma separated)" htmlFor="sb-allergens"><Input id="sb-allergens" disabled={locked} value={editing.form.allergens} onChange={(e) => set("allergens", e.target.value)} placeholder="gluten, dairy, eggs, nuts" /></Field>
-              <Field label="allergen notes (required)" hint="what the box contains or may contain; write 'none known' if so" htmlFor="sb-allergen-notes"><Textarea id="sb-allergen-notes" disabled={locked} value={editing.form.allergenNotes} onChange={(e) => set("allergenNotes", e.target.value)} /></Field>
-              <Field label="dietary (comma separated, optional)" htmlFor="sb-dietary"><Input id="sb-dietary" disabled={locked} value={editing.form.dietary} onChange={(e) => set("dietary", e.target.value)} placeholder="halal, vegetarian" /></Field>
             </fieldset>
             <fieldset className="sb-fieldset sb-fieldset-grid">
               <legend>Price and stock</legend>
@@ -263,26 +297,51 @@ function Listings({ branches }) {
               <Field label="price at pickup (PKR)" htmlFor="sb-price"><Input id="sb-price" type="number" min={0} disabled={locked} value={editing.form.price} onChange={(e) => set("price", e.target.value)} /></Field>
             </fieldset>
             <fieldset className="sb-fieldset sb-fieldset-grid">
-              <legend>Pickup and timing</legend>
-              <Field label="pickup from (Karachi)" htmlFor="sb-start"><DateInput withTime id="sb-start" disabled={locked} value={editing.form.pickupStart} onChange={(e) => set("pickupStart", e.target.value)} /></Field>
-              <Field label="pickup until (Karachi)" htmlFor="sb-end"><DateInput withTime id="sb-end" disabled={locked} value={editing.form.pickupEnd} onChange={(e) => set("pickupEnd", e.target.value)} /></Field>
-              <Field label="orders close (optional)" hint="default: 30 minutes before pickup ends" htmlFor="sb-cutoff"><DateInput withTime id="sb-cutoff" disabled={locked} value={editing.form.orderCutoff} onChange={(e) => set("orderCutoff", e.target.value)} /></Field>
-              <Field label="best before (optional)" hint="must be after pickup ends" htmlFor="sb-best"><DateInput withTime id="sb-best" disabled={locked} value={editing.form.bestBefore} onChange={(e) => set("bestBefore", e.target.value)} /></Field>
+              <legend>Pickup (Karachi time)</legend>
+              <Field label="pickup from" htmlFor="sb-start"><DateInput withTime id="sb-start" disabled={locked} value={editing.form.pickupStart} onChange={(e) => set("pickupStart", e.target.value)} /></Field>
+              <Field label="pickup until" htmlFor="sb-end"><DateInput withTime id="sb-end" disabled={locked} value={editing.form.pickupEnd} onChange={(e) => set("pickupEnd", e.target.value)} /></Field>
             </fieldset>
+            <fieldset className="sb-fieldset" aria-describedby="sb-allergen-hint">
+              <legend>Allergens (students see this before they order)</legend>
+              <p id="sb-allergen-hint" className="k-hint">tick everything the box contains or may contain.</p>
+              <div className="sb-checklist" role="group" aria-label="allergens">
+                {ALLERGENS.map((a) => (
+                  <Checkbox key={a} label={a} disabled={locked || isNoneKnown(editing.form)} checked={editing.form.allergens.split(",").map((x) => x.trim()).includes(a)} onChange={() => setEditing((x) => ({ ...x, form: { ...x.form, allergens: toggleAllergen(x.form.allergens, a), allergensTouched: true } }))} />
+                ))}
+              </div>
+              <Checkbox label="none known" disabled={locked} checked={isNoneKnown(editing.form)} onChange={(e) => { const on = e.target.checked; setEditing((x) => ({ ...x, form: { ...x.form, noneKnown: on, allergensTouched: true, allergens: on ? "" : x.form.allergens, allergenNotes: on ? "none known" : "" } })); }} />
+            </fieldset>
+            <details className="sb-advanced">
+              <summary>more details (optional)</summary>
+              <div className="sb-advanced-body">
+                <Field label="what's usually inside" htmlFor="sb-desc"><Textarea id="sb-desc" disabled={locked} value={editing.form.description} onChange={(e) => set("description", e.target.value)} placeholder="e.g. 3-4 breads and pastries from today" /></Field>
+                <Checkbox label="contents may vary (shown to students)" disabled={locked} checked={!!editing.form.contentsMayVary} onChange={(e) => set("contentsMayVary", e.target.checked)} />
+                {!isNoneKnown(editing.form) && <Field label="allergen note (optional)" hint="anything else, e.g. made in a kitchen that uses nuts" htmlFor="sb-allergen-extra"><Input id="sb-allergen-extra" disabled={locked} value={editing.form.allergenExtra ?? extraNote(editing.form.allergenNotes)} onChange={(e) => set("allergenExtra", e.target.value)} /></Field>}
+                <Field label="dietary (comma separated)" htmlFor="sb-dietary"><Input id="sb-dietary" disabled={locked} value={editing.form.dietary} onChange={(e) => set("dietary", e.target.value)} placeholder="halal, vegetarian" /></Field>
+                <div className="sb-fieldset-grid">
+                  <Field label="orders close" hint="default: 30 minutes before pickup ends" htmlFor="sb-cutoff"><DateInput withTime id="sb-cutoff" disabled={locked} value={editing.form.orderCutoff} onChange={(e) => set("orderCutoff", e.target.value)} /></Field>
+                  <Field label="best before" hint="must be after pickup ends" htmlFor="sb-best"><DateInput withTime id="sb-best" disabled={locked} value={editing.form.bestBefore} onChange={(e) => set("bestBefore", e.target.value)} /></Field>
+                </div>
+              </div>
+            </details>
+            {formWarnings(editing.form).map((w) => <p key={w.id} className="sb-notice sb-notice-warn" role="status" data-warning={w.id}>{w.text}</p>)}
+            {formProblems(editing.form).map((p) => <p key={p} className="sb-notice sb-notice-danger" role="alert">{p}</p>)}
             <p className="sb-notice">cancellation rule shown to students: they can cancel until 30 minutes before pickup starts; after that, not collecting is a no-show. you can cancel any time with a reason.</p>
             {!editing.listing && <Checkbox label="publish now" checked={!!editing.form.publish} onChange={(e) => set("publish", e.target.checked)} />}
           </div>
         )}
       </Modal>
       <Modal open={!!cancelBox} onClose={() => !cancelBox?.busy && setCancelBox(null)} icon="close" tone="red"
-        title={cancelBox ? `cancel "${cancelBox.listing.title}"?` : ""}
-        sub="the box closes (no new orders) and its open orders are cancelled. each student is told straight away, with your reason."
+        title={cancelBox ? `stop selling "${cancelBox.listing.title}"?` : ""}
+        sub="the box closes: no new orders. choose what happens to the orders students already placed."
         footer={cancelBox?.result
           ? <Button onClick={() => setCancelBox(null)}>done</Button>
           : <><Button variant="secondary" disabled={cancelBox?.busy} onClick={() => setCancelBox(null)}>keep it</Button>
-            <Button variant="danger" loading={cancelBox?.busy} disabled={!cancelBox?.cancel || (cancelBox?.reason || "").trim().length < 5} onClick={runCancel}>
-              {cancelBox?.cancel?.length ? `close and cancel ${cancelBox.cancel.length} order${cancelBox.cancel.length === 1 ? "" : "s"}` : "close the box"}
-            </Button></>}>
+            {cancelBox?.mode === "stop" && cancelBox?.listing?.status !== "closed"
+              ? <Button variant="danger" loading={cancelBox?.busy} disabled={!cancelBox?.cancel} onClick={stopOnly}>stop selling</Button>
+              : <Button variant="danger" loading={cancelBox?.busy} disabled={!cancelBox?.cancel || (cancelBox?.reason || "").trim().length < 5} onClick={runCancel}>
+                {cancelBox?.cancel?.length ? `stop selling and cancel ${cancelBox.cancel.length} order${cancelBox.cancel.length === 1 ? "" : "s"}` : "stop selling"}
+              </Button>}</>}>
         {cancelBox && (
           <div className="sb-editor">
             {!cancelBox.cancel ? <PageLoading /> : cancelBox.result ? (
@@ -297,11 +356,18 @@ function Listings({ branches }) {
               </div>
             ) : (
               <>
+                {cancelBox.cancel.length > 0 && cancelBox.listing.status !== "closed" && (
+                  <Segmented label="the orders already placed" value={cancelBox.mode} onChange={(v) => setCancelBox((c) => ({ ...c, mode: v }))}
+                    options={[{ value: "stop", label: "keep them (students still collect)" }, { value: "cancel", label: "cancel them too" }]} />
+                )}
+                {(cancelBox.mode === "cancel" || cancelBox.cancel.length === 0 || cancelBox.listing.status === "closed") && (<>
                 <p>{cancelBox.cancel.length ? `${cancelBox.cancel.length} open order${cancelBox.cancel.length === 1 ? "" : "s"} will be cancelled: ${cancelBox.cancel.map((o) => o.ref).join(", ")}.` : "no open orders to cancel."}</p>
                 {cancelBox.stay.length > 0 && <p className="k-hint">{cancelBox.stay.length} order{cancelBox.stay.length === 1 ? "" : "s"} already handed over ({cancelBox.stay.map((o) => o.ref).join(", ")}) stay as they are.</p>}
                 <Field label="reason (students see it)" htmlFor="sb-box-cancel-reason" hint="at least 5 characters">
                   <Textarea id="sb-box-cancel-reason" value={cancelBox.reason} onChange={(e) => { const v = e.target.value; setCancelBox((c) => ({ ...c, reason: v })); }} placeholder="e.g. our oven broke down this evening" />
                 </Field>
+                </>)}
+                {cancelBox.mode === "stop" && cancelBox.cancel.length > 0 && cancelBox.listing.status !== "closed" && <p className="k-hint">{cancelBox.cancel.length} open order{cancelBox.cancel.length === 1 ? "" : "s"} stay: hand {cancelBox.cancel.length === 1 ? "it" : "them"} over as usual.</p>}
               </>
             )}
           </div>

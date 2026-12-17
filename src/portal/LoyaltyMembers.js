@@ -53,7 +53,7 @@ export default function LoyaltyMembers({ load, loadCsv, title = "members" }) {
   };
 
   const columns = [
-    { key: "student", label: "student", render: (m) => <span>{m.label}{m.university ? ` · ${m.university}` : ""}</span> },
+    { key: "student", label: "student", render: (m) => <span>{m.firstName || m.label}{m.university ? ` · ${m.university}` : ""}</span> }, // fix/loyalty-boxes D4: first name + university
     { key: "visits", label: "visits", render: (m) => <span>{visitsText(m)}{m.rewardReady && <> <Pill tone="yellow">reward ready</Pill></>}</span> },
     { key: "rewardsEarned", label: "rewards earned" },
     { key: "rewardsUsed", label: "rewards used" },

@@ -117,14 +117,14 @@ const kInput = (isoStr) => new Date(new Date(isoStr).getTime() + 5 * 3600e3).toI
 
   check("open the listings tab", await clickText("listings"));
   await sleep(1500);
-  check("duplicate on both boxes; cancel box only where it can do something", (await pg.evaluate(`!!document.querySelector('[aria-label="duplicate Evening bakery box"]') && !!document.querySelector('[aria-label="duplicate Lunch rice box"]') && !!document.querySelector('[aria-label="cancel box Evening bakery box"]') && !document.querySelector('[aria-label="cancel box Lunch rice box"]')`)) === true);
+  check("duplicate on both boxes; cancel box only where it can do something", (await pg.evaluate(`!!document.querySelector('[aria-label="duplicate Evening bakery box"]') && !!document.querySelector('[aria-label="duplicate Lunch rice box"]') && !!document.querySelector('[aria-label="stop selling Evening bakery box"]') && !document.querySelector('[aria-label="cancel box Lunch rice box"]')`)) === true);
 
   // duplicate a box whose pickup is still ahead: same times
   await clickSel('[aria-label="duplicate Evening bakery box"]');
   await sleep(700);
   let d = await dialogText();
   check("duplicate dialog: title and note", d.includes("duplicate surprise box") && d.includes('a copy of "Evening bakery box"') && !d.includes("moved"));
-  check("prefilled: title, allergens, prices, quantity, same pickup times", (await val("sb-title")) === "Evening bakery box" && (await val("sb-allergen-notes")) === "contains gluten and dairy" && (await val("sb-price")) === "450" && (await val("sb-list")) === "1200" && (await val("sb-qty")) === "5" && (await val("sb-start")) === kInput(listings[0].pickupStart) && (await val("sb-end")) === kInput(listings[0].pickupEnd));
+  check("prefilled: title, allergens, prices, quantity, same pickup times", (await val("sb-title")) === "Evening bakery box" && (await val("sb-allergen-extra")) === "contains gluten and dairy" && (await val("sb-price")) === "450" && (await val("sb-list")) === "1200" && (await val("sb-qty")) === "5" && (await val("sb-start")) === kInput(listings[0].pickupStart) && (await val("sb-end")) === kInput(listings[0].pickupEnd));
   check("publish now is off: saved as a draft", (await pg.evaluate(`[...(${DLG}).querySelectorAll("input[type=checkbox]")].pop().checked`)) === false && (await btnState("save draft")).found);
   await axe("duplicate dialog");
   await clickText("save draft", DLG);
@@ -141,18 +141,21 @@ const kInput = (isoStr) => new Date(new Date(isoStr).getTime() + 5 * 3600e3).toI
   await clickText("cancel", DLG);
   await sleep(400);
 
-  // cancel box
-  await clickSel('[aria-label="cancel box Evening bakery box"]');
+  // stop selling (fix/loyalty-boxes S5: one choice: keep the orders, or cancel them too)
+  await clickSel('[aria-label="stop selling Evening bakery box"]');
   await sleep(1200);
+  check("stop selling: the choice is offered, keeping the orders first", (await dialogText()).includes("keep them (students still collect)") && (await btnState("stop selling")).found);
+  await clickText("cancel them too", DLG);
+  await sleep(400);
   d = await dialogText();
   check("cancel box: the orders it cancels and the ones that stay (other boxes' orders not listed)", d.includes("2 open orders will be cancelled: SB-NEW111, SB-PRE333.") && d.includes("1 order already handed over (SB-HND444) stay as they are.") && !d.includes("SB-OTH555"), d.replace(/\n/g, " | ").slice(0, 300));
-  check("needs a reason first", (await btnState("close and cancel 2 orders")).disabled === true);
+  check("needs a reason first", (await btnState("stop selling and cancel 2 orders")).disabled === true);
   await pg.evaluate(`(() => { const el = document.getElementById("sb-box-cancel-reason"); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(el, "our oven broke down"); el.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
   await sleep(300);
-  check("with a reason: enabled", (await btnState("close and cancel 2 orders")).disabled === false);
+  check("with a reason: enabled", (await btnState("stop selling and cancel 2 orders")).disabled === false);
   await axe("cancel box dialog");
   const before = log.length;
-  await clickText("close and cancel 2 orders", DLG);
+  await clickText("stop selling and cancel 2 orders", DLG);
   await sleep(2500);
   const seq = log.slice(before);
   // the server does the whole cancel (closes the box, cancels each open order, keeps handed-over ones): one request
