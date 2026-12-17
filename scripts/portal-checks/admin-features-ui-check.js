@@ -6,7 +6,7 @@
 //   has it) is flagged, then not once students have it;
 // - the students list: "Features…" on the selection (university filter + select all filtered); over 500 accounts the
 //   number must be typed; sent in batches of 500; the result lists changed / already / skipped; 2 accounts: no typing;
-// - the features page (oversight menu): a tab per feature, the accounts forced on / off, reset to default with a
+// - the features page (oversight menu): a list of features grouped by area (feat/features-page: was a tab each), the accounts forced on / off, reset to default with a
 //   reason; the "default for all students / brands / employers" switches (on by default), turning one off with a reason
 //   and a confirm ("turn off for every brand");
 // - a student's features tab: default (on) from the student default, force off, reset to default; kill switch locked;
@@ -294,15 +294,16 @@ const AXE = fs.readFileSync(require.resolve("axe-core/axe.min.js", { paths: [pat
   check("features in the menu", await click(/^features$/i));
   await sleep(2000);
   t = await text();
-  const tabsText = await pg.evaluate(`[...document.querySelectorAll("[role=tab]")].map((x) => { const c = x.querySelector(".k-count"); return (c ? x.innerText.replace(c.innerText, "").trim() + " " + c.innerText.trim() : x.innerText.trim()); }).join("|")`);
+  // feat/features-page: one row per feature (grouped by area: jobs, then rewards), each with what it does and on / off
+  const tabsText = await pg.evaluate(`[...document.querySelectorAll("[data-testid=feature-list] button")].map((x) => x.querySelector("strong").innerText.trim() + " " + (x.querySelector(".k-pill, [class*=pill]")?.innerText.trim() || "?")).join("|")`);
   // newest first: the last bulk batch's students lead the list (the brand, turned on first, is on a later page)
-  check("a tab per feature with counts; Loyalty lists the accounts, newest first", tabsText === `Loyalty ${access.loyaltyV2.size}|Surprise Box 0|Hiring timeline 0` && t.includes("Student 620") && !t.includes("Alpha Cafe"), tabsText);
+  check("a row per feature, grouped by area, with its status; Loyalty lists the accounts, newest first", /^Hiring timeline (off|on|partly on)\|Loyalty (off|on|partly on)\|Surprise Box (off|on|partly on)$/.test(tabsText) && /jobs, hiring & admissions/i.test(t) && /rewards & brands/i.test(t) && t.includes("Student 620") && !t.includes("Alpha Cafe"), tabsText);
   const left = access.loyaltyV2.size - 50;
   check(`load more (${access.loyaltyV2.size} accounts, 50 per page)`, await pg.evaluate(`[...document.querySelectorAll("button")].some((x) => x.innerText.trim() === "load more (${left} left)")`));
   await axe("features page");
-  check("Hiring timeline tab: kill switch shown, empty list", (await click(/^Hiring timeline/i, "[role=tab]")) && (await sleep(1200), (await text()).includes("kill switch on in Railway: off for everyone")));
-  check("Surprise Box tab: also on through Railway: 1 id", (await click(/^Surprise Box/i, "[role=tab]")) && (await sleep(1200), (await text()).includes("also on through Railway: 1 id")));
-  await click(/^Loyalty/i, "[role=tab]");
+  check("Hiring timeline: kill switch shown, empty list", (await click(/^Hiring timeline/i, "[data-testid=feature-list] button")) && (await sleep(1200), (await text()).includes("kill switch on in Railway: off for everyone")));
+  check("Surprise Box: also on through Railway: 1 id", (await click(/^Surprise Box/i, "[data-testid=feature-list] button")) && (await sleep(1200), (await text()).includes("also on through Railway: 1 id")));
+  await click(/^Loyalty/i, "[data-testid=feature-list] button");
   await sleep(1200);
   const rowsNow = () => pg.evaluate(`document.querySelectorAll("tbody tr").length`);
   check("50 rows on the first page", (await rowsNow()) === 50, await rowsNow());
@@ -341,8 +342,8 @@ const AXE = fs.readFileSync(require.resolve("axe-core/axe.min.js", { paths: [pat
   const dput = calls.defaults[calls.defaults.length - 1];
   d = await dsw("brand");
   check("PUT /defaults/loyaltyV2: brand, off, the reason; the brand switch off, who and why shown; students still on", dput && dput.flag === "loyaltyV2" && dput.role === "brand" && dput.enabled === false && dput.reason === "brands: loyalty paused" && d && !d.checked && /set off by Ayesha Admin/.test(d.text) && /brands: loyalty paused/.test(d.text) && (await dsw("student")).checked, JSON.stringify({ dput, d }));
-  check("Hiring timeline (kill switch): the student and employer default switches are locked", (await click(/^Hiring timeline/i, "[role=tab]")) && (await sleep(1200), await pg.evaluate(`(() => { const s = document.querySelector('[data-role="student"] [role=switch]'), e = document.querySelector('[data-role="employee"] [role=switch]'); return !!s && !!e && s.disabled === true && e.disabled === true; })()`)));
-  await click(/^Loyalty/i, "[role=tab]");
+  check("Hiring timeline (kill switch): the student and employer default switches are locked", (await click(/^Hiring timeline/i, "[data-testid=feature-list] button")) && (await sleep(1200), await pg.evaluate(`(() => { const s = document.querySelector('[data-role="student"] [role=switch]'), e = document.querySelector('[data-role="employee"] [role=switch]'); return !!s && !!e && s.disabled === true && e.disabled === true; })()`)));
+  await click(/^Loyalty/i, "[data-testid=feature-list] button");
   await sleep(800);
 
   console.log("── a student's features tab: three states");

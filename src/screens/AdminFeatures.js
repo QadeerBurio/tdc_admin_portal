@@ -5,24 +5,48 @@
 // - every account forced on or forced off (server: GET /api/admin/features/flag/:flag), newest first, with who and
 //   why, and "reset to default" (asks for a reason; the admin log keeps it).
 // The Railway state is shown as counts only.
+// feat/features-page (owner, 17 Dec 2026): easier to read. A search box, a filter (all / on / off / by role) and every
+// feature as a row, grouped by area (src/portal/featureInfo.js), with what it does in plain words and where it is on
+// ("on for students and brands", "on for students via launch", "off"); a row opens the same detail card and list.
+// Organizers have their own default (Event Creator).
 // Push switches (server: defaults[role].push, 15 Dec 2026): pushTargeting (admins: on; students), pushReachV1 and the
 // four place pushes (students), newOfferPushV2 and brandPromoteV1 (brands); all on by default. Turned off: "Railway
 // decides", exactly as before the switch existed (never a forced off for the whole role).
 import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import featuresApi from "../services/featuresApi";
-import { PageHeader, PageLoading, Tabs, Table, Button, Pill, EmptyState, Card, toast } from "../portal/kit";
+import { PageHeader, PageLoading, Table, Button, Pill, EmptyState, Card, SearchInput, Segmented, toast } from "../portal/kit";
+import { AREAS, infoOf } from "../portal/featureInfo";
 import FeatureReasonDialog from "../portal/FeatureReasonDialog";
 import { Switch } from "../portal/AccountFeatures";
 import HiddenTemplates from "../portal/HiddenTemplates"; // owner (25 Nov 2026): hide a resume template, no app update
 import MetaSheetAbCard from "../portal/MetaSheetAbCard"; // Meta consent sheet A/B test: the two yes rates
 
-const ONE = { student: "student", brand: "brand", employee: "employer", admin: "admin" };
-const MANY = { student: "students", brand: "brands", employee: "employers", admin: "admins" };
+const ONE = { student: "student", brand: "brand", employee: "employer", organizer: "organizer", admin: "admin" };
+const MANY = { student: "students", brand: "brands", employee: "employers", organizer: "organizers", admin: "admins" };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const PAGE = 50;
-const ROLE_LABEL = { student: "student", brand: "brand", employee: "employer", admin: "admin" };
+const ROLE_LABEL = { student: "student", brand: "brand", employee: "employer", organizer: "organizer", admin: "admin" };
+const ROLE_ORDER = ["student", "brand", "employee", "organizer", "admin"];
+const joinList = (xs) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+const defaultsOf = (f) => f?.defaults || (f?.studentDefault ? { student: { ...f.studentDefault, set: !!f.studentDefault.setAt } } : {});
+// where a feature is on, in plain words: { on: "all" | "some" | "none", text, tone }
+export function statusOf(f) {
+  if (f.killed) return { on: "none", text: "off for everyone (Railway kill switch)", tone: "red" };
+  const d = defaultsOf(f);
+  const onRoles = ROLE_ORDER.filter((r) => d[r]?.enabled === true);
+  const viaLaunch = f.launch?.onForStudents && !onRoles.includes("student");
+  const railwayOn = String(f.railway || "").trim().toLowerCase() === "on";
+  if (railwayOn) return { on: "all", text: "on for everyone (Railway)", tone: "green" };
+  const parts = [...onRoles.map((r) => MANY[r]), ...(viaLaunch ? ["students (via launch)"] : [])];
+  if (!parts.length) {
+    const some = (f.adminAccessCount || 0) + (f.railwayIdCount || 0);
+    return { on: some ? "some" : "none", text: some ? `off, on for ${some} account${some === 1 ? "" : "s"}` : "off", tone: "sand" };
+  }
+  const all = f.roles.every((r) => onRoles.includes(r) || (r === "student" && viaLaunch));
+  return { on: all ? "all" : "some", text: `on for ${joinList(parts)}`, tone: all ? "green" : "blue" };
+}
 const date = (d) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "–");
 
 export default function AdminFeatures() {
@@ -34,6 +58,8 @@ export default function AdminFeatures() {
   const [loadingList, setLoadingList] = useState(false);
   const [removing, setRemoving] = useState(null); // account row to reset to default
   const [defaulting, setDefaulting] = useState(null); // { role, enabled }: a role's default
+  const [query, setQuery] = useState("");
+  const [show, setShow] = useState("all"); // all | on | off | student | brand | employee | organizer
 
   const loadFlags = useCallback(async () => {
     try {
@@ -77,8 +103,18 @@ export default function AdminFeatures() {
     await loadFlags();
   };
   // the default per role this feature has one for: { student: { enabled, set, reason, setAt, setBy }, brand: … }
-  const defaults = f?.defaults || (f?.studentDefault ? { student: { ...f.studentDefault, set: !!f.studentDefault.setAt } } : {});
-  const roleDefaults = ["student", "brand", "employee", "admin"].filter((r) => defaults[r]);
+  const defaults = defaultsOf(f);
+  const roleDefaults = ROLE_ORDER.filter((r) => defaults[r]);
+  const q = query.trim().toLowerCase();
+  const visible = flags.filter((x) => {
+    const st = statusOf(x);
+    if (show === "on" && st.on === "none") return false;
+    if (show === "off" && st.on !== "none") return false;
+    if (ROLE_ORDER.includes(show) && !x.roles.includes(show)) return false;
+    return !q || `${x.label} ${x.flag} ${infoOf(x.flag).what}`.toLowerCase().includes(q);
+  });
+  const counts = { on: flags.filter((x) => statusOf(x).on !== "none").length, off: flags.filter((x) => statusOf(x).on === "none").length };
+  const groups = AREAS.map((a) => ({ ...a, items: visible.filter((x) => infoOf(x.flag).area === a.id) })).filter((g) => g.items.length);
 
   const columns = [
     { key: "name", label: "account", render: (r) => (r.role
@@ -96,12 +132,51 @@ export default function AdminFeatures() {
 
   return (
     <div className="tdcp k-page" data-screen="admin-features">
-      <PageHeader title="features" sub="every feature is on by default for the accounts that can use it (a push switch turned off: the Railway rules decide, as before). Switch a role's default off here, or one account off from its profile's features tab (or many from a list: select → Features…)." actions={<Button variant="secondary" icon="refresh" onClick={() => { loadFlags(); loadList(0); }}>Refresh</Button>} />
-      <Tabs label="features" value={flag} onChange={setFlag} tabs={flags.map((x) => ({ id: x.flag, label: x.label, count: (x.adminAccessCount || 0) + (x.forcedOffCount || 0) }))} />
+      <PageHeader title="features" sub="Turn app features on or off. Pick a feature to see who has it: switch it for a whole role (all students, brands…), or for one account from its profile's features tab." actions={<Button variant="secondary" icon="refresh" onClick={() => { loadFlags(); loadList(0); }}>Refresh</Button>} />
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", margin: "4px 0 14px" }}>
+        <SearchInput placeholder="search features" aria-label="search features" value={query} onChange={(e) => setQuery(e.target.value)} style={{ flex: "1 1 240px", maxWidth: 360 }} />
+        <Segmented label="show" value={show} onChange={setShow} options={[
+          { value: "all", label: "all", count: flags.length },
+          { value: "on", label: "on", count: counts.on },
+          { value: "off", label: "off", count: counts.off },
+          { value: "student", label: "students" },
+          { value: "brand", label: "brands" },
+          { value: "employee", label: "employers" },
+          { value: "organizer", label: "organizers" },
+        ]} />
+      </div>
+      <div className="af-layout" style={{ display: "grid", gridTemplateColumns: "minmax(280px, 380px) minmax(0, 1fr)", gap: 16, alignItems: "start" }}>
+      <nav aria-label="features" data-testid="feature-list" style={{ maxHeight: "calc(100vh - 220px)", overflowY: "auto", position: "sticky", top: 12, paddingRight: 4 }}>
+        {!groups.length && <EmptyState icon="search" title="no feature matches" text="try another word or filter" />}
+        {groups.map((g) => (
+          <section key={g.id} style={{ marginBottom: 14 }}>
+            <div className="k-hint" style={{ fontWeight: 700, textTransform: "uppercase", letterSpacing: ".04em", margin: "0 0 6px 4px" }}>{g.label}</div>
+            {g.items.map((x) => {
+              const st = statusOf(x);
+              const active = x.flag === flag;
+              return (
+                <button key={x.flag} type="button" onClick={() => setFlag(x.flag)} aria-current={active ? "true" : undefined} data-flag={x.flag}
+                  style={{ display: "block", width: "100%", textAlign: "left", font: "inherit", color: "inherit", cursor: "pointer", marginBottom: 6, padding: "10px 12px", borderRadius: 14, border: `1px solid ${active ? "#111" : "#ECE7DA"}`, background: active ? "#FFF6DC" : "#fff" }}>
+                  <span style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "space-between" }}>
+                    <strong style={{ fontSize: 14 }}>{x.label}</strong>
+                    <Pill tone={st.tone} dot>{st.on === "none" ? "off" : st.on === "all" ? "on" : "partly on"}</Pill>
+                  </span>
+                  {infoOf(x.flag).what && <span className="k-hint" style={{ display: "block", marginTop: 3 }}>{infoOf(x.flag).what}</span>}
+                </button>
+              );
+            })}
+          </section>
+        ))}
+      </nav>
+      <div style={{ minWidth: 0 }}>
       {f && (
-        <Card style={{ margin: "16px 0" }}>
+        <Card style={{ margin: "0 0 16px" }}>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-            <strong>{f.label}</strong>
+            <strong style={{ fontSize: 18 }}>{f.label}</strong>
+            <Pill tone={statusOf(f).tone} dot>{statusOf(f).text}</Pill>
+          </div>
+          {infoOf(f.flag).what && <p style={{ margin: "8px 0 4px" }} data-testid="feature-what">{infoOf(f.flag).what}</p>}
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginTop: 6 }}>
             <span className="k-hint">for {f.roles.map((r) => ROLE_LABEL[r] || r).join(" / ")} accounts</span>
             {f.killed ? <Pill tone="red">kill switch on in Railway: off for everyone</Pill> : <Pill tone="sand">Railway: {f.railway || "not set"}</Pill>}
             {f.railwayIdCount > 0 && <Pill tone="blue">also on through Railway: {f.railwayIdCount} id{f.railwayIdCount === 1 ? "" : "s"}</Pill>}
@@ -132,7 +207,7 @@ export default function AdminFeatures() {
       {f?.flag === "resumeTemplatesV2" && <HiddenTemplates key="hidden-templates" />}
       {f?.flag === "metaSheetEarlyV1" && <MetaSheetAbCard key="meta-sheet-ab" />}
       <Table
-        label={`accounts with ${f?.label || "this feature"}`}
+        label={`accounts forced on or off for ${f?.label || "this feature"}`}
         columns={columns}
         rows={list?.accounts || []}
         rowKey={(r) => r.id}
@@ -143,6 +218,9 @@ export default function AdminFeatures() {
       {list && list.accounts.length < list.total && (
         <div style={{ marginTop: 12 }}><Button variant="secondary" onClick={() => loadList(list.accounts.length)} loading={loadingList}>load more ({list.total - list.accounts.length} left)</Button></div>
       )}
+      </div>
+      </div>
+      <style>{"@media (max-width: 900px) { .tdcp .af-layout { grid-template-columns: 1fr !important; } .tdcp .af-layout > nav { position: static !important; max-height: none !important; } }"}</style>
       {removing && (
         <FeatureReasonDialog
           title={`reset ${f?.label} to default`}

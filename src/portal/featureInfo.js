@@ -1,0 +1,95 @@
+// src/portal/featureInfo.js (feat/features-page): what each feature does, in plain words, and the area it belongs to,
+// for the admin Features page. The server sends the flag, its label and its roles (GET /api/admin/features/flags); a
+// flag not listed here still shows, under "other", with its label only.
+export const AREAS = [
+  { id: "resume", label: "Resume" },
+  { id: "jobs", label: "Jobs, hiring & admissions" },
+  { id: "rewards", label: "Rewards & brands" },
+  { id: "events", label: "Events" },
+  { id: "push", label: "Notifications" },
+  { id: "community", label: "Confessions & community" },
+  { id: "app", label: "App experience" },
+  { id: "launch", label: "Launch switches & tests" },
+  { id: "other", label: "Other" },
+];
+
+const I = (area, what) => ({ area, what });
+export const FEATURE_INFO = {
+  // resume
+  resumeV2: I("resume", "The new resume builder: start screen, gap check and the missing-items list."),
+  resumeStudioV2: I("resume", "AI Resume Studio: AI help to write and improve resume lines."),
+  resumeCoach: I("resume", "Build a resume by chatting with the coach, one question at a time."),
+  resumeCoachV3: I("resume", "The newer coach: shorter chat, progress header, tips and a finish screen."),
+  resumeSpeak: I("resume", "Hold to talk: answer the resume coach by voice."),
+  resumeTemplatesV2: I("resume", "The template studio: more resume designs to pick from."),
+  resumeFeedback: I("resume", "Recruiter-style feedback on a resume: strong points, weak points, what to improve."),
+  resumeFinish: I("resume", "The 'your resume is ready' moment after finishing."),
+  resumeVerified: I("resume", "A 'verified by tdc' line on resumes for hires tdc confirmed."),
+  resumePublicPage: I("resume", "A public web page for a resume (needs the gettdc.pk links)."),
+  resumeOutcomeStats: I("resume", "Interview rates per template in the template gallery."),
+  resumeWriter: I("resume", "Writes a cover letter and a LinkedIn About section from the resume."),
+  // jobs
+  careerRatings: I("jobs", "Students and employers rate each other after a hire."),
+  careerTimeline: I("jobs", "A timeline of each application: applied, shortlisted, interview, hired."),
+  careerMatching: I("jobs", "Candidate matching for employers: must-have criteria and skill evidence per application."),
+  employerFirstHireFree: I("jobs", "Employers make their first hire for free."),
+  admissionsV1: I("jobs", "Admissions tracker: admissions and scholarships, with deadline reminders."),
+  // rewards & brands
+  loyaltyV2: I("rewards", "Loyalty: students collect stamps at brands and unlock rewards."),
+  surplusBoxes: I("rewards", "Surprise Box: brands sell leftover items as low-price boxes."),
+  newOfferPushV2: I("rewards", "Brands can send a push about a new offer to students in their cities."),
+  brandPromoteV1: I("rewards", "Brands ask for one promoted push about an active offer; a super admin approves it."),
+  storeConnectV1: I("rewards", "Store Connect: brands link Shopify, WooCommerce or their website for orders and codes."),
+  storeConnectWooPlugin: I("rewards", "The tdc WordPress plugin for WooCommerce stores (on top of Store Connect)."),
+  // events
+  eventCreatorV1: I("events", "Event Creator: brands, employers and organizers create and publish their own events."),
+  eventTeamV1: I("events", "Event teams: invite managers and check-in staff, QR check-in, registrations list."),
+  eventPaidV1: I("events", "Paid events by organizers (the organizer collects payment; students can raise a dispute)."),
+  // notifications
+  placePushDrops: I("push", "The daily drop push, sent by the student's place (city / campus)."),
+  placePushJobs: I("push", "Job alert pushes, sent by place."),
+  placePushSocial: I("push", "Pushes about new posts and listings near the student."),
+  placePushEvents: I("push", "A push when a new event is near the student."),
+  pushTargeting: I("push", "Admins get audience tools (counts, saved audiences); students see an 'add your university / city' card."),
+  pushReachV1: I("push", "Gentle asks at good moments and a 'notifications are off' banner."),
+  chatPushV1: I("push", "A push for new chat messages."),
+  pushOpenTracking: I("push", "Counts which pushes get opened."),
+  pushBudgetV1: I("push", "Limits how many pushes a student gets per day."),
+  pushAskV2: I("push", "Asks to allow notifications after a good moment instead of at login."),
+  pushCopyV2: I("push", "Newer, shorter push texts."),
+  notifSettingsV2: I("push", "Simple notification modes: everything, only important, quiet, plus a 6 pm digest."),
+  unifiedInbox: I("push", "One inbox for the bell and social notifications, with one unread count."),
+  // community
+  confessionsV2: I("community", "The newer confessions feed."),
+  confessionSafety: I("community", "Extra safety checks on confessions before they show."),
+  confessionPolls: I("community", "Polls inside confessions."),
+  confessionFollow: I("community", "Follow a confession and get a push on new replies."),
+  confessionShare: I("community", "Share a confession as a picture card and link (needs the gettdc.pk links)."),
+  confessionRecap: I("community", "A weekly recap of top confessions."),
+  confessionHandles: I("community", "Anonymous handles (like calm-falcon-123) instead of 'anon.'."),
+  confessionsVoting: I("community", "Votes that only hide a confession automatically (never on through a launch switch)."),
+  growthV2: I("community", "Invites v2: invite links, referral fixes and a leaderboard."),
+  ambassadorV2: I("community", "The campus ambassador programme v2."),
+  ambassadorPopupV1: I("community", "A popup inviting new students to become ambassadors."),
+  shareCards: I("community", "Branded share cards."),
+  squadMission: I("community", "Bring your squad: 3 friends join with your code and verify in a week, for a reward."),
+  // app experience
+  lowDataImages: I("app", "Smaller pictures on slow connections."),
+  persistCache: I("app", "Home opens instantly with the last saved data."),
+  optimisticActions: I("app", "Likes and saves show at once, before the server answers."),
+  prefetchDetails: I("app", "Event details load as soon as a card is touched."),
+  headerSearch: I("app", "A search button in the top bar."),
+  cityCheck: I("app", "Asks students to confirm their city on Home."),
+  polishEmptyStates: I("app", "Friendlier messages on empty lists."),
+  celebrationsPlus: I("app", "More celebration moments (confetti) for wins."),
+  onboardingGoals: I("app", "Asks new students for their goals after signup."),
+  homeNextAction: I("app", "One 'next best action' card on Home."),
+  nativeStackDrawer: I("app", "Faster native navigation on the Home stack."),
+  tabletLayout: I("app", "A centred layout on tablets."),
+  // launch & tests
+  launchV2: I("launch", "Master switch: turns on all the v2 features for students at once."),
+  launchLinks: I("launch", "Master switch for gettdc.pk links (public resume pages, confession share). After DNS."),
+  metaSheetEarlyV1: I("launch", "A/B test: show the Meta consent sheet earlier to half the students."),
+};
+
+export const infoOf = (flag) => FEATURE_INFO[flag] || { area: "other", what: "" };
