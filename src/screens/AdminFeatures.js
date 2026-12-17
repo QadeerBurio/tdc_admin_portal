@@ -17,6 +17,7 @@ import { useNavigate } from "react-router-dom";
 import featuresApi from "../services/featuresApi";
 import { PageHeader, PageLoading, Table, Button, Pill, EmptyState, Card, SearchInput, Segmented, toast } from "../portal/kit";
 import { AREAS, infoOf } from "../portal/featureInfo";
+import UniversityRules from "../portal/UniversityRules"; // feat/university-rules
 import FeatureReasonDialog from "../portal/FeatureReasonDialog";
 import { Switch } from "../portal/AccountFeatures";
 import HiddenTemplates from "../portal/HiddenTemplates"; // owner (25 Nov 2026): hide a resume template, no app update
@@ -60,6 +61,7 @@ export default function AdminFeatures() {
   const [defaulting, setDefaulting] = useState(null); // { role, enabled }: a role's default
   const [query, setQuery] = useState("");
   const [show, setShow] = useState("all"); // all | on | off | student | brand | employee | organizer
+  const [view, setView] = useState("features"); // features | rules (feat/university-rules)
 
   const loadFlags = useCallback(async () => {
     try {
@@ -130,9 +132,20 @@ export default function AdminFeatures() {
     { key: "act", label: "", render: (r) => <Button size="sm" variant="secondary" icon="refresh" onClick={() => setRemoving(r)} aria-label={`reset ${f?.label} to default for ${r.name || "account"}`}>reset to default</Button> },
   ];
 
+  const viewSwitch = <Segmented label="view" value={view} onChange={setView} options={[{ value: "features", label: "features" }, { value: "rules", label: "university rules" }]} />;
+  if (view === "rules") {
+    return (
+      <div className="tdcp k-page" data-screen="admin-features">
+        <PageHeader title="features" sub="Switch a feature off for the students of some universities. Counts only: no student is named here." />
+        <div style={{ margin: "4px 0 14px" }}>{viewSwitch}</div>
+        <UniversityRules />
+      </div>
+    );
+  }
   return (
     <div className="tdcp k-page" data-screen="admin-features">
       <PageHeader title="features" sub="Turn app features on or off. Pick a feature to see who has it: switch it for a whole role (all students, brands…), or for one account from its profile's features tab." actions={<Button variant="secondary" icon="refresh" onClick={() => { loadFlags(); loadList(0); }}>Refresh</Button>} />
+      <div style={{ margin: "4px 0 10px" }}>{viewSwitch}</div>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", margin: "4px 0 14px" }}>
         <SearchInput placeholder="search features" aria-label="search features" value={query} onChange={(e) => setQuery(e.target.value)} style={{ flex: "1 1 240px", maxWidth: 360 }} />
         <Segmented label="show" value={show} onChange={setShow} options={[
