@@ -14,6 +14,7 @@
 //            groups under 5 students in "other"), CSV download.
 // Phase 3: a "brand requests" tab (BrandRequests.js): brands' "promote my offer" requests; an approved one is a campaign
 // here marked "brand request".
+import CampusExcluded from "../portal/CampusExcluded"; // feat/university-rules
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pushCampaignsApi } from "../services/api";
 import { Button, Card, Checkbox, DateInput, EmptyState, Facts, Field, Input, PageHeader, Pill, SearchInput, Select, StatCard, Table, Tabs, Textarea, toast, confirmDialog } from "../portal/kit";
@@ -21,6 +22,8 @@ import BrandRequests from "./BrandRequests";
 import UniversitySearch from "./UniversitySearch";
 import { BarChart, CountLabel, PhonePreview, SkeletonRows, StatusTimeline, StepCard, charCount, cutText, fmt, pct } from "./pushUi";
 
+// feat/university-rules: a campaign's category → the feature group a university rule can switch off (server: utils/featureGroups.js CAMPAIGN_GROUP)
+const CAMPAIGN_GROUP = { dealsNearMe: "discounts", events: "events", rewards: "rewards" };
 export const CATEGORY_LABELS = { dealsNearMe: "deals near you", myCampus: "your campus", events: "events", rewards: "rewards", tdcNews: "tdc news" };
 export const STATUS = {
   draft: ["draft", "sand"], pending_approval: ["waiting for approval", "orange"], approved: ["approved", "green"],
@@ -251,6 +254,7 @@ function Editor({ campaign, links, audiences, onSaved, onBack, onResults }) {
               </Select>
             </Field>
             <LiveCount count={count} over={over} />
+            {CAMPAIGN_GROUP[form.category] && <CampusExcluded group={CAMPAIGN_GROUP[form.category]} universityIds={savedFilters?.universityIds || form.audience?.filters?.universityIds || []} />}
           </StepCard>
 
           <StepCard n={2} title="message" done={done2} id="step-message">

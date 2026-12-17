@@ -7,6 +7,7 @@
 // Layout (push campaigns redesign): the form left, the phone preview (Android + iPhone, the fixed text) sticky right;
 // one column under 960px. Each request: a status pill, a plain status line, a small timeline (asked → tdc review →
 // sent) and big numbers once sent.
+import CampusExcluded from "../portal/CampusExcluded"; // feat/university-rules
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Card, DateInput, EmptyState, Facts, Field, MultiSelect, PageHeader, Pill, Select, toast, confirmDialog } from "../portal/kit";
 import { BigNumbers, PhonePreview, SkeletonRows, cutText, pct } from "./pushUi";
@@ -163,6 +164,7 @@ export default function BrandPromote() {
               <p className="pc-status-line" style={{ margin: 0, fontWeight: 700 }} aria-live="polite" data-testid="promote-count">
                 {counting ? "counting…" : count ? `${countText(count)} can get this push.` : "pick cities or universities to see how many students it reaches."}
               </p>
+              <CampusExcluded group="discounts" universityIds={form.universityIds} />
             </div>
             {why && <p className="k-hint" style={{ margin: 0 }}>{why}</p>}
             <div><Button icon="send" disabled={!!why} loading={busy === "submit"} onClick={submit}>send request</Button></div>

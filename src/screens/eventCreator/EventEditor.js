@@ -3,6 +3,7 @@
 //   save draft   POST / PUT the draft (partial is fine)
 //   submit       save, then send for review (the server says what's still missing)
 // A published event being edited stays live as it was until tdc approves the edit.
+import CampusExcluded from "../../portal/CampusExcluded"; // feat/university-rules
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Button, Card, Checkbox, EmptyState, Facts, Field, Input, PageHeader, PageLoading, Select, Textarea, toast } from "../../portal/kit";
@@ -203,6 +204,7 @@ export default function EventEditor({ wid, owner = true, workspaceName = "" }) {
             <fieldset disabled={locked} className="ec-fields">
               <Field label="category template" htmlFor="e-cat"><Select id="e-cat" value={c.category} onChange={(e) => setC((x) => ({ ...x, category: e.target.value, details: {} }))}>{(meta.categories || []).map((t) => <option key={t.name} value={t.name}>{t.name}</option>)}</Select></Field>
               <AudienceFields idPrefix="e" value={audience} locked={!!draft?.audienceLocked} onChange={(v) => setC((x) => ({ ...x, audience: v.audience, audienceUniversity: v.universityId || null, audienceUniversityName: v.universityName || "" }))} />
+              <CampusExcluded group="events" universityIds={audience.audience === "university" && audience.universityId ? [audience.universityId] : []} />
               <Field label="title" htmlFor="e-title"><Input id="e-title" value={c.title} maxLength={120} onChange={(e) => set("title", e.target.value)} /></Field>
               <Field label="description" hint="what students will do and get. no phone numbers, e-mails or payment details." htmlFor="e-desc"><Textarea id="e-desc" rows={6} value={c.description} maxLength={5000} onChange={(e) => set("description", e.target.value)} /></Field>
               <div className="ec-cover-field">
