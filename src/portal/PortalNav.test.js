@@ -2,13 +2,13 @@ import React from "react";
 import fs from "fs";
 import path from "path";
 import { render, screen, fireEvent, within } from "@testing-library/react";
+import PortalNav, { ADMIN_MENU, ADMIN_PAGE_ALIASES, groupOf, pageLabel } from "./PortalNav"; // (jest.mock below is hoisted above it)
 // the nav only uses Link: a plain link here (jest can't load react-router v7's package exports in this setup)
 jest.mock("react-router-dom", () => {
   const R = require("react");
   return { Link: ({ to, children, ...p }) => R.createElement("a", { href: to, ...p }, children) };
 });
 const MemoryRouter = ({ children }) => children;
-import PortalNav, { ADMIN_MENU, ADMIN_PAGE_ALIASES, groupOf, pageLabel } from "./PortalNav";
 
 const KEY = "tdc.admin.nav.test-admin";
 const renderNav = (props = {}) => render(
@@ -30,7 +30,7 @@ test("the menu: groups in order, names, no duplicates", () => {
     ["company verifications", "hiring overview", "hiring funnel", "hire disputes", "ratings reports", "job reports", "first hire free", "hiring plans"],
     ["daily drops", "push test", "push campaigns"], // push targeting phase 2 (shown only with pushTargeting)
     ["crew inbox", "crew partners", "crew campaigns", "crew credentials"],
-    ["safety", "suspended accounts"], // feat/account-suspension
+    ["safety reports", "suspended accounts"], // feat/account-suspension; fix/health-portal: "safety reports"
     ["features", "team & access"],
   ]);
   const ids = ADMIN_MENU.flatMap((g) => g.items.map((i) => i[0]));

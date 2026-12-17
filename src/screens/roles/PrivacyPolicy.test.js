@@ -26,7 +26,9 @@ test("the Meta section matches the app on main", () => {
   expect(text).toMatch(/"ad measurement" turns off everything the app shares with Meta; "ads with your details" turns off the advertising ID and the hashed email and phone/);
   // the old wording said email and phone are never shared: no longer true
   expect(text).not.toMatch(/never share your name, email, phone number/);
-  expect(text).toMatch(/last updated 16 December 2026/);
+  expect(text).toMatch(/last updated 17 December 2026/);
+  // fix/health-portal (#15): the camera, in the same words as the app's Privacy Center (app tests/app/camera-permission)
+  expect(text).toContain("the camera, only when you use it: to scan a brand's QR code at the counter and to take photos you send in chats.");
 });
 
 test("the route and the footer link", () => {

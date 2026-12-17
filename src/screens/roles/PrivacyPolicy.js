@@ -5,7 +5,7 @@ import React from "react";
 import { WebNav, WebFooter, LINKS, PageHero, usePage } from "../../web/site";
 import { CookieChoicesLink } from "../../web/CookieConsent";
 
-const UPDATED = "16 December 2026"; // feat/privacy-meta-pixel: job and offer views, searches, the amount saved; website cookies and the Meta Pixel
+const UPDATED = "17 December 2026"; // fix/health-portal: the camera line // feat/privacy-meta-pixel: job and offer views, searches, the amount saved; website cookies and the Meta Pixel
 
 const SECTIONS = [
   {
@@ -22,6 +22,8 @@ const SECTIONS = [
       "your profile and CV: what you add to your work profile and resume, so we can match you to jobs and internships.",
       "what you do in the app: offers you claim and redeem, jobs, scholarships and events you apply or register for, and posts, comments, likes and confessions in the social section.",
       "photos and voice messages you choose to upload or send.",
+      // fix/health-portal (#15): the same words as the app's Privacy Center (app/src/components/Privacy.js "Camera")
+      "the camera, only when you use it: to scan a brand's QR code at the counter and to take photos you send in chats.",
       "your location, only while the app is open and only if you allow it, to show deals near you.",
       "device details we need to run the app, like your device type and a token to send you notifications.",
     ],
