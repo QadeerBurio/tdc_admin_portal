@@ -33,6 +33,15 @@ export const featuresApi = {
   bulk: ({ flag, enabled, accountIds, reason }) => unwrap(api.post("/admin/features/bulk", { flag, enabled, accountIds, reason })),
   // { flag, label, killed, railwayIdCount, total, offset, limit, accounts: [...] }
   list: (flag, { offset = 0, limit = 50 } = {}) => unwrap(api.get(`/admin/features/flag/${flag}`, { params: { offset, limit } })),
+  // feat/university-rules: features switched off for some universities (counts only, never a student)
+  uniRules: () => unwrap(api.get("/admin/features/university-rules")),
+  uniTargets: () => unwrap(api.get("/admin/features/university-rules/targets")),
+  uniSearch: (q) => unwrap(api.get("/admin/features/university-rules/universities", { params: { q } })),
+  uniPreview: ({ target, universityIds, hideExisting }) => unwrap(api.post("/admin/features/university-rules/preview", { target, universityIds, hideExisting })),
+  uniCreate: ({ target, universityIds, hideExisting, reason }) => unwrap(api.post("/admin/features/university-rules", { target, universityIds, hideExisting, reason, effect: "restrict" })),
+  uniRemove: (id, reason) => unwrap(api.delete(`/admin/features/university-rules/${id}`, { data: { reason } })),
+  uniChanges: () => unwrap(api.get("/admin/features/university-changes")),
+  uniDecide: (id, approve, reason) => unwrap(api.post(`/admin/features/university-changes/${id}`, { approve, reason })),
   // is it on the server yet? (admin menu item)
   available: () => api.get("/admin/features/flags").then(() => true).catch(() => false),
 };
