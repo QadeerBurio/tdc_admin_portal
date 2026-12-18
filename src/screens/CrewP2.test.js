@@ -14,8 +14,8 @@ import Ambassador from "./Ambassador";
 jest.mock("../services/api", () => ({
   __esModule: true,
   default: {},
-  crewApi: { inbox: jest.fn(), reviewPost: jest.fn(), reviewApplication: jest.fn(), credentials: jest.fn(), issueCredential: jest.fn(), revokeCredential: jest.fn(), updateCredential: jest.fn(), approveCredential: jest.fn(), credentialPdf: jest.fn(), partners: jest.fn(), addPartner: jest.fn(), removePartner: jest.fn() },
-  crewPublicApi: { verify: jest.fn(), config: jest.fn() },
+  crewApi: { inbox: jest.fn(), reviewPost: jest.fn(), reviewApplication: jest.fn(), reviewWebApplication: jest.fn(), credentials: jest.fn(), issueCredential: jest.fn(), revokeCredential: jest.fn(), updateCredential: jest.fn(), approveCredential: jest.fn(), credentialPdf: jest.fn(), partners: jest.fn(), addPartner: jest.fn(), removePartner: jest.fn() },
+  crewPublicApi: { verify: jest.fn(), config: jest.fn(), apply: jest.fn() },
 }));
 let mockId = "64b000000000000000000001";
 jest.mock("react-router-dom", () => ({ useParams: () => ({ id: mockId }), Link: ({ children }) => children }));
@@ -152,4 +152,105 @@ test("web /ambassador: the mail form as today unless the server says apply in th
   expect(await screen.findByTestId("apply-in-app")).toBeInTheDocument();
   expect(screen.getByText("get it on google play")).toHaveAttribute("href", "https://play.google.com/store/apps/details?id=com.aqkhan110.tdc");
   expect(screen.queryByText("apply now")).toBeNull();
+});
+
+// feat/web-ambassador-applications: the web form → the server (admin Crew Inbox + HR e-mail); the mail app only if
+// the server can't be reached
+const fillForm = () => {
+  const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  type("full name", "Hina Raza");
+  type("email", "hina@example.com");
+  type("phone", "03001234567");
+  type("university, college or school", "IoBM");
+  type("why you? (societies, events, anything you've run)", "i run the entrepreneurship society here");
+};
+const withLocation = async (fn) => {
+  const saved = window.location;
+  delete window.location;
+  window.location = { href: "" };
+  try { await fn(); } finally { window.location = saved; }
+};
+
+test("web /ambassador: the form goes to the server (Inbox + HR), not the mail app", async () => {
+  crewPublicApi.config.mockResolvedValue({ applyInApp: false });
+  crewPublicApi.apply.mockResolvedValue({ success: true, data: { received: true } });
+  await withLocation(async () => {
+    render(<Ambassador />);
+    await waitFor(() => expect(crewPublicApi.config).toHaveBeenCalled());
+    fillForm();
+    fireEvent.click(screen.getByText("send application"));
+    expect(await screen.findByTestId("apply-saved")).toHaveTextContent("application sent");
+    expect(screen.getByTestId("apply-saved")).toHaveTextContent("hina@example.com");
+    expect(crewPublicApi.apply).toHaveBeenCalledWith(expect.objectContaining({ name: "Hina Raza", email: "hina@example.com", phone: "03001234567", institute: "IoBM", level: "university", city: "Karachi", website: "" }));
+    expect(window.location.href).toBe("");
+  });
+});
+
+test("web /ambassador: an invalid form isn't sent", async () => {
+  crewPublicApi.config.mockResolvedValue({ applyInApp: false });
+  render(<Ambassador />);
+  await waitFor(() => expect(crewPublicApi.config).toHaveBeenCalled());
+  fireEvent.click(screen.getByText("send application"));
+  expect(await screen.findByText("your full name, please")).toBeInTheDocument();
+  expect(crewPublicApi.apply).not.toHaveBeenCalled();
+});
+
+test("web /ambassador: the server can't be reached → the pre-filled e-mail to HR, as before", async () => {
+  crewPublicApi.config.mockResolvedValue({ applyInApp: false });
+  crewPublicApi.apply.mockRejectedValue(new Error("Network Error"));
+  await withLocation(async () => {
+    render(<Ambassador />);
+    await waitFor(() => expect(crewPublicApi.config).toHaveBeenCalled());
+    fillForm();
+    fireEvent.click(screen.getByText("send application"));
+    expect(await screen.findByText("almost sorted")).toBeInTheDocument();
+    expect(window.location.href).toMatch(/^mailto:hr@gettdc\.pk\?subject=/);
+    expect(decodeURIComponent(window.location.href)).toContain("Hina Raza");
+  });
+});
+
+test("web /ambassador: too many from one address → a message, no mail app", async () => {
+  crewPublicApi.config.mockResolvedValue({ applyInApp: false });
+  crewPublicApi.apply.mockRejectedValue({ response: { status: 429, data: { code: "RATE_LIMITED" } } });
+  await withLocation(async () => {
+    render(<Ambassador />);
+    await waitFor(() => expect(crewPublicApi.config).toHaveBeenCalled());
+    fillForm();
+    fireEvent.click(screen.getByText("send application"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("try again in an hour");
+    expect(window.location.href).toBe("");
+    expect(screen.queryByTestId("apply-saved")).toBeNull();
+  });
+});
+
+test("inbox: a website application shows every field; approve records it with an internal note", async () => {
+  crewApi.inbox.mockResolvedValue([{
+    _id: "w1", kind: "web_application", user: { name: "Hina Raza", email: "hina@example.com" }, summary: "website application",
+    createdAt: "2026-12-18T10:00:00Z", appliedAt: "2026-12-18T10:00:00Z", name: "Hina Raza", email: "hina@example.com", phone: "03001234567",
+    institute: "IoBM", level: "university", city: "Karachi", program: "BBA, 2nd year", instagram: "@hina",
+    why: "i run the entrepreneurship society", submissions: 2, hrEmailSent: true, source: "website",
+  }]);
+  crewApi.reviewWebApplication.mockResolvedValue({});
+  render(<CrewInbox />);
+  expect(await screen.findByText("website")).toBeInTheDocument();
+  expect(screen.getByText("Hina Raza")).toBeInTheDocument();
+  fireEvent.click(screen.getByText("review"));
+  const dlg = screen.getByRole("dialog", { name: "Review Website Application" });
+  for (const t of ["03001234567", "IoBM (university)", "Karachi", "BBA, 2nd year", "@hina", "i run the entrepreneurship society", "(sent 2 times)"]) expect(dlg).toHaveTextContent(t);
+  expect(screen.getByText("hina@example.com")).toHaveAttribute("href", "mailto:hina@example.com");
+  expect(screen.getByLabelText("internal note (optional, only admins see it)")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("internal note (optional, only admins see it)"), { target: { value: " called, interview monday " } });
+  fireEvent.click(screen.getByText("approve"));
+  await waitFor(() => expect(crewApi.reviewWebApplication).toHaveBeenCalledWith("w1", "approved", "called, interview monday"));
+  expect(crewApi.reviewApplication).not.toHaveBeenCalled();
+});
+
+test("inbox: rejecting a website application; the HR copy that didn't go out is flagged", async () => {
+  crewApi.inbox.mockResolvedValue([{ _id: "w2", kind: "web_application", user: { name: "Ali" }, summary: "website application", createdAt: "2026-12-18T10:00:00Z", name: "Ali", email: "ali@x.pk", phone: "03000000000", institute: "NED", level: "college", city: "Other", why: "twenty characters or more here", hrEmailSent: false }]);
+  crewApi.reviewWebApplication.mockResolvedValue({});
+  render(<CrewInbox />);
+  fireEvent.click(await screen.findByText("review"));
+  expect(screen.getByText(/didn't go out/)).toBeInTheDocument();
+  fireEvent.click(screen.getByText("reject"));
+  await waitFor(() => expect(crewApi.reviewWebApplication).toHaveBeenCalledWith("w2", "rejected", ""));
 });
