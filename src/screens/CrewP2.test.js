@@ -3,18 +3,20 @@
 // verified invites), the public /verify/:id page and the web /ambassador page (apply in the app only when the server
 // says so; the mail form otherwise).
 import React from "react";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { crewApi, crewPublicApi } from "../services/api";
+import { confirmDialog } from "../portal/kit";
 import CrewInbox from "./CrewInbox";
 import CrewCredentials, { VERIFY_BASE } from "./CrewCredentials";
 import CrewPartners from "./CrewPartners";
+import CrewCampaigns from "./CrewCampaigns";
 import VerifyCredential from "./VerifyCredential";
 import Ambassador from "./Ambassador";
 
 jest.mock("../services/api", () => ({
   __esModule: true,
   default: {},
-  crewApi: { inbox: jest.fn(), reviewPost: jest.fn(), reviewApplication: jest.fn(), reviewWebApplication: jest.fn(), credentials: jest.fn(), issueCredential: jest.fn(), revokeCredential: jest.fn(), updateCredential: jest.fn(), approveCredential: jest.fn(), credentialPdf: jest.fn(), partners: jest.fn(), addPartner: jest.fn(), removePartner: jest.fn() },
+  crewApi: { campaigns: jest.fn(), createCampaign: jest.fn(), endCampaign: jest.fn(), searchStudents: jest.fn(), brands: jest.fn(), popupStats: jest.fn(() => Promise.resolve(null)), inbox: jest.fn(), reviewPost: jest.fn(), reviewApplication: jest.fn(), reviewWebApplication: jest.fn(), credentials: jest.fn(), issueCredential: jest.fn(), revokeCredential: jest.fn(), updateCredential: jest.fn(), approveCredential: jest.fn(), credentialPdf: jest.fn(), partners: jest.fn(), addPartner: jest.fn(), removePartner: jest.fn() },
   crewPublicApi: { verify: jest.fn(), config: jest.fn(), apply: jest.fn() },
 }));
 let mockId = "64b000000000000000000001";
@@ -24,10 +26,12 @@ jest.mock("../web/site", () => ({
   pageTitle: (n) => `tdc. ${n}`,
   LINKS: { hr: "hr@gettdc.pk", playStore: "https://play.google.com/store/apps/details?id=com.aqkhan110.tdc", appStore: "https://apps.apple.com/pk/app/the-deft-crew/id6765877675" },
 }));
-jest.mock("../portal/kit", () => ({ Modal: ({ title, children, footer }) => (<div role="dialog" aria-label={title}>{children}{footer}</div>) }));
+jest.mock("../portal/kit", () => ({ ...jest.requireActual("../portal/kit"), Modal: ({ title, children, footer }) => (<div role="dialog" aria-label={title}>{children}{footer}</div>), toast: jest.fn(), confirmDialog: jest.fn(() => Promise.resolve(true)) }));
 
 beforeEach(() => {
   jest.resetAllMocks();
+  confirmDialog.mockResolvedValue(true); // the kit's confirm window: "yes"
+  crewApi.popupStats.mockResolvedValue(null);
   window.confirm = jest.fn(() => true);
   window.alert = jest.fn();
   window.scrollTo = jest.fn();
@@ -41,7 +45,7 @@ test("inbox: a campus moment shows its photo and caption", async () => {
   fireEvent.click(screen.getByText("review"));
   expect(screen.getByRole("dialog", { name: "Review Campus Moment" })).toBeInTheDocument();
   expect(screen.getByAltText("tdc stall at the NED fair")).toHaveAttribute("src", "https://res.cloudinary.com/x/a.jpg");
-  expect(screen.getByText("tdc stall at the NED fair")).toBeInTheDocument();
+  expect(within(screen.getByRole("dialog")).getByText("tdc stall at the NED fair")).toBeInTheDocument();
   fireEvent.click(screen.getByText("approve"));
   await waitFor(() => expect(crewApi.reviewPost).toHaveBeenCalledWith("p1", "approved", "posted"));
 });
@@ -53,7 +57,7 @@ test("inbox: an in-app application with chips, groups, source and a note to the 
   fireEvent.click(await screen.findByText("review"));
   expect(screen.getByText("i run or help run a society")).toBeInTheDocument();
   expect(screen.getByText("IEEE")).toBeInTheDocument();
-  expect(screen.getByText("Sent from:").parentElement).toHaveTextContent(/Sent from: the app, /);
+  expect(within(screen.getByRole("dialog")).getByText(/^the app, /)).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText(/note to the student/), { target: { value: "  tell us more  " } });
   fireEvent.click(screen.getByText("reject"));
   await waitFor(() => expect(crewApi.reviewApplication).toHaveBeenCalledWith("a1", "rejected", "tell us more"));
@@ -64,7 +68,7 @@ test("inbox: an older link post and application look as before (no note sent whe
   crewApi.reviewApplication.mockResolvedValue({});
   render(<CrewInbox />);
   fireEvent.click(await screen.findByText("review"));
-  expect(screen.getByText("web form")).toBeInTheDocument();
+  expect(within(screen.getByRole("dialog")).getByText("web form")).toBeInTheDocument();
   fireEvent.click(screen.getByText("approve"));
   await waitFor(() => expect(crewApi.reviewApplication).toHaveBeenCalledWith("a2", "approved", ""));
 });
@@ -232,8 +236,9 @@ test("inbox: a website application shows every field; approve records it with an
   }]);
   crewApi.reviewWebApplication.mockResolvedValue({});
   render(<CrewInbox />);
-  expect(await screen.findByText("website")).toBeInTheDocument();
-  expect(screen.getByText("Hina Raza")).toBeInTheDocument();
+  const table = await screen.findByRole("region", { name: "crew inbox" });
+  expect(await within(table).findByText("website")).toBeInTheDocument();
+  expect(within(table).getByText("Hina Raza")).toBeInTheDocument();
   fireEvent.click(screen.getByText("review"));
   const dlg = screen.getByRole("dialog", { name: "Review Website Application" });
   for (const t of ["03001234567", "IoBM (university)", "Karachi", "BBA, 2nd year", "@hina", "i run the entrepreneurship society", "(sent 2 times)"]) expect(dlg).toHaveTextContent(t);
@@ -253,4 +258,123 @@ test("inbox: rejecting a website application; the HR copy that didn't go out is 
   expect(screen.getByText(/didn't go out/)).toBeInTheDocument();
   fireEvent.click(screen.getByText("reject"));
   await waitFor(() => expect(crewApi.reviewWebApplication).toHaveBeenCalledWith("w2", "rejected", ""));
+});
+
+// feat/crew-admin-redesign: the four crew screens on the portal kit
+test("crew screens: a failed load shows the error and try again, not an empty list", async () => {
+  crewApi.inbox.mockRejectedValueOnce({ response: { data: { message: "database is waking up" } } }).mockResolvedValueOnce([]);
+  render(<CrewInbox />);
+  expect(await screen.findByRole("alert")).toHaveTextContent("couldn't load the inbox");
+  expect(screen.getByRole("alert")).toHaveTextContent("database is waking up");
+  expect(screen.queryByText("inbox is empty.")).toBeNull();
+  fireEvent.click(screen.getByText("try again"));
+  expect(await screen.findByText("inbox is empty.")).toBeInTheDocument();
+  expect(crewApi.inbox).toHaveBeenCalledTimes(2);
+});
+
+test("inbox: the filter and the search narrow the list", async () => {
+  crewApi.inbox.mockResolvedValue([
+    { _id: "a1", kind: "application", university: "NED", why: "i run ieee", summary: "partner application", user: { name: "Sana" }, createdAt: "2026-11-20T10:00:00Z" },
+    { _id: "w1", kind: "web_application", name: "Hina", email: "h@x.pk", institute: "IoBM", why: "societies and more", summary: "website application", user: { name: "Hina" }, createdAt: "2026-11-21T10:00:00Z" },
+  ]);
+  render(<CrewInbox />);
+  const table = await screen.findByRole("region", { name: "crew inbox" });
+  expect(await within(table).findByText("Sana")).toBeInTheDocument();
+  fireEvent.click(within(screen.getByRole("group", { name: "show" })).getByText("website"));
+  expect(within(table).queryByText("Sana")).toBeNull();
+  expect(within(table).getByText("Hina")).toBeInTheDocument();
+  fireEvent.click(within(screen.getByRole("group", { name: "show" })).getByText("all"));
+  fireEvent.change(screen.getByLabelText("search the inbox"), { target: { value: "ieee" } });
+  expect(within(table).getByText("Sana")).toBeInTheDocument();
+  expect(within(table).queryByText("Hina")).toBeNull();
+});
+
+test("partners: adding shows the server's reason when it fails; a bad e-mail isn't sent", async () => {
+  crewApi.partners.mockResolvedValue([]);
+  crewApi.addPartner.mockRejectedValue({ response: { status: 404, data: { message: "no account with this e-mail" } } });
+  render(<CrewPartners />);
+  expect(await screen.findByText("no partners yet.")).toBeInTheDocument();
+  fireEvent.click(screen.getAllByText("add partner")[0]);
+  const dlg = screen.getByRole("dialog", { name: "Add Partner" });
+  fireEvent.change(within(dlg).getByLabelText("their account email"), { target: { value: "nope" } });
+  fireEvent.click(within(dlg).getByText("add"));
+  expect(await within(dlg).findByText("enter the e-mail of their tdc account")).toBeInTheDocument();
+  expect(crewApi.addPartner).not.toHaveBeenCalled();
+  fireEvent.change(within(dlg).getByLabelText("their account email"), { target: { value: " Ali@Uni.pk " } });
+  fireEvent.click(within(dlg).getByText("add"));
+  expect(await within(dlg).findByText("no account with this e-mail")).toBeInTheDocument();
+  expect(crewApi.addPartner).toHaveBeenCalledWith({ email: "Ali@Uni.pk", type: "ambassador", university: "", handle: "" });
+});
+
+test("partners: remove asks first (the kit's confirm), then removes", async () => {
+  crewApi.partners.mockResolvedValue([{ _id: "p1", user: { _id: "u1", name: "Sana" }, partner: { type: "ambassador" }, stats: {} }]);
+  crewApi.removePartner.mockResolvedValue({});
+  render(<CrewPartners />);
+  fireEvent.click(await screen.findByText("remove"));
+  await waitFor(() => expect(crewApi.removePartner).toHaveBeenCalledWith("u1"));
+  expect(confirmDialog).toHaveBeenCalledWith(expect.stringContaining("remove Sana"), expect.anything());
+});
+
+test("campaigns: brands and partners come as lists; the form is checked before sending", async () => {
+  crewApi.campaigns.mockResolvedValue([]);
+  crewApi.brands.mockResolvedValue([{ _id: "b1", name: "Chai Spot", category: "food", city: "Karachi" }]);
+  crewApi.partners.mockResolvedValue([{ _id: "p1", user: { _id: "u1", name: "Sana" }, partner: { type: "ambassador", university: "NED" } }]);
+  render(<CrewCampaigns />);
+  expect(await screen.findByText("no campaigns yet.")).toBeInTheDocument();
+  fireEvent.click(screen.getAllByText("new campaign")[0]);
+  await waitFor(() => expect(crewApi.brands).toHaveBeenCalled());
+  expect(crewApi.partners).toHaveBeenCalled();
+  const dlg = screen.getByRole("dialog", { name: "Create Campaign" });
+  fireEvent.change(within(dlg).getByLabelText("followers' perk (%)"), { target: { value: "150" } });
+  fireEvent.click(within(dlg).getByText("create"));
+  expect(within(dlg).getByText("give the campaign a name")).toBeInTheDocument();
+  expect(within(dlg).getByText("choose the brand")).toBeInTheDocument();
+  expect(within(dlg).getByText("choose the partner")).toBeInTheDocument();
+  expect(within(dlg).getByText("1 to 100")).toBeInTheDocument();
+  expect(crewApi.createCampaign).not.toHaveBeenCalled();
+});
+
+test("campaigns: a live campaign past its end date is flagged; a capped one shows followers / cap", async () => {
+  crewApi.campaigns.mockResolvedValue([{ _id: "c1", name: "old fair", brand: { brandName: "Chai Spot" }, partner: { name: "Sana" }, followerPercent: 10, status: "live", startsAt: "2026-01-01", endsAt: "2026-02-01", cap: 20, stats: { followersJoined: 5 } }]);
+  render(<CrewCampaigns />);
+  expect(await screen.findByText("past end date")).toBeInTheDocument();
+  expect(screen.getByText("5 / 20")).toBeInTheDocument();
+  expect(screen.getByText("+10%")).toBeInTheDocument();
+});
+
+test("credentials: the student is found by search, then issued with their id", async () => {
+  crewApi.credentials.mockResolvedValue([]);
+  crewApi.searchStudents.mockResolvedValue([{ _id: "u9", name: "Sana Malik", email: "sana@uni.pk", university: "NED University" }]);
+  crewApi.issueCredential.mockResolvedValue({ _id: "c9", status: "issued" });
+  render(<CrewCredentials />);
+  expect(await screen.findByText("no credentials issued yet.")).toBeInTheDocument();
+  fireEvent.click(screen.getAllByText("issue credential")[0]);
+  const dlg = screen.getByRole("dialog", { name: "Issue Credential" });
+  fireEvent.click(within(dlg).getByText("issue"));
+  expect(within(dlg).getByText("find and choose the student")).toBeInTheDocument();
+  fireEvent.change(within(dlg).getByLabelText("find the student"), { target: { value: "sana" } });
+  fireEvent.click(await within(dlg).findByRole("option"));
+  expect(crewApi.searchStudents).toHaveBeenCalledWith("sana");
+  expect(within(dlg).getByText("Sana Malik")).toBeInTheDocument();
+  fireEvent.click(within(dlg).getByText("Recommendation"));
+  fireEvent.change(within(dlg).getByLabelText(/letter text/), { target: { value: " Sana led the chapter. " } });
+  fireEvent.click(within(dlg).getByText("issue"));
+  await waitFor(() => expect(crewApi.issueCredential).toHaveBeenCalledWith({ userId: "u9", type: "recommendation", note: "", letterText: "Sana led the chapter." }));
+});
+
+test("credentials: revoke asks first; without credentials.issue only the pdf shows", async () => {
+  const { AdminAccessContext } = require("../portal/adminAccess");
+  const ISSUED = [{ _id: "c2", type: "certificate", status: "issued", issuedAt: "2026-11-20T10:00:00Z", user: { name: "Ali" } }];
+  crewApi.credentials.mockResolvedValue(ISSUED);
+  crewApi.revokeCredential.mockResolvedValue({});
+  const { unmount } = render(<CrewCredentials />);
+  fireEvent.click(await screen.findByText("revoke"));
+  await waitFor(() => expect(crewApi.revokeCredential).toHaveBeenCalledWith("c2"));
+  expect(confirmDialog).toHaveBeenCalled();
+  unmount();
+  const viewer = { loaded: true, level: "member", permissions: ["crew.view"], can: (p) => p === "crew.view" };
+  render(<AdminAccessContext.Provider value={viewer}><CrewCredentials /></AdminAccessContext.Provider>);
+  expect(await screen.findByText("pdf")).toBeInTheDocument();
+  expect(screen.queryByText("revoke")).toBeNull();
+  expect(screen.queryByText("issue credential")).toBeNull();
 });
