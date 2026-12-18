@@ -90,6 +90,9 @@ export const crewApi = {
   // P2: an optional note to the student (shown in the app)
   reviewApplication: (appId, status, note) =>
     api.post(`/admin/crew/partners/applications/${appId}/review`, note ? { status, note } : { status }).then((r) => r.data),
+  // the website form's applications (no account): the decision and an internal note
+  reviewWebApplication: (id, status, note) =>
+    api.post(`/admin/crew/web-applications/${id}/review`, note ? { status, note } : { status }).then((r) => r.data),
 
   // Campaigns
   campaigns: () => api.get('/admin/crew/campaigns').then((r) => r.data),
@@ -125,6 +128,8 @@ export const crewApi = {
 export const crewPublicApi = {
   verify: (id) => api.get(`/crew/verify/${encodeURIComponent(id)}`).then((r) => r.data?.data),
   config: () => api.get('/crew/config').then((r) => r.data),
+  // the web /ambassador form (no sign-in): kept for the admin Crew Inbox and e-mailed to HR by the server
+  apply: (form) => api.post('/crew/web-applications', form).then((r) => r.data),
 };
 
 // ═════════════════════════════════════════════

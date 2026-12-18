@@ -11,6 +11,7 @@ export default function CrewInbox() {
   const [selected, setSelected] = useState(null);
   const [note, setNote] = useState(''); // P2: a note to the student with the decision (shown in the app)
   const pick = (r) => { setNote(''); setSelected(r); };
+  const isWeb = selected?.kind === 'web_application'; // the website form (no account): decision + internal note only
 
   const load = async () => {
     setLoading(true);
@@ -28,6 +29,8 @@ export default function CrewInbox() {
     try {
       if (selected.kind === 'post') {
         await crewApi.reviewPost(selected._id, 'approved', 'posted');
+      } else if (selected.kind === 'web_application') {
+        await crewApi.reviewWebApplication(selected._id, 'approved', note.trim());
       } else {
         await crewApi.reviewApplication(selected._id, 'approved', note.trim());
       }
@@ -40,6 +43,8 @@ export default function CrewInbox() {
     try {
       if (selected.kind === 'post') {
         await crewApi.reviewPost(selected._id, 'rejected');
+      } else if (selected.kind === 'web_application') {
+        await crewApi.reviewWebApplication(selected._id, 'rejected', note.trim());
       } else {
         await crewApi.reviewApplication(selected._id, 'rejected', note.trim());
       }
@@ -71,7 +76,7 @@ export default function CrewInbox() {
             <tbody>
               {items.map((r) => (
                 <tr key={r._id} style={s.tr}>
-                  <td style={s.td}><span style={s.badge}>{r.postKind === 'moment' ? 'moment' : r.kind}</span></td>
+                  <td style={s.td}><span style={s.badge}>{r.postKind === 'moment' ? 'moment' : r.kind === 'web_application' ? 'website' : r.kind}</span></td>
                   <td style={s.td}>{r.user?.name || '—'}</td>
                   <td style={s.td}>{r.summary}</td>
                   <td style={s.td}>{new Date(r.createdAt).toLocaleDateString()}</td>
@@ -86,8 +91,27 @@ export default function CrewInbox() {
       )}
 
       {selected && (
-        <Modal onClose={() => setSelected(null)} title={selected.kind === 'post' ? (selected.postKind === 'moment' ? 'Review Campus Moment' : 'Review Post') : 'Review Application'} footer={<><button style={s.btnDanger} onClick={reject}>reject</button><button style={s.btnPrimary} onClick={approve}>approve</button></>}>
+        <Modal onClose={() => setSelected(null)} title={selected.kind === 'post' ? (selected.postKind === 'moment' ? 'Review Campus Moment' : 'Review Post') : isWeb ? 'Review Website Application' : 'Review Application'} footer={<><button style={s.btnDanger} onClick={reject}>reject</button><button style={s.btnPrimary} onClick={approve}>approve</button></>}>
             <div style={s.modalBody}>
+              {isWeb ? (
+                <>
+                  <p style={s.hint}>sent from the website form (no tdc account). approve or reject records your decision here; answer the applicant by email{selected.hrEmailSent ? ' (a copy is in the HR mailbox: reply to it)' : ''}.</p>
+                  <p><strong>Name:</strong> {selected.name}</p>
+                  <p><strong>Email:</strong> <a href={`mailto:${selected.email}`} style={{ color: '#b8860b' }}>{selected.email}</a></p>
+                  <p><strong>Phone:</strong> {selected.phone}</p>
+                  <p><strong>Institute:</strong> {selected.institute}{selected.level ? ` (${selected.level})` : ''}</p>
+                  <p><strong>City:</strong> {selected.city}</p>
+                  {selected.program && <p><strong>Program / year:</strong> {selected.program}</p>}
+                  {selected.instagram && <p><strong>Instagram:</strong> {selected.instagram}</p>}
+                  <p><strong>Why them:</strong> <span style={{ whiteSpace: 'pre-wrap' }}>{selected.why}</span></p>
+                  <p><strong>Sent:</strong> {new Date(selected.appliedAt || selected.createdAt).toLocaleDateString()}{selected.submissions > 1 ? ` (sent ${selected.submissions} times)` : ''}</p>
+                  {!selected.hrEmailSent && <p style={s.warn}>the copy to the HR mailbox didn't go out: reply from here.</p>}
+                  <div style={{ marginTop: 8 }}>
+                    <label htmlFor="crew-review-note" style={s.label}>internal note (optional, only admins see it)</label>
+                    <textarea id="crew-review-note" style={s.note} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. called, interview on monday" />
+                  </div>
+                </>
+              ) : (<>
               <p><strong>From:</strong> {selected.user?.name} ({selected.user?.email})</p>
               {selected.platform && <p><strong>Platform:</strong> {selected.platform}</p>}
               {selected.url && (
@@ -111,6 +135,7 @@ export default function CrewInbox() {
                   <textarea id="crew-review-note" style={s.note} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. tell us more about your campus groups" />
                 </div>
               )}
+              </>)}
             </div>
         </Modal>
       )}
@@ -133,6 +158,8 @@ const s = {
   btnDanger: { padding: '10px 22px', background: '#fff', border: '2px solid #ef4444', color: '#ef4444', borderRadius: 10, fontWeight: 700, fontSize: 13, cursor: 'pointer' },
   empty: { padding: 60, textAlign: 'center', color: '#94a3b8' },
   modalBody: { fontSize: 14, lineHeight: 1.8 },
+  hint: { fontSize: 12, color: '#64748b', background: '#f8fafc', borderRadius: 8, padding: '8px 10px', lineHeight: 1.5 },
+  warn: { fontSize: 12, color: '#b45309', fontWeight: 600 },
   momentImg: { display: 'block', maxWidth: '100%', maxHeight: 320, borderRadius: 12, marginBottom: 8 },
   label: { display: 'block', fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 6 },
   note: { width: '100%', minHeight: 70, padding: '10px 12px', border: '2px solid #e2e8f0', borderRadius: 10, fontSize: 13, outline: 'none', boxSizing: 'border-box' },

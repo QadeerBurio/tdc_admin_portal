@@ -1,6 +1,7 @@
 // Ambassador.js — public campus ambassador application (/ambassador).
-// There is no public backend endpoint for applications yet, so submitting opens a
-// pre-filled email to hr@gettdc.pk. Swap `submitApplication` for an API call once one exists.
+// Submitting sends the form to the server (POST /api/crew/web-applications): it is kept for the admin Crew Inbox and
+// e-mailed to hr@gettdc.pk. If the server can't be reached, the old way still works: a pre-filled e-mail to HR
+// (`submitApplication`), so no application is lost.
 import React, { useEffect, useState } from "react";
 import { WebNav, WebFooter, LINKS, pageTitle, IconTile, ICONS } from "../web/site";
 import { crewPublicApi } from "../services/api";
@@ -16,6 +17,7 @@ const PERKS = [
 ];
 
 const EMPTY = { name: "", email: "", phone: "", institute: "", level: "university", city: "Karachi", program: "", instagram: "", why: "" };
+const FIELDS = ["name", "email", "phone", "institute", "why"];
 
 function submitApplication(form) {
   const body = [
@@ -39,7 +41,10 @@ function submitApplication(form) {
 export default function Ambassador() {
   const [form, setForm] = useState(EMPTY);
   const [touched, setTouched] = useState({});
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState(false); // false | "saved" (the server has it) | "email" (the fallback: the mail app)
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
+  const [trap, setTrap] = useState(""); // a hidden field: people never fill it, bots do (the server then keeps nothing)
   // P2: when the in-app programme is on for everyone (server GET /api/crew/config), students apply in the app; until
   // the server says so (or if it can't be reached) the form below works as before
   const [inApp, setInApp] = useState(false);
@@ -72,13 +77,33 @@ export default function Ambassador() {
   const bad = (f) => touched[f] && !valid[f];
   const err = (f) => (bad(f) ? <span className="field-error">{errors[f]}</span> : null);
 
-  const onSubmit = (e) => {
+  const onSubmit = async (e) => {
     e.preventDefault();
     setTouched({ name: true, email: true, phone: true, institute: true, why: true });
-    if (Object.values(valid).some((v) => !v)) return;
-    submitApplication(form);
-    setSent(true);
+    if (Object.values(valid).some((v) => !v) || sending) return;
+    setSending(true);
+    setSendError("");
+    try {
+      await crewPublicApi.apply({ ...form, website: trap });
+      setSent("saved");
+    } catch (err) {
+      const status = err?.response?.status;
+      const fields = err?.response?.data?.fields;
+      if (status === 400 && Array.isArray(fields) && fields.length) {
+        setTouched(Object.fromEntries(FIELDS.map((f) => [f, true])));
+        setSendError("check the highlighted fields and send again.");
+      } else if (status === 429) {
+        setSendError("too many applications from this connection. try again in an hour, or email " + LINKS.hr + ".");
+      } else {
+        // the server can't be reached: the e-mail way, so the application still gets to HR
+        submitApplication(form);
+        setSent("email");
+      }
+    } finally {
+      setSending(false);
+    }
   };
+  const startOver = () => { setForm(EMPTY); setTouched({}); setSent(false); setSendError(""); };
 
   return (
     <div className="tdcw">
@@ -110,6 +135,15 @@ export default function Ambassador() {
                 <a className="btn btn-secondary" href={LINKS.appStore} target="_blank" rel="noreferrer">download on the app store</a>
               </div>
             </div>
+          ) : sent === "saved" ? (
+            <div className="card" data-testid="apply-saved" role="status" style={{ padding: 32, borderRadius: 28 }}>
+              <h2 className="h-md">application sent<span className="dot" aria-hidden="true">.</span></h2>
+              <p style={{ fontSize: 16 }}>thanks, {form.name.trim().split(/\s+/)[0]}. our team has your application and will get back to you at <strong>{form.email.trim()}</strong>.</p>
+              <p style={{ fontSize: 15 }}>anything to add? email <a href={`mailto:${LINKS.hr}`} style={{ fontWeight: 700 }}>{LINKS.hr}</a>.</p>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 20 }}>
+                <button type="button" className="btn btn-secondary" onClick={startOver}>send another</button>
+              </div>
+            </div>
           ) : sent ? (
             <div className="card" style={{ padding: 32, borderRadius: 28 }}>
               <h2 className="h-md">almost sorted<span className="dot" aria-hidden="true">.</span></h2>
@@ -117,11 +151,11 @@ export default function Ambassador() {
               <p style={{ fontSize: 15 }}>nothing opened? email your details to <a href={`mailto:${LINKS.hr}`} style={{ fontWeight: 700 }}>{LINKS.hr}</a>.</p>
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 20 }}>
                 <button type="button" className="btn btn-primary" onClick={() => submitApplication(form)}>open the email again</button>
-                <button type="button" className="btn btn-secondary" onClick={() => { setForm(EMPTY); setTouched({}); setSent(false); }}>start over</button>
+                <button type="button" className="btn btn-secondary" onClick={startOver}>start over</button>
               </div>
             </div>
           ) : (
-            <form className="card" onSubmit={onSubmit} noValidate style={{ padding: 32, borderRadius: 28, display: "flex", flexDirection: "column", gap: 16 }}>
+            <form className="card" onSubmit={onSubmit} noValidate style={{ position: "relative", padding: 32, borderRadius: 28, display: "flex", flexDirection: "column", gap: 16 }}>
               <h2 style={{ fontWeight: 800, fontSize: 26, letterSpacing: -0.6 }}>apply now<span className="dot" aria-hidden="true">.</span></h2>
 
               <div className="field">
@@ -175,8 +209,13 @@ export default function Ambassador() {
                 <textarea id="a-why" name="why" className={`input ${bad("why") ? "invalid" : ""}`} value={form.why} onChange={set} onBlur={() => touch("why")} />
                 {err("why")}
               </div>
-              <button type="submit" className="btn btn-primary btn-block">send application</button>
-              <p className="muted" style={{ fontSize: 13 }}>this opens your email app with everything filled in, addressed to {LINKS.hr}.</p>
+              <div aria-hidden="true" style={{ position: "absolute", left: -10000, width: 1, height: 1, overflow: "hidden" }}>
+                <label htmlFor="a-website">website</label>
+                <input id="a-website" name="website" tabIndex={-1} autoComplete="off" value={trap} onChange={(e) => setTrap(e.target.value)} />
+              </div>
+              {sendError && <p className="field-error" role="alert">{sendError}</p>}
+              <button type="submit" className="btn btn-primary btn-block" disabled={sending}>{sending ? "sending..." : "send application"}</button>
+              <p className="muted" style={{ fontSize: 13 }}>this goes straight to our team ({LINKS.hr}).</p>
             </form>
           )}
         </div>
