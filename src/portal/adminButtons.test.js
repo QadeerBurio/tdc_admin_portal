@@ -13,8 +13,8 @@ import CrewPartners from "../screens/CrewPartners";
 import CrewInbox from "../screens/CrewInbox";
 import CrewCampaigns from "../screens/CrewCampaigns";
 
-jest.mock("../services/api", () => ({ __esModule: true, default: { get: jest.fn() }, crewApi: { partners: jest.fn(), addPartner: jest.fn(), removePartner: jest.fn(), inbox: jest.fn(), reviewPost: jest.fn(), reviewApplication: jest.fn(), campaigns: jest.fn(), createCampaign: jest.fn(), endCampaign: jest.fn() } }));
-jest.mock("./kit", () => ({ Modal: ({ title, children, footer }) => (<div role="dialog" aria-label={title}>{children}{footer}</div>) }));
+jest.mock("../services/api", () => ({ __esModule: true, default: { get: jest.fn() }, crewApi: { partners: jest.fn(), addPartner: jest.fn(), removePartner: jest.fn(), inbox: jest.fn(), reviewPost: jest.fn(), reviewApplication: jest.fn(), campaigns: jest.fn(), createCampaign: jest.fn(), endCampaign: jest.fn(), popupStats: jest.fn(() => Promise.resolve(null)), credentials: jest.fn(), brands: jest.fn(), searchStudents: jest.fn() } }));
+jest.mock("./kit", () => ({ ...jest.requireActual("./kit"), Modal: ({ title, children, footer }) => (<div role="dialog" aria-label={title}>{children}{footer}</div>), toast: jest.fn(), confirmDialog: jest.fn(() => Promise.resolve(true)) }));
 
 const member = (permissions) => ({ loaded: true, level: "member", permissions, can: (p) => !p || permissions.includes(p) });
 const wrap = (access) => ({ children }) => <AdminAccessContext.Provider value={access}>{children}</AdminAccessContext.Provider>;
@@ -41,7 +41,7 @@ test("crew partners: crew.view only → the list, no add / remove", async () => 
   crewApi.partners.mockResolvedValue(PARTNER);
   render(<AdminAccessContext.Provider value={member(["crew.view"])}><CrewPartners /></AdminAccessContext.Provider>);
   expect(await screen.findByText("Sana")).toBeInTheDocument();
-  expect(screen.queryByText("+ add partner")).toBeNull();
+  expect(screen.queryByText("add partner")).toBeNull();
   expect(screen.queryByText("remove")).toBeNull();
 });
 
@@ -49,7 +49,7 @@ test("crew partners: crew.manage → add and remove show", async () => {
   crewApi.partners.mockResolvedValue(PARTNER);
   render(<AdminAccessContext.Provider value={member(["crew.view", "crew.manage"])}><CrewPartners /></AdminAccessContext.Provider>);
   expect(await screen.findByText("Sana")).toBeInTheDocument();
-  expect(screen.getByText("+ add partner")).toBeInTheDocument();
+  expect(screen.getByText("add partner")).toBeInTheDocument();
   expect(screen.getByText("remove")).toBeInTheDocument();
 });
 
@@ -73,12 +73,12 @@ test("crew campaigns renders; new / end only with crew.manage", async () => {
   const { unmount } = asAdmin(["crew.view"], <CrewCampaigns />);
   expect(await screen.findByText("winter fair")).toBeInTheDocument();
   expect(screen.getByText("Chai Spot")).toBeInTheDocument();
-  expect(screen.queryByText("+ new campaign")).toBeNull();
+  expect(screen.queryByText("new campaign")).toBeNull();
   expect(screen.queryByText("end")).toBeNull();
   unmount();
   asAdmin(["crew.view", "crew.manage"], <CrewCampaigns />);
   expect(await screen.findByText("winter fair")).toBeInTheDocument();
-  expect(screen.getByText("+ new campaign")).toBeInTheDocument();
+  expect(screen.getByText("new campaign")).toBeInTheDocument();
   expect(screen.getByText("end")).toBeInTheDocument();
 });
 
@@ -94,6 +94,7 @@ const GUARDS = {
   "screens/CrewPartners.js": ["useAdminCan()('crew.manage')"],
   "screens/CrewInbox.js": ["useAdminCan()('crew.manage')"],
   "screens/CrewCampaigns.js": ["useAdminCan()('crew.manage')"],
+  "screens/CrewCredentials.js": ["useAdminCan()('credentials.issue')"],
 };
 test.each(Object.entries(GUARDS))("%s guards its buttons with the server's permissions", (file, guards) => {
   const src = read(file);

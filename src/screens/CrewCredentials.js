@@ -1,68 +1,149 @@
-// src/screens/CrewCredentials.jsx
+// src/screens/CrewCredentials.js
 // P2-5: certificates are made as PDFs on the server (name, role, university, dates, credential id, verify link + QR).
 // Recommendation letters: for a student with the ambassador programme on, the server makes a draft; an admin writes /
 // edits the text and approves it before it is issued (never generated). Revoking makes its verify page say "revoked".
 // Older servers / students without the programme: issued at once, as before.
-import React, { useEffect, useState } from 'react';
+// feat/crew-admin-redesign: the portal kit's layout; the student is found by name / e-mail / roll no (no database id
+// to paste); every change needs credentials.issue (as on the server).
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { crewApi } from '../services/api';
-import { Modal } from '../portal/kit';
+import { Modal, PageHeader, StatCard, Segmented, SearchInput, Table, Pill, Button, EmptyState, Field, Textarea, toast, confirmDialog } from '../portal/kit';
+import { useAdminCan } from '../portal/adminAccess';
+import { Person, LoadError, shortDate, errorText } from './crewShared';
 
 const TYPES = [
-  { id: 'certificate', label: 'Experience Certificate' },
-  { id: 'letter', label: "Majid's Letter" },
-  { id: 'recommendation', label: 'Recommendation' },
-  { id: 'founder_card', label: 'Founder Card' },
+  { id: 'certificate', label: 'Experience Certificate', hint: 'what they did with tdc, with dates' },
+  { id: 'letter', label: "Majid's Letter", hint: 'a personal letter you write' },
+  { id: 'recommendation', label: 'Recommendation', hint: 'a recommendation letter you write' },
+  { id: 'founder_card', label: 'Founder Card', hint: 'for founder circle members' },
 ];
 const LETTERS = ['letter', 'recommendation'];
+const STATUS_TONE = { issued: 'green', draft: 'yellow', revoked: 'red' };
 export const VERIFY_BASE = 'https://gettdc.pk/verify/';
+const EMPTY_FORM = { student: null, type: 'certificate', note: '', letterText: '' };
+
+// find a student by name, e-mail, roll no or id (GET /admin/crew/students)
+function StudentPicker({ value, onChange, error }) {
+  const [q, setQ] = useState('');
+  const [results, setResults] = useState([]);
+  const [state, setState] = useState('idle'); // idle | searching | done | failed
+  const seq = useRef(0);
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) { setResults([]); setState('idle'); return undefined; }
+    const n = ++seq.current;
+    setState('searching');
+    const t = setTimeout(() => {
+      crewApi.searchStudents(term)
+        .then((r) => { if (n === seq.current) { setResults(Array.isArray(r) ? r : []); setState('done'); } })
+        .catch(() => { if (n === seq.current) { setResults([]); setState('failed'); } });
+    }, 250);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  if (value) {
+    return (
+      <div className="crew-picked">
+        <Person name={value.name} sub={[value.email, value.university].filter(Boolean).join(' · ')} />
+        <Button size="sm" variant="ghost" onClick={() => onChange(null)}>change</Button>
+      </div>
+    );
+  }
+  return (
+    <div className="crew-stack" style={{ gap: 8 }}>
+      <SearchInput id="crew-cred-student" placeholder="type a name, email or roll no…" aria-label="find the student" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" autoFocus />
+      {error && <span className="k-error">{error}</span>}
+      {state === 'searching' && <span className="k-hint">searching…</span>}
+      {state === 'failed' && <span className="k-error">the search didn't work. try again.</span>}
+      {state === 'done' && results.length === 0 && <span className="k-hint">no student matches "{q.trim()}".</span>}
+      {results.length > 0 && (
+        <div className="crew-results" role="listbox" aria-label="students">
+          {results.map((s) => (
+            <button key={s._id} type="button" role="option" aria-selected="false" className="crew-result" onClick={() => onChange(s)}>
+              <Person name={s.name} sub={[s.email, s.university].filter(Boolean).join(' · ')} />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function CrewCredentials() {
+  const canIssue = useAdminCan()('credentials.issue'); // every change here needs credentials.issue (as on the server)
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [status, setStatus] = useState('all');
+  const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ userId: '', type: 'certificate', note: '', letterText: '' });
-  const [letter, setLetter] = useState(null); // { id, text } the draft letter being written
-  const [busy, setBusy] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [formError, setFormError] = useState({});
+  const [saving, setSaving] = useState(false);
+  const [letter, setLetter] = useState(null); // { id, name, text } the draft letter being written
+  const [busy, setBusy] = useState('');
 
   const load = async () => {
     setLoading(true);
+    setError('');
     try {
       const data = await crewApi.credentials();
       setItems(Array.isArray(data) ? data : []);
-    } catch (e) { console.error(e); }
+    } catch (e) { setError(errorText(e, 'the server did not answer.')); }
     finally { setLoading(false); }
   };
 
   useEffect(() => { load(); }, []);
 
+  const counts = useMemo(() => ({
+    all: items.length,
+    issued: items.filter((c) => c.status === 'issued').length,
+    draft: items.filter((c) => c.status === 'draft').length,
+    revoked: items.filter((c) => c.status === 'revoked').length,
+  }), [items]);
+
+  const rows = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    return items.filter((c) => (status === 'all' || c.status === status)
+      && (!term || [c.user?.name, c.user?.email, TYPES.find((t) => t.id === c.type)?.label].some((v) => String(v || '').toLowerCase().includes(term))));
+  }, [items, status, q]);
+
+  const closeIssue = () => { if (!saving) { setOpen(false); setForm(EMPTY_FORM); setFormError({}); } };
   const issue = async () => {
+    if (!form.student) { setFormError({ student: 'find and choose the student' }); return; }
+    setSaving(true);
+    setFormError({});
     try {
-      const payload = { userId: form.userId, type: form.type, note: form.note };
+      const payload = { userId: form.student._id, type: form.type, note: form.note };
       if (LETTERS.includes(form.type) && form.letterText.trim()) payload.letterText = form.letterText.trim();
-      await crewApi.issueCredential(payload);
+      const c = await crewApi.issueCredential(payload);
+      toast(c?.status === 'draft' ? 'draft saved: write and approve the letter' : 'credential issued', 'ok');
       setOpen(false);
-      setForm({ userId: '', type: 'certificate', note: '', letterText: '' });
+      setForm(EMPTY_FORM);
       load();
-    } catch (e) { alert(e?.response?.data?.message || 'failed'); }
+    } catch (e) { setFormError({ server: errorText(e, 'could not issue the credential') }); }
+    finally { setSaving(false); }
   };
 
-  const revoke = async (id) => {
-    if (!window.confirm('revoke this credential? its verify page will say "revoked".')) return;
-    try { await crewApi.revokeCredential(id); load(); }
-    catch (e) { alert('failed'); }
+  const revoke = async (c) => {
+    const ok = await confirmDialog(`revoke ${c.user?.name ? `${c.user.name}'s` : 'this'} ${(TYPES.find((t) => t.id === c.type)?.label || c.type).toLowerCase()}? its verify page will say "revoked". this can't be undone.`, { title: 'revoke credential?', confirmLabel: 'revoke' });
+    if (!ok) return;
+    try { await crewApi.revokeCredential(c._id); toast('credential revoked', 'ok'); load(); }
+    catch (e) { toast(errorText(e, 'could not revoke the credential'), 'bad'); }
   };
 
   const saveLetter = async (andApprove) => {
-    if (!letter) return;
-    if (andApprove && !window.confirm('approve and issue this letter? it can no longer be edited.')) return;
-    setBusy(true);
+    if (!letter || busy) return;
+    if (andApprove && !(await confirmDialog('approve and issue this letter? it can no longer be edited.', { title: 'approve & issue?', confirmLabel: 'approve & issue', danger: false }))) return;
+    setBusy(andApprove ? 'approve' : 'save');
     try {
       await crewApi.updateCredential(letter.id, { letterText: letter.text });
       if (andApprove) await crewApi.approveCredential(letter.id);
+      toast(andApprove ? 'letter approved and issued' : 'draft saved', 'ok');
       setLetter(null);
       load();
-    } catch (e) { alert(e?.response?.data?.message || 'failed'); }
-    finally { setBusy(false); }
+    } catch (e) { toast(errorText(e, 'could not save the letter'), 'bad'); }
+    finally { setBusy(''); }
   };
 
   const preview = async (id) => {
@@ -71,122 +152,134 @@ export default function CrewCredentials() {
       const url = URL.createObjectURL(blob);
       window.open(url, '_blank', 'noopener');
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-    } catch (e) { alert(e?.response?.status === 400 ? 'write the letter first.' : 'could not open the pdf.'); }
+    } catch (e) { toast(e?.response?.status === 400 ? 'write the letter first.' : 'could not open the pdf.', 'bad'); }
   };
 
-  if (loading) return <div style={s.empty}>loading...</div>;
+  const columns = [
+    { key: 'who', label: 'student', render: (c) => <Person name={c.user?.name || c.userId} sub={c.user?.email} /> },
+    { key: 'type', label: 'type', render: (c) => TYPES.find((t) => t.id === c.type)?.label || c.type },
+    { key: 'status', label: 'status', render: (c) => (
+      <div>
+        <Pill tone={STATUS_TONE[c.status] || 'sand'} dot>{c.status}</Pill>
+        {c.status === 'issued' && <div style={{ marginTop: 4, fontSize: 12.5 }}><a href={`${VERIFY_BASE}${c._id}`} target="_blank" rel="noreferrer">verify page</a></div>}
+      </div>
+    ) },
+    { key: 'issued', label: 'issued', render: (c) => (c.status !== 'draft' && c.issuedAt ? shortDate(c.issuedAt) : '—') },
+    { key: 'act', label: '', style: { textAlign: 'right' }, render: (c) => (
+      <div className="crew-actions">
+        {canIssue && c.status === 'draft' && LETTERS.includes(c.type) && (
+          <Button size="sm" icon="edit" onClick={() => setLetter({ id: c._id, name: c.user?.name || '', text: c.letterText || '' })}>write letter</Button>
+        )}
+        {(c.status !== 'draft' || (c.letterText || '').trim()) && (
+          <Button size="sm" variant="secondary" icon="file" onClick={() => preview(c._id)}>pdf</Button>
+        )}
+        {canIssue && c.status === 'issued' && (
+          <Button size="sm" variant="ghost" onClick={() => revoke(c)}>revoke</Button>
+        )}
+      </div>
+    ) },
+  ];
+
+  const isLetter = LETTERS.includes(form.type);
 
   return (
-    <div>
-      <div style={s.header}>
-        <h1 style={s.title}>crew credentials</h1>
-        <button style={s.btnPrimary} onClick={() => setOpen(true)}>+ issue credential</button>
-      </div>
+    <div className="crew-page">
+      <PageHeader
+        title="crew credentials"
+        sub="certificates and letters for the crew, as PDFs with a public verify page. letters start as drafts you write and approve."
+        actions={canIssue && <Button icon="plus" onClick={() => setOpen(true)}>issue credential</Button>}
+      />
 
-      {items.length === 0 ? <div style={s.empty}>no credentials issued yet.</div> : (
-        <div style={s.card}>
-          <table style={s.table}>
-            <thead>
-              <tr style={s.thead}>
-                <th style={s.th}>USER</th>
-                <th style={s.th}>TYPE</th>
-                <th style={s.th}>STATUS</th>
-                <th style={s.th}>ISSUED</th>
-                <th style={s.th}></th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((c) => (
-                <tr key={c._id} style={s.tr}>
-                  <td style={s.td}>
-                    <div style={{ fontWeight: 600 }}>{c.user?.name || c.userId}</div>
-                    <div style={{ fontSize: 11, color: '#94a3b8' }}>{c.user?.email || ''}</div>
-                  </td>
-                  <td style={s.td}>{TYPES.find((t) => t.id === c.type)?.label || c.type}</td>
-                  <td style={s.td}>
-                    <span style={c.status === 'draft' ? s.draft : c.status === 'revoked' ? s.revoked : undefined}>{c.status}</span>
-                    {c.status === 'issued' && (
-                      <div style={{ fontSize: 11, marginTop: 2 }}>
-                        <a href={`${VERIFY_BASE}${c._id}`} target="_blank" rel="noreferrer" style={{ color: '#b8860b' }}>verify page</a>
-                      </div>
-                    )}
-                  </td>
-                  <td style={s.td}>{c.status !== 'draft' && c.issuedAt ? new Date(c.issuedAt).toLocaleDateString() : '—'}</td>
-                  <td style={{ ...s.td, whiteSpace: 'nowrap' }}>
-                    {c.status === 'draft' && LETTERS.includes(c.type) && (
-                      <button style={s.btnSm} onClick={() => setLetter({ id: c._id, name: c.user?.name || '', text: c.letterText || '' })}>write letter</button>
-                    )}
-                    {(c.status !== 'draft' || (c.letterText || '').trim()) && (
-                      <button style={s.btnSm} onClick={() => preview(c._id)}>pdf</button>
-                    )}
-                    {c.status === 'issued' && (
-                      <button style={s.btnDangerSm} onClick={() => revoke(c._id)}>revoke</button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {error ? <LoadError what="credentials" message={error} onRetry={load} /> : (
+        <>
+          <div className="k-stats">
+            <StatCard label="credentials" value={counts.all} icon="award" tone="yellow" onClick={() => setStatus('all')} pressed={status === 'all'} />
+            <StatCard label="issued" value={counts.issued} icon="check" tone="green" onClick={() => setStatus('issued')} pressed={status === 'issued'} />
+            <StatCard label="drafts to write" value={counts.draft} icon="edit" tone="orange" onClick={() => setStatus('draft')} pressed={status === 'draft'} sub={counts.draft ? 'letters waiting for you' : ''} />
+            <StatCard label="revoked" value={counts.revoked} icon="close" tone="red" onClick={() => setStatus('revoked')} pressed={status === 'revoked'} />
+          </div>
+
+          <div className="k-toolbar">
+            <Segmented label="status" value={status} onChange={setStatus} options={[
+              { value: 'all', label: 'all', count: counts.all },
+              { value: 'issued', label: 'issued', count: counts.issued },
+              { value: 'draft', label: 'drafts', count: counts.draft },
+              { value: 'revoked', label: 'revoked', count: counts.revoked },
+            ]} />
+            <SearchInput className="k-grow" placeholder="search student or type…" aria-label="search credentials" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+
+          <Table
+            label="crew credentials"
+            columns={columns}
+            rows={rows}
+            loading={loading}
+            minWidth={820}
+            empty={items.length === 0
+              ? <EmptyState icon="award" title="no credentials issued yet." text="issue a certificate or a letter to a crew member." action={canIssue ? <Button icon="plus" onClick={() => setOpen(true)}>issue credential</Button> : null} />
+              : <EmptyState icon="search" title="nothing matches" text="try another status or search." />}
+          />
+        </>
       )}
 
       {open && (
-        <Modal onClose={() => setOpen(false)} title="Issue Credential" footer={<><button style={s.btnGhost} onClick={() => setOpen(false)}>cancel</button><button style={s.btnPrimary} onClick={issue}>issue</button></>}>
-            <div style={s.formGroup}>
-              <label style={s.label}>User ID</label>
-              <input style={s.input} value={form.userId} onChange={(e) => setForm({ ...form, userId: e.target.value })} placeholder="mongodb user id" />
-            </div>
-            <div style={s.formGroup}>
-              <label style={s.label}>Type</label>
-              <select style={s.input} value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
-                {TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-              </select>
-            </div>
-            {LETTERS.includes(form.type) && (
-              <div style={s.formGroup}>
-                <label style={s.label}>Letter text (optional now: you can write it on the draft)</label>
-                <textarea style={{ ...s.input, minHeight: 120 }} value={form.letterText} maxLength={6000} onChange={(e) => setForm({ ...form, letterText: e.target.value })} />
-                <div style={s.hint}>for students in the ambassador programme a letter starts as a draft: you approve it before it is issued.</div>
+        <Modal
+          onClose={closeIssue}
+          title="Issue Credential"
+          sub={isLetter ? 'for a student in the ambassador programme a letter starts as a draft: you approve it before it is issued.' : 'issued straight away, with a verify page.'}
+          icon="award"
+          tone="yellow"
+          footer={<>
+            <Button variant="secondary" onClick={closeIssue} disabled={saving}>cancel</Button>
+            <Button onClick={issue} loading={saving}>issue</Button>
+          </>}
+        >
+          <div className="crew-stack">
+            {formError.server && <p className="crew-warn" role="alert">{formError.server}</p>}
+            <Field label="student" htmlFor="crew-cred-student">
+              <StudentPicker value={form.student} onChange={(s) => { setForm({ ...form, student: s }); setFormError({}); }} error={formError.student} />
+            </Field>
+            <div>
+              <div className="k-label">type</div>
+              <div className="crew-types" role="group" aria-label="credential type">
+                {TYPES.map((t) => (
+                  <button key={t.id} type="button" className="crew-type" aria-pressed={form.type === t.id} onClick={() => setForm({ ...form, type: t.id })}>
+                    <b>{t.label}</b><span>{t.hint}</span>
+                  </button>
+                ))}
               </div>
-            )}
-            <div style={s.formGroup}>
-              <label style={s.label}>Internal Note</label>
-              <textarea style={{ ...s.input, minHeight: 80 }} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
             </div>
+            {isLetter && (
+              <Field label="letter text (optional now: you can write it on the draft)" htmlFor="crew-cred-letter" hint={`${form.letterText.length}/6000`}>
+                <Textarea id="crew-cred-letter" rows={6} value={form.letterText} maxLength={6000} onChange={(e) => setForm({ ...form, letterText: e.target.value })} />
+              </Field>
+            )}
+            <Field label="internal note" htmlFor="crew-cred-note" hint="only admins see it">
+              <Textarea id="crew-cred-note" rows={3} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
+            </Field>
+          </div>
         </Modal>
       )}
 
       {letter && (
-        <Modal onClose={() => setLetter(null)} title={`Letter${letter.name ? ` for ${letter.name}` : ''}`} footer={<><button style={s.btnGhost} onClick={() => setLetter(null)}>cancel</button><button style={s.btnGhost} disabled={busy} onClick={() => saveLetter(false)}>save draft</button><button style={s.btnPrimary} disabled={busy || !letter.text.trim()} onClick={() => saveLetter(true)}>approve & issue</button></>}>
-          <div style={s.formGroup}>
-            <label htmlFor="crew-letter-text" style={s.label}>Letter text</label>
-            <textarea id="crew-letter-text" style={{ ...s.input, minHeight: 260 }} value={letter.text} maxLength={6000} onChange={(e) => setLetter({ ...letter, text: e.target.value })} />
-            <div style={s.hint}>{letter.text.length}/6000 · printed as written, with the student's name, role, university, dates and a verify link + QR.</div>
-          </div>
+        <Modal
+          onClose={() => (busy ? null : setLetter(null))}
+          title={`Letter${letter.name ? ` for ${letter.name}` : ''}`}
+          sub="printed as written, with the student's name, role, university, dates and a verify link + QR."
+          icon="edit"
+          tone="orange"
+          size="lg"
+          footer={<>
+            <Button variant="secondary" onClick={() => setLetter(null)} disabled={!!busy}>cancel</Button>
+            <Button variant="secondary" loading={busy === 'save'} disabled={!!busy} onClick={() => saveLetter(false)}>save draft</Button>
+            <Button loading={busy === 'approve'} disabled={!!busy || !letter.text.trim()} onClick={() => saveLetter(true)}>approve & issue</Button>
+          </>}
+        >
+          <Field label="Letter text" htmlFor="crew-letter-text" hint={`${letter.text.length}/6000`}>
+            <Textarea id="crew-letter-text" rows={14} value={letter.text} maxLength={6000} onChange={(e) => setLetter({ ...letter, text: e.target.value })} />
+          </Field>
         </Modal>
       )}
     </div>
   );
 }
-
-const s = {
-  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 },
-  title: { fontSize: 24, fontWeight: 800, color: '#0f172a', margin: 0 },
-  card: { background: '#fff', borderRadius: 14, border: '1px solid #f1f5f9', overflow: 'hidden' },
-  table: { width: '100%', borderCollapse: 'collapse' },
-  thead: { background: '#fafbfc' },
-  th: { textAlign: 'left', padding: '12px 16px', fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase' },
-  tr: { borderBottom: '1px solid #f8fafc' },
-  td: { padding: '14px 16px', fontSize: 13, color: '#1e293b' },
-  btnPrimary: { padding: '10px 20px', background: 'linear-gradient(135deg, #f9c349 0%, #ff961a 100%)', border: 'none', borderRadius: 10, fontWeight: 700, fontSize: 13, cursor: 'pointer', color: '#0f172a' },
-  btnGhost: { padding: '10px 22px', background: '#f1f5f9', border: 'none', borderRadius: 10, fontWeight: 600, fontSize: 13, cursor: 'pointer' },
-  btnSm: { padding: '6px 12px', background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, cursor: 'pointer', fontSize: 12, marginRight: 6 },
-  btnDangerSm: { padding: '6px 12px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: '#ef4444', borderRadius: 8, cursor: 'pointer', fontSize: 12 },
-  draft: { color: '#b8860b', fontWeight: 700 },
-  revoked: { color: '#ef4444', fontWeight: 700 },
-  empty: { padding: 60, textAlign: 'center', color: '#94a3b8' },
-  formGroup: { marginBottom: 14 },
-  label: { display: 'block', fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 6 },
-  hint: { fontSize: 11, color: '#94a3b8', marginTop: 6 },
-  input: { width: '100%', padding: '10px 12px', border: '2px solid #e2e8f0', borderRadius: 10, fontSize: 13, outline: 'none', boxSizing: 'border-box' },
-};

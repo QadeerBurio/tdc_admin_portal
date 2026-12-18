@@ -107,7 +107,12 @@ export const crewApi = {
   credentials: () => api.get('/admin/crew/credentials').then((r) => r.data),
   issueCredential: (payload) =>
     api.post('/admin/crew/credentials', payload).then((r) => r.data),
-  revokeCredential: (id) => api.delete(`/admin/crew/credentials/${id}`),
+  // feat/crew-admin-redesign: the checked revoke (404 for a wrong id; the old DELETE answered 204 / 500)
+  revokeCredential: (id) => api.post(`/admin/crew/credentials/${id}/revoke`).then((r) => r.data),
+  // the issue form's student search (name, e-mail, roll no or id; credentials.issue)
+  searchStudents: (q) => api.get('/admin/crew/students', { params: { q } }).then((r) => r.data),
+  // the create-campaign form's brand list (approved brands)
+  brands: () => api.get('/engagement/brands').then((r) => r.data),
   // P2-5: a draft letter's text, approve (→ issued), the PDF (a Blob, drafts too)
   updateCredential: (id, payload) => api.put(`/admin/crew/credentials/${id}`, payload).then((r) => r.data),
   approveCredential: (id) => api.post(`/admin/crew/credentials/${id}/approve`).then((r) => r.data),

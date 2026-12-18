@@ -116,8 +116,8 @@ test("the CSS: fixed header / footer, a body that can be shorter than its conten
 test("every portal modal is the shared one: the Crew screens no longer build their own overlay", () => {
   for (const f of ["CrewCampaigns", "CrewCredentials", "CrewInbox", "CrewPartners"]) {
     const src = fs.readFileSync(path.join(__dirname, "..", "screens", `${f}.js`), "utf8");
-    expect(src).toMatch(/import \{ Modal \} from '\.\.\/portal\/kit'/);
-    expect(src).toMatch(/<Modal onClose=/);
+    expect(src).toMatch(/import \{[^}]*\bModal\b[^}]*\} from '\.\.\/portal\/kit'/);
+    expect(src).toMatch(/<Modal\s+onClose=/);
     expect(src).not.toMatch(/position: 'fixed'/);
   }
 });

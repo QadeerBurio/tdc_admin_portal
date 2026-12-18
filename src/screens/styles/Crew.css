@@ -1,0 +1,40 @@
+/* the admin crew screens (CrewInbox, CrewPartners, CrewCampaigns, CrewCredentials): on top of the portal kit */
+.tdcp .crew-page { display: flex; flex-direction: column; gap: 18px; }
+.tdcp .crew-person { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tdcp .crew-avatar { flex: none; width: 34px; height: 34px; border-radius: 12px; background: var(--yellow-soft); color: var(--ink); font-weight: 800; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; }
+.tdcp .crew-person-name { font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tdcp .crew-person-sub { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+.tdcp .crew-snippet { color: var(--ink-soft); font-size: 13px; max-width: 340px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tdcp .crew-muted { color: var(--muted); font-size: 12.5px; }
+.tdcp .crew-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.tdcp .crew-meter { display: flex; align-items: center; gap: 8px; min-width: 110px; }
+.tdcp .crew-meter-track { flex: 1; height: 8px; border-radius: 4px; background: var(--line-soft); overflow: hidden; min-width: 50px; }
+.tdcp .crew-meter-fill { height: 100%; border-radius: 4px; background: var(--yellow); }
+.tdcp .crew-meter-fill.good { background: var(--green); }
+.tdcp .crew-meter-fill.bad { background: var(--red); }
+.tdcp .crew-meter-num { font-weight: 700; font-size: 13px; color: var(--ink); white-space: nowrap; }
+.tdcp .crew-filter { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.tdcp .crew-filter .k-input { max-width: 240px; }
+.tdcp .crew-note { background: var(--paper); border: 1px solid var(--line-soft); border-radius: 14px; padding: 10px 12px; font-size: 13px; color: var(--ink-soft); line-height: 1.5; }
+.tdcp .crew-warn { background: var(--red-bg); color: var(--red); border-radius: 12px; padding: 8px 12px; font-size: 13px; font-weight: 600; }
+.tdcp .crew-quote { white-space: pre-wrap; background: var(--paper); border-radius: 14px; padding: 12px 14px; font-size: 14px; line-height: 1.55; color: var(--ink); margin: 0; }
+.tdcp .crew-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tdcp .crew-moment { display: block; max-width: 100%; max-height: 320px; border-radius: 16px; object-fit: cover; }
+.tdcp .crew-stack { display: flex; flex-direction: column; gap: 14px; }
+.tdcp .crew-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 600px) { .tdcp .crew-grid-2 { grid-template-columns: 1fr; } }
+.tdcp .crew-results { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; max-height: 260px; overflow-y: auto; }
+.tdcp .crew-result { display: flex; width: 100%; text-align: left; align-items: center; gap: 10px; padding: 10px 12px; border: 0; border-bottom: 1px solid var(--line-soft); background: var(--card); cursor: pointer; font: inherit; color: inherit; }
+.tdcp .crew-result:last-child { border-bottom: 0; }
+.tdcp .crew-result:hover, .tdcp .crew-result:focus-visible { background: var(--paper); }
+.tdcp .crew-picked { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; }
+.tdcp .crew-types { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.tdcp .crew-type { text-align: left; border: 2px solid var(--line); border-radius: 14px; padding: 10px 12px; background: var(--card); cursor: pointer; font: inherit; color: var(--ink); }
+.tdcp .crew-type[aria-pressed="true"] { border-color: var(--ink); background: var(--yellow-soft); }
+.tdcp .crew-type b { display: block; font-size: 14px; }
+.tdcp .crew-type span { font-size: 12px; color: var(--muted); }
+/* links in the portal's ink, with the yellow underline (not the browser's blue) */
+.tdcp .crew-page a, .tdcp .crew-stack a { color: var(--ink); font-weight: 700; text-decoration: underline; text-decoration-color: var(--yellow); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+/* the partners' university filter stays on one line */
+.tdcp .crew-filter { flex-wrap: nowrap; }
+.tdcp .crew-filter .k-input { width: 200px; }
