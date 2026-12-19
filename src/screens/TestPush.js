@@ -962,10 +962,10 @@ function BroadcastsTab({ onRefresh }) {
       label: 'app update',
       desc: 'notify everyone about a new version',
       fn: () =>
+        // the version: the recommended one (features → app version); tapping the push opens the store
         engagementApi.broadcastAppUpdate({
           title: 'tdc just got better',
           body: 'new features live. update now.',
-          version: '2.1.0',
         }),
     },
     {

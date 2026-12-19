@@ -21,6 +21,7 @@ import UniversityRules from "../portal/UniversityRules"; // feat/university-rule
 import FeatureReasonDialog from "../portal/FeatureReasonDialog";
 import { Switch } from "../portal/AccountFeatures";
 import HiddenTemplates from "../portal/HiddenTemplates"; // owner (25 Nov 2026): hide a resume template, no app update
+import AppVersionCard from "../portal/AppVersionCard"; // feat/app-version-admin: the app's update screen / banner
 import MetaSheetAbCard from "../portal/MetaSheetAbCard"; // Meta consent sheet A/B test: the two yes rates
 
 const ONE = { student: "student", brand: "brand", employee: "employer", organizer: "organizer", admin: "admin" };
@@ -132,7 +133,16 @@ export default function AdminFeatures() {
     { key: "act", label: "", render: (r) => <Button size="sm" variant="secondary" icon="refresh" onClick={() => setRemoving(r)} aria-label={`reset ${f?.label} to default for ${r.name || "account"}`}>reset to default</Button> },
   ];
 
-  const viewSwitch = <Segmented label="view" value={view} onChange={setView} options={[{ value: "features", label: "features" }, { value: "rules", label: "university rules" }]} />;
+  const viewSwitch = <Segmented label="view" value={view} onChange={setView} options={[{ value: "features", label: "features" }, { value: "rules", label: "university rules" }, { value: "version", label: "app version" }]} />;
+  if (view === "version") {
+    return (
+      <div className="tdcp k-page" data-screen="admin-features">
+        <PageHeader title="features" sub="Ask phones on an old app version to update: a banner, or a full screen below the minimum." />
+        <div style={{ margin: "4px 0 14px" }}>{viewSwitch}</div>
+        <AppVersionCard />
+      </div>
+    );
+  }
   if (view === "rules") {
     return (
       <div className="tdcp k-page" data-screen="admin-features">

@@ -42,6 +42,9 @@ export const featuresApi = {
   uniRemove: (id, reason) => unwrap(api.delete(`/admin/features/university-rules/${id}`, { data: { reason } })),
   uniChanges: () => unwrap(api.get("/admin/features/university-changes")),
   uniDecide: (id, approve, reason) => unwrap(api.post(`/admin/features/university-changes/${id}`, { approve, reason })),
+  // feat/app-version-admin: { minimum, recommended, message, stores, updatedAt } (empty = nothing shown in the app)
+  appVersion: () => unwrap(api.get("/admin/features/app-version")),
+  setAppVersion: ({ minimum, recommended, message, reason }) => unwrap(api.put("/admin/features/app-version", { minimum, recommended, message, reason })),
   // is it on the server yet? (admin menu item)
   available: () => api.get("/admin/features/flags").then(() => true).catch(() => false),
 };
