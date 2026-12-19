@@ -239,3 +239,39 @@ test("an approved brand request is a campaign marked 'brand request'", async () 
   expect(within(row).getByText("brand request")).toBeInTheDocument();
   expect(within(screen.getByText("Lahore lunch").closest("tr")).queryByText("brand request")).toBeNull();
 });
+
+// feat/push-reach-admin: important campaigns skip the daily / weekly limits and always need a second admin
+test("important: counted with the limits skipped, saved, a second admin named on submit, marked in the list", async () => {
+  pushCampaignsApi.create.mockResolvedValue(camp({ name: "Exam dates", important: true }));
+  await openNew();
+  await screen.findByText(/reachable of/);
+  expect(pushCampaignsApi.count).toHaveBeenLastCalledWith({}, "dealsNearMe"); // normal: as before
+  fireEvent.click(screen.getByLabelText("important: skip the daily and weekly limits"));
+  await waitFor(() => expect(pushCampaignsApi.count).toHaveBeenLastCalledWith({}, "dealsNearMe", true));
+  expect(screen.getByText(/always needs a second admin/)).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("campaign name"), { target: { value: "Exam dates" } });
+  fireEvent.change(screen.getByLabelText("cities"), { target: { value: "Lahore" } });
+  fireEvent.change(screen.getByLabelText(/^title/), { target: { value: "exam dates are out" } });
+  fireEvent.change(screen.getByLabelText(/^message/), { target: { value: "check them now" } });
+  fireEvent.click(screen.getByRole("button", { name: "save draft" }));
+  await waitFor(() => expect(pushCampaignsApi.create).toHaveBeenCalledWith(expect.objectContaining({ name: "Exam dates", important: true })));
+  fireEvent.click(await screen.findByRole("button", { name: "submit" }));
+  await waitFor(() => expect(confirmDialog).toHaveBeenCalledWith(expect.stringMatching(/marked important: another admin has to approve it first/), expect.anything()));
+});
+
+test("taking important off a campaign is sent as important: false", async () => {
+  pushCampaignsApi.update.mockResolvedValue(camp({ important: false }));
+  await openCampaign(camp({ important: true }));
+  const box = await screen.findByLabelText("important: skip the daily and weekly limits");
+  expect(box).toBeChecked();
+  fireEvent.click(box);
+  fireEvent.click(screen.getByRole("button", { name: /save/ }));
+  await waitFor(() => expect(pushCampaignsApi.update).toHaveBeenCalledWith("c1", expect.objectContaining({ important: false })));
+});
+
+test("the list marks important campaigns", async () => {
+  pushCampaignsApi.list.mockResolvedValue({ items: [camp({ important: true }), camp({ _id: "c2", name: "Normal one" })] });
+  render(<PushCampaigns />);
+  expect(await screen.findByText("important")).toBeInTheDocument();
+  expect(screen.getAllByText("important")).toHaveLength(1);
+});

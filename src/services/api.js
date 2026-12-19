@@ -59,7 +59,10 @@ export const pushCampaignsApi = {
   list: () => api.get('/admin/push/campaigns').then((r) => r.data),
   deepLinks: () => api.get('/admin/push/campaigns/deep-links').then((r) => r.data),
   audiences: () => api.get('/admin/push/audiences').then((r) => r.data),
-  count: (filters, category) => api.post('/admin/push/audience/count', { filters, category, campaign: true }).then((r) => r.data),
+  // important: counted with the daily / weekly marketing caps skipped (feat/push-reach-admin)
+  count: (filters, category, important = false) => api.post('/admin/push/audience/count', { filters, category, campaign: true, important }).then((r) => r.data),
+  // who can get a push at all, per role: { at, all, byRole: [{ role, total, reachable, noToken, oldBuild, pushOff }] }
+  reach: () => api.get('/admin/push/reach').then((r) => r.data),
   create: (body) => api.post('/admin/push/campaigns', body).then((r) => r.data),
   get: (id) => api.get(C(id)).then((r) => r.data),
   update: (id, body) => api.put(C(id), body).then((r) => r.data),

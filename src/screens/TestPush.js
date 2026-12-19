@@ -3,9 +3,9 @@
 // streaks, one-click broadcasts and delivery logs. Mood icons are the real PNG assets.
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import api, { engagementApi } from '../services/api';
+import api, { engagementApi, pushCampaignsApi } from '../services/api';
 import Ico, { TONES } from '../portal/Ico';
-import { PageHeader, PageLoading, Button, Field, Input, Textarea, Select, Dropdown, Tabs, Segmented, Card, Table, EmptyState, Pill, toast, confirmDialog } from '../portal/kit';
+import { PageHeader, PageLoading, Button, Field, Input, Textarea, Select, Dropdown, Tabs, Segmented, Card, StatCard, Table, EmptyState, Pill, toast, confirmDialog } from '../portal/kit';
 import './styles/TestPush.css';
 import { API_ORIGIN } from "../config/api";
 
@@ -115,6 +115,7 @@ const TABS = [
   { id: 'inactive', label: 'inactive', icon: 'clock' },
   { id: 'streaks', label: 'streaks', icon: 'flame' },
   { id: 'broadcasts', label: 'broadcasts', icon: 'megaphone' },
+  { id: 'reach', label: 'reach', icon: 'users' },
   { id: 'logs', label: 'activity', icon: 'file' },
 ];
 
@@ -335,6 +336,7 @@ export default function PushCenter() {
       {tab === 'inactive' && <InactiveTab />}
       {tab === 'streaks' && <StreaksTab />}
       {tab === 'broadcasts' && <BroadcastsTab onRefresh={loadUsers} />}
+      {tab === 'reach' && <ReachTab />}
       {tab === 'logs' && <LogsTab />}
     </div>
   );
@@ -1065,6 +1067,70 @@ function BroadcastsTab({ onRefresh }) {
               : `✗ ${result.label}: ${result.error}`}
           </Banner>
         </div>
+      )}
+    </Card>
+  );
+}
+
+// ═════════════════════════════════════════════
+// TAB: REACH — who can get a push at all (feat/push-reach-admin; server GET /admin/push/reach, counts only)
+// ═════════════════════════════════════════════
+const pct = (n, total) => (total ? `${Math.round((n / total) * 100)}%` : '–');
+const fmtN = (n) => Number(n || 0).toLocaleString();
+
+function ReachTab() {
+  const [state, setState] = useState({ loading: true, data: null, error: null });
+  const load = useCallback(async () => {
+    setState((s) => ({ ...s, loading: true, error: null }));
+    try {
+      setState({ loading: false, data: await pushCampaignsApi.reach(), error: null });
+    } catch (e) {
+      setState({ loading: false, data: null, error: e?.response?.data?.message || e.message });
+    }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const { loading, data, error } = state;
+  const all = data?.all;
+  return (
+    <Card
+      title="push reach"
+      icon="users"
+      tone="sky"
+      action={<Button size="sm" variant="secondary" icon="refresh" onClick={load} loading={loading}>refresh</Button>}
+    >
+      <p className="tp-sub">who can get a push at all, per role. counts only: nobody is named here.</p>
+      {error ? (
+        <EmptyState icon="alert" tone="red" title="couldn't load the report" text={error} action={<Button size="sm" variant="secondary" onClick={load}>try again</Button>} />
+      ) : !data ? (
+        <PageLoading minHeight={180} />
+      ) : (
+        <>
+          <div className="tp-reach-stats" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, margin: '10px 0 16px' }}>
+            <StatCard label="reachable" value={fmtN(all.reachable)} sub={`${pct(all.reachable, all.total)} of ${fmtN(all.total)} accounts`} icon="checkCircle" tone="green" />
+            <StatCard label="no phone registered" value={fmtN(all.noToken)} sub={pct(all.noToken, all.total)} icon="bell" tone="orange" />
+            <StatCard label="notifications off" value={fmtN(all.pushOff)} sub={pct(all.pushOff, all.total)} icon="lock" tone="sand" />
+            <StatCard label="old app build" value={fmtN(all.oldBuild)} sub={pct(all.oldBuild, all.total)} icon="refresh" tone="purple" />
+          </div>
+          <Table
+            minWidth={640}
+            rows={data.byRole.map((r) => ({ ...r, _id: r.role }))}
+            columns={[
+              { key: 'role', label: 'role', render: (r) => <b>{r.role}</b> },
+              { key: 'total', label: 'accounts', render: (r) => fmtN(r.total) },
+              { key: 'reachable', label: 'reachable', render: (r) => <Pill tone={r.total && r.reachable / r.total >= 0.5 ? 'green' : 'orange'}>{fmtN(r.reachable)} · {pct(r.reachable, r.total)}</Pill> },
+              { key: 'noToken', label: 'no phone registered', render: (r) => fmtN(r.noToken) },
+              { key: 'pushOff', label: 'notifications off', render: (r) => fmtN(r.pushOff) },
+              { key: 'oldBuild', label: 'old app build', render: (r) => fmtN(r.oldBuild) },
+            ]}
+          />
+          <ul className="k-hint" style={{ margin: '14px 0 0', paddingLeft: 18, lineHeight: 1.6 }}>
+            <li><b>no phone registered</b>: never signed in on the app, said no to notifications, uninstalled or signed out. the pushReachV1 switch asks again and saves the phone on every open.</li>
+            <li><b>notifications off</b>: the phone blocks them, or the student chose quiet mode.</li>
+            <li><b>old app build</b>: only on the old iOS build. set a recommended version (features → app version) and send the app-update push.</li>
+          </ul>
+          <p className="k-hint" style={{ margin: '8px 0 0' }}>as of {new Date(data.at).toLocaleString()}</p>
+        </>
       )}
     </Card>
   );
