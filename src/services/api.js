@@ -244,6 +244,11 @@ cancelRedemption: (id) =>
     api.post(`/admin/engagement/nudge/feature/${userId}`).then((r) => r.data),
   nudgeWinBack: (userId, days = 7) =>
     api.post(`/admin/engagement/nudge/win-back/${userId}`, { days }).then((r) => r.data),
+  // every inactive student / streak at risk, found and sent to by the server: kind win_back | streak
+  nudgeTargets: (kind, limit = 50) =>
+    api.get('/admin/engagement/nudge-targets', { params: { kind, limit } }).then((r) => r.data),
+  nudgeBulk: (kind) =>
+    api.post('/admin/engagement/nudge-bulk', { kind }).then((r) => r.data),
   nudgeStreak: (userId) =>
     api.post(`/admin/engagement/nudge/streak/${userId}`).then((r) => r.data),
 };

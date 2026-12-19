@@ -193,6 +193,27 @@ const userCell = (u, sub) => (
 );
 const Banner = ({ ok, children }) => <div className={`k-note ${ok ? 'ok' : 'bad'}`} style={{ fontWeight: 700 }}>{children}</div>;
 
+// why a push wasn't sent, in words (the server's reasons: services/engagement/pushGateway.js, pushTally.js)
+const REASONS = {
+  no_token: 'no phone registered', no_valid_token: 'no usable phone token', suspended: 'account suspended',
+  pref_off: 'turned this off', quiet_hours: 'quiet hours', daily_cap: 'already had a push today', weekly_cap: 'weekly limit reached',
+  push_copy_v2_off: 'win-back copy is off (flag pushCopyV2)', no_specific_copy: 'nothing specific to say', campus_rule: 'campus rule',
+  no_user: 'account gone', no_profile: 'no profile', send_failed: 'Expo refused', expo_rejected: 'Expo refused', error: 'error',
+  DeviceNotRegistered: 'app uninstalled',
+};
+const reasonLabel = (r) => REASONS[r] || String(r || 'unknown').replace(/_/g, ' ');
+/** 'sent 120 of 520 · skipped 380 (no phone registered 300, quiet hours 80) · failed 20 (Expo refused 20)' */
+function pushSummary(r) {
+  if (!r) return 'no answer';
+  const reasons = Object.entries(r.reasons || {}).sort((a, b) => b[1] - a[1]);
+  const list = (pick) => reasons.filter(pick).map(([k, n]) => `${reasonLabel(k)} ${n}`).join(', ');
+  const failedKey = (k) => ['send_failed', 'expo_rejected', 'error'].includes(k) || /^[A-Z]/.test(k);
+  let text = `sent ${r.sent || 0} of ${r.total || 0}`;
+  if (r.skipped) text += ` · skipped ${r.skipped} (${list(([k]) => !failedKey(k))})`;
+  if (r.failed) text += ` · failed ${r.failed} (${list(([k]) => failedKey(k))})`;
+  return text;
+}
+
 // ─────────────────────────────────────────────
 // MAIN
 // ─────────────────────────────────────────────
@@ -210,7 +231,7 @@ export default function PushCenter() {
     try {
       const [usersRes, profilesRes] = await Promise.all([
         api.get('/admin/users/all').catch(() => api.get('/admin/users/student').catch(() => ({ data: [] }))),
-        api.get('/admin/engagement/profiles').catch(() => ({ data: { items: [] } })),
+        api.get('/admin/engagement/profiles', { params: { limit: 5000 } }).catch(() => ({ data: { items: [] } })),
       ]);
 
       let usersList = [];
@@ -283,29 +304,6 @@ export default function PushCenter() {
     return mergedUsers.filter((u) => matchesQuery(u, userSearch));
   }, [mergedUsers, userSearch]);
 
-  const inactiveUsers = useMemo(() => {
-    const now = Date.now();
-    return mergedUsers
-      .filter((u) => {
-        if (!u.profile.lastActiveAt) return true;
-        const days = (now - new Date(u.profile.lastActiveAt).getTime()) / (24 * 60 * 60 * 1000);
-        return days >= 3;
-      })
-      .map((u) => ({
-        ...u,
-        daysSinceActive: u.profile.lastActiveAt
-          ? Math.floor((now - new Date(u.profile.lastActiveAt).getTime()) / (24 * 60 * 60 * 1000))
-          : 999,
-      }))
-      .sort((a, b) => b.daysSinceActive - a.daysSinceActive);
-  }, [mergedUsers]);
-
-  const atRiskStreaks = useMemo(() => {
-    const today = new Date().toISOString().slice(0, 10);
-    return mergedUsers.filter(
-      (u) => u.profile.streakCount >= 2 && u.profile.streakLastAction !== today
-    );
-  }, [mergedUsers]);
 
   return (
     <div className="tdcp k-page tp" data-screen="push">
@@ -334,8 +332,8 @@ export default function PushCenter() {
           loading={loadingUsers}
         />
       )}
-      {tab === 'inactive' && <InactiveTab users={inactiveUsers} onRefresh={loadUsers} />}
-      {tab === 'streaks' && <StreaksTab users={atRiskStreaks} onRefresh={loadUsers} />}
+      {tab === 'inactive' && <InactiveTab />}
+      {tab === 'streaks' && <StreaksTab />}
       {tab === 'broadcasts' && <BroadcastsTab onRefresh={loadUsers} />}
       {tab === 'logs' && <LogsTab />}
     </div>
@@ -787,33 +785,58 @@ function UsersTab({ users, totalCount, search, setSearch, loading }) {
 // ═════════════════════════════════════════════
 // TAB 3: INACTIVE
 // ═════════════════════════════════════════════
-function InactiveTab({ users, onRefresh }) {
+// The server finds EVERY matching student (GET /admin/engagement/nudge-targets) and sends to all of them
+// (POST /admin/engagement/nudge-bulk); this page used to loop in the browser over the first 100 of 500 loaded profiles.
+function useNudgeTargets(kind) {
+  const [state, setState] = useState({ loading: true, total: 0, items: [], error: null });
+  const load = useCallback(async () => {
+    setState((s) => ({ ...s, loading: true, error: null }));
+    try {
+      const r = await engagementApi.nudgeTargets(kind, 50);
+      setState({ loading: false, total: r?.total || 0, items: r?.items || [], error: null });
+    } catch (e) {
+      setState({ loading: false, total: 0, items: [], error: e?.response?.data?.message || e.message });
+    }
+  }, [kind]);
+  useEffect(() => { load(); }, [load]);
+  return { ...state, reload: load };
+}
+
+function useBulkSend(kind, reload) {
+  const [sending, setSending] = useState(false);
+  const [result, setResult] = useState(null);
+  const send = async (question) => {
+    if (!(await confirmDialog(question))) return;
+    setSending(true);
+    setResult(null);
+    try {
+      const r = await engagementApi.nudgeBulk(kind);
+      setResult({ ok: (r?.sent || 0) > 0, text: pushSummary(r) });
+      toast(`sent ${r?.sent || 0} of ${r?.total || 0}`);
+      reload();
+    } catch (e) {
+      setResult({ ok: false, text: e?.response?.data?.message || e.message });
+    } finally {
+      setSending(false);
+    }
+  };
+  return { sending, result, send };
+}
+
+function InactiveTab() {
+  const { loading, total, items, error, reload } = useNudgeTargets('win_back');
+  const { sending, result, send } = useBulkSend('win_back', reload);
   const [busy, setBusy] = useState(null);
-  const [bulk, setBulk] = useState(false);
 
   const sendTo = async (u) => {
     setBusy(u._id);
     try {
-      await engagementApi.nudgeWinBack(u._id, u.daysSinceActive);
-      onRefresh?.();
+      const r = await engagementApi.nudgeWinBack(u._id, u.daysSinceActive);
+      toast(r?.sent ? 'win-back sent' : `not sent: ${reasonLabel(r?.reason)}`);
     } catch (e) {
       toast(e.message);
     } finally {
       setBusy(null);
-    }
-  };
-
-  const sendBulk = async () => {
-    if (!(await confirmDialog(`Send win-back to all ${users.length} inactive users?`))) return;
-    setBulk(true);
-    try {
-      for (const u of users.slice(0, 100)) {
-        await engagementApi.nudgeWinBack(u._id, u.daysSinceActive).catch(() => {});
-      }
-      onRefresh?.();
-      toast(`sent win-back to ${Math.min(users.length, 100)} users`);
-    } finally {
-      setBulk(false);
     }
   };
 
@@ -825,17 +848,24 @@ function InactiveTab({ users, onRefresh }) {
       title="inactive users"
       icon="clock"
       tone="orange"
-      action={users.length > 0 && (
-        <Button size="sm" icon="send" onClick={sendBulk} loading={bulk}>{bulk ? 'sending…' : `send to all (${users.length})`}</Button>
+      action={total > 0 && (
+        <Button size="sm" icon="send" onClick={() => send(`Send win-back to all ${total} inactive students?`)} loading={sending}>
+          {sending ? 'sending…' : `send to all (${total})`}
+        </Button>
       )}
     >
-      <p className="tp-sub">haven't opened the app in 3+ days · {users.length} total</p>
-      {users.length === 0 ? (
+      <p className="tp-sub">students who haven't opened the app in 3+ days · {loading ? '…' : `${total} total`}{total > items.length ? ` · showing the ${items.length} longest away` : ''}</p>
+      {result && <div style={{ margin: '10px 0' }}><Banner ok={result.ok}>{result.text}</Banner></div>}
+      {error ? (
+        <EmptyState icon="alert" tone="red" title="couldn't load the list" text={error} action={<Button size="sm" variant="secondary" onClick={reload}>try again</Button>} />
+      ) : loading ? (
+        <PageLoading minHeight={180} />
+      ) : items.length === 0 ? (
         <EmptyState icon="checkCircle" tone="green" title="everyone is active" />
       ) : (
         <Table
           minWidth={760}
-          rows={users.slice(0, 50)}
+          rows={items}
           columns={[
             { key: 'user', label: 'user', render: (u) => userCell(u, u.email) },
             { key: 'icon', label: 'icon', render: (u) => <MoodPill mood={moodForDays(u.daysSinceActive)} size="sm" /> },
@@ -848,8 +878,8 @@ function InactiveTab({ users, onRefresh }) {
                 </Pill>
               ),
             },
-            { key: 'last', label: 'last active', render: (u) => (u.profile.lastActiveAt ? new Date(u.profile.lastActiveAt).toLocaleDateString() : '–') },
-            { key: 'points', label: 'points', render: (u) => u.profile.points },
+            { key: 'last', label: 'last active', render: (u) => (u.profile?.lastActiveAt ? new Date(u.profile.lastActiveAt).toLocaleDateString() : '–') },
+            { key: 'points', label: 'points', render: (u) => u.profile?.points || 0 },
             { key: 'act', label: '', render: (u) => <Button size="sm" variant="secondary" onClick={() => sendTo(u)} loading={busy === u._id}>send win-back</Button> },
           ]}
         />
@@ -861,46 +891,40 @@ function InactiveTab({ users, onRefresh }) {
 // ═════════════════════════════════════════════
 // TAB 4: STREAKS
 // ═════════════════════════════════════════════
-function StreaksTab({ users, onRefresh }) {
-  const [sending, setSending] = useState(false);
-
-  const sendAll = async () => {
-    if (!(await confirmDialog(`Send streak warning to ${users.length} users?`))) return;
-    setSending(true);
-    try {
-      for (const u of users.slice(0, 100)) {
-        await engagementApi.nudgeStreak(u._id).catch(() => {});
-      }
-      onRefresh?.();
-      toast(`sent to ${Math.min(users.length, 100)} users`);
-    } finally {
-      setSending(false);
-    }
-  };
+function StreaksTab() {
+  const { loading, total, items, error, reload } = useNudgeTargets('streak');
+  const { sending, result, send } = useBulkSend('streak', reload);
 
   return (
     <Card
       title="at-risk streaks"
       icon="flame"
       tone="red"
-      action={users.length > 0 && (
-        <Button size="sm" icon="send" onClick={sendAll} loading={sending}>{sending ? 'sending…' : `warn all (${users.length})`}</Button>
+      action={total > 0 && (
+        <Button size="sm" icon="send" onClick={() => send(`Send a streak warning to all ${total} students?`)} loading={sending}>
+          {sending ? 'sending…' : `warn all (${total})`}
+        </Button>
       )}
     >
-      <p className="tp-sub">streak ≥ 2 & no action today · {users.length} users</p>
-      {users.length === 0 ? (
+      <p className="tp-sub">streak ≥ 2 & no action today · {loading ? '…' : `${total} students`}{total > items.length ? ` · showing the ${items.length} longest` : ''}</p>
+      {result && <div style={{ margin: '10px 0' }}><Banner ok={result.ok}>{result.text}</Banner></div>}
+      {error ? (
+        <EmptyState icon="alert" tone="red" title="couldn't load the list" text={error} action={<Button size="sm" variant="secondary" onClick={reload}>try again</Button>} />
+      ) : loading ? (
+        <PageLoading minHeight={180} />
+      ) : items.length === 0 ? (
         <EmptyState icon="flame" tone="sand" title="no at-risk streaks" />
       ) : (
         <Table
           minWidth={720}
-          rows={users.slice(0, 50)}
+          rows={items}
           columns={[
             { key: 'user', label: 'user', render: (u) => userCell(u, u.email) },
             { key: 'icon', label: 'icon', render: () => <MoodPill mood="panic" size="sm" /> },
-            { key: 'streak', label: 'streak', render: (u) => <Pill tone="orange"><Ico kind="flame" tone="plain" size={12} />{u.profile.streakCount}</Pill> },
-            { key: 'best', label: 'best', render: (u) => u.profile.streakBest },
-            { key: 'freeze', label: 'freezes left', render: (u) => (u.profile.freezesLeft === 0 ? <Pill tone="sand">0</Pill> : <Pill tone="sky"><Ico kind="shield" tone="plain" size={12} />{u.profile.freezesLeft}</Pill>) },
-            { key: 'last', label: 'last action', render: (u) => <span className="k-muted">{u.profile.streakLastAction || '–'}</span> },
+            { key: 'streak', label: 'streak', render: (u) => <Pill tone="orange"><Ico kind="flame" tone="plain" size={12} />{u.profile?.streakCount}</Pill> },
+            { key: 'best', label: 'best', render: (u) => u.profile?.streakBest },
+            { key: 'freeze', label: 'freezes left', render: (u) => (u.profile?.freezesLeft === 0 ? <Pill tone="sand">0</Pill> : <Pill tone="sky"><Ico kind="shield" tone="plain" size={12} />{u.profile?.freezesLeft}</Pill>) },
+            { key: 'last', label: 'last action', render: (u) => <span className="k-muted">{u.profile?.streakLastAction || '–'}</span> },
           ]}
         />
       )}
@@ -1037,7 +1061,7 @@ function BroadcastsTab({ onRefresh }) {
         <div style={{ marginTop: 14 }}>
           <Banner ok={result.ok}>
             {result.ok
-              ? `✓ ${result.label}: sent ${result.data?.sent || 0} / ${result.data?.total || 0}`
+              ? `✓ ${result.label}: ${pushSummary(result.data)}`
               : `✗ ${result.label}: ${result.error}`}
           </Banner>
         </div>
