@@ -316,8 +316,11 @@ export default function AppNavigator() {
         <Route path="/create-offer" element={<CreateOffer />} />
         <Route path="/claimedUsers" element={<ClaimedUsers />} />
         <Route path="/verifyclaim" element={<VerifyClaim />} />
-        <Route path="/savinghistory" element={<SavingsHistory />} />
-        <Route path="/revenue" element={<BrandRevenue />} />
+        {/* redemptions and revenue are tabs of insights (InsightsTabs.js); the old paths still open them */}
+        <Route path="/savinghistory" element={<Navigate to="/insights/redemptions" replace />} />
+        <Route path="/revenue" element={<Navigate to="/insights/revenue" replace />} />
+        <Route path="/insights/redemptions" element={<SavingsHistory />} />
+        <Route path="/insights/revenue" element={<BrandRevenue />} />
         <Route path="/BrandVerifyScreen" element={<BrandVerifyScreen />} />
         <Route path="/Branches" element={<Branches />} />
         <Route path="/loyalty" element={<BrandLoyalty />} />

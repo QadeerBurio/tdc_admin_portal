@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import analyticsApi from "../services/analyticsApi";
 import { BrandInsights } from "./BusinessAnalytics";
 
+// the insights tabs need a router (InsightsTabs.test.js covers them)
+jest.mock("./InsightsTabs", () => () => null);
 jest.mock("./CareerRatings", () => ({ EmployerRatingCard: () => null }));
 jest.mock("../services/analyticsApi", () => ({
   __esModule: true,

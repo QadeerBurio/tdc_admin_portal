@@ -85,6 +85,8 @@
 .tdcp .k-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
 .tdcp .k-tab { height: 44px; padding: 0 14px; border: 0; background: transparent; font-family: var(--body); font-size: 14.5px; font-weight: 500; color: var(--ink); border-bottom: 3px solid transparent; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; }
 .tdcp .k-tab[aria-selected="true"] { font-weight: 700; border-bottom-color: var(--yellow); }
+/* link tabs (a page per tab) mark the open one with aria-current: aria-selected is not allowed on links */
+.tdcp a.k-tab[aria-current="page"] { font-weight: 700; border-bottom-color: var(--yellow); }
 .tdcp .k-tab .k-count { height: 22px; min-width: 22px; padding: 0 7px; border-radius: 11px; background: var(--sand); font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
 .tdcp .k-seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 22px; background: var(--sand); flex-wrap: wrap; }
 .tdcp .k-seg button { height: 34px; padding: 0 14px; border-radius: 17px; border: 0; background: transparent; font-family: var(--body); font-weight: 600; font-size: 13.5px; color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }

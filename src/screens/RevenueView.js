@@ -34,7 +34,7 @@ function Trend({ days }) {
   );
 }
 
-export default function RevenueView({ load, csv, admin = false, title = "revenue", onBack }) {
+export default function RevenueView({ load, csv, admin = false, title = "revenue", onBack, tabs = null }) {
   const [period, setPeriod] = useState("30d");
   const [custom, setCustom] = useState({ from: "", to: "" });
   const [applied, setApplied] = useState({ from: "", to: "" });
@@ -73,6 +73,7 @@ export default function RevenueView({ load, csv, admin = false, title = "revenue
           {onBack && <Button variant="secondary" icon="chevronLeft" onClick={onBack}>all brands</Button>}
           <Button variant="secondary" icon="download" disabled={!data || busy} onClick={() => csv(params())}>CSV</Button>
         </>} />
+      {tabs}
 
       <section className="k-card pad rv-controls" aria-label="period and filters">
         <Segmented label="period" value={period} options={PERIODS.map(([value, label]) => ({ value, label }))}
