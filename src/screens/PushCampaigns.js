@@ -52,7 +52,7 @@ const karachiText = (iso) => (iso ? KARACHI.format(new Date(iso)) : "");
 const WEEK = 7 * 24 * 3600e3;
 const startedThisWeek = (c, now = Date.now()) => !!c.startedAt && now - new Date(c.startedAt).getTime() < WEEK;
 
-const EMPTY = { name: "", category: "dealsNearMe", title: "", body: "", deepLink: { route: "Home", params: {} }, alsoInbox: false, audience: { savedAudienceId: null, filters: {} } };
+const EMPTY = { name: "", category: "dealsNearMe", title: "", body: "", deepLink: { route: "Home", params: {} }, alsoInbox: false, important: false, audience: { savedAudienceId: null, filters: {} } };
 const splitList = (s) => String(s || "").split(",").map((x) => x.trim()).filter(Boolean);
 
 function StatusPill({ status }) {
@@ -176,12 +176,12 @@ function Editor({ campaign, links, audiences, onSaved, onBack, onResults }) {
   // the live count: ~600 ms after the audience or the category stops changing
   const saved = form.audience.savedAudienceId ? audiences.find((a) => a._id === form.audience.savedAudienceId) || null : null;
   const savedFilters = form.audience.savedAudienceId ? (saved?.filters || {}) : form.audience.filters;
-  const countKey = JSON.stringify([savedFilters, form.category]);
+  const countKey = JSON.stringify([savedFilters, form.category, !!form.important]);
   useEffect(() => {
     let live = true;
     setCount((c) => (c ? { ...c, loading: true } : { loading: true }));
     const t = setTimeout(() => {
-      pushCampaignsApi.count(savedFilters, form.category)
+      (form.important ? pushCampaignsApi.count(savedFilters, form.category, true) : pushCampaignsApi.count(savedFilters, form.category))
         .then((n) => { if (live) setCount(n); })
         .catch((e) => { if (live) setCount({ error: errText(e) }); });
     }, 600);
@@ -194,6 +194,8 @@ function Editor({ campaign, links, audiences, onSaved, onBack, onResults }) {
   };
   const body = () => ({
     name: form.name, category: form.category, title: form.title, body: form.body, alsoInbox: form.alsoInbox,
+    // important only when set (or when it's being taken off a campaign that had it)
+    ...(form.important || campaign?.important ? { important: !!form.important } : {}),
     deepLink: { route: form.deepLink.route, params: link?.param && form.deepLink.params?.[link.param] ? { [link.param]: form.deepLink.params[link.param] } : {} },
     audience: form.audience.savedAudienceId ? { savedAudienceId: form.audience.savedAudienceId } : { filters: form.audience.filters },
   });
@@ -207,7 +209,7 @@ function Editor({ campaign, links, audiences, onSaved, onBack, onResults }) {
   const over = reach != null && reach > approvalOver ? approvalOver : 0;
   const ask = async (message, opts, then) => { if (await confirmDialog(message, opts)) then(); };
   const submit = () => ask(
-    `"${form.name || "this campaign"}" goes to about ${fmt(reach ?? campaign?.reachableAtSubmit)} students.${over ? ` over ${fmt(approvalOver)} students: another admin has to approve it first.` : ""}`,
+    `"${form.name || "this campaign"}" goes to about ${fmt(reach ?? campaign?.reachableAtSubmit)} students.${form.important ? " it's marked important: another admin has to approve it first." : over ? ` over ${fmt(approvalOver)} students: another admin has to approve it first.` : ""}`,
     { title: "submit this campaign?", confirmLabel: "yes, submit", danger: false }, () => act("submit", {}, "submitted"));
   const sendNow = () => ask(`it starts now and reaches about ${fmt(campaign?.reachableAtSubmit ?? reach)} students. quiet hours (23:00–09:00 Karachi) wait for the morning.`,
     { title: "send this push now?", confirmLabel: "yes, send now", danger: false }, () => act("send", { scheduleAt: null }, "sending"));
@@ -285,6 +287,8 @@ function Editor({ campaign, links, audiences, onSaved, onBack, onResults }) {
               </Field>
             )}
             <Checkbox label="also add to their inbox" checked={form.alsoInbox} disabled={!editable} onChange={(e) => set({ alsoInbox: e.target.checked })} />
+            <Checkbox label="important: skip the daily and weekly limits" checked={!!form.important} disabled={!editable} onChange={(e) => set({ important: e.target.checked })} />
+            <p className="k-hint" style={{ margin: "4px 0 0 28px" }}>for real announcements only (exam dates, an outage). students who turned this kind of push off, chose quiet mode or are in quiet hours still don't get it. always needs a second admin.</p>
           </StepCard>
 
           <StepCard n={4} title="review & send" done={done4} id="step-review">
@@ -407,7 +411,7 @@ export default function PushCampaigns() {
   const linkLabel = useMemo(() => Object.fromEntries((links?.items || []).map((d) => [d.route, d.label])), [links]);
   const open = (c) => setView({ kind: "edit", campaign: c });
   const columns = useMemo(() => [
-    { key: "name", label: "campaign", render: (c) => <><button type="button" className="k-linkbtn" style={{ background: "none", border: 0, padding: 0, font: "inherit", fontWeight: 600, color: "inherit", cursor: "pointer", textAlign: "left" }} onClick={(e) => { e.stopPropagation(); open(c); }}>{c.name}</button>{c.source === "brand_request" && <> <Pill tone="purple">brand request</Pill></>}</> },
+    { key: "name", label: "campaign", render: (c) => <><button type="button" className="k-linkbtn" style={{ background: "none", border: 0, padding: 0, font: "inherit", fontWeight: 600, color: "inherit", cursor: "pointer", textAlign: "left" }} onClick={(e) => { e.stopPropagation(); open(c); }}>{c.name}</button>{c.source === "brand_request" && <> <Pill tone="purple">brand request</Pill></>}{c.important && <> <Pill tone="red">important</Pill></>}</> },
     { key: "status", label: "status", render: (c) => <StatusPill status={c.status} /> },
     { key: "reach", label: "audience", render: (c) => (c.reachableAtSubmit == null ? "–" : fmt(c.reachableAtSubmit)) },
     { key: "category", label: "category", render: (c) => CATEGORY_LABELS[c.category] || c.category },
