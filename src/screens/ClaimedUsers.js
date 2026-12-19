@@ -5,6 +5,7 @@ import axios from "axios";
 import Ico, { TONES } from "../portal/Ico";
 import { Button, Field, Select, SearchInput, StatCard, Modal, EmptyState, PageLoading, Pill, Facts } from "../portal/kit";
 import RedemptionTabs from "./RedemptionTabs";
+import InsightsTabs from "./InsightsTabs";
 import "./styles/BrandPortal.css";
 import { API_ORIGIN } from "../config/api";
 
@@ -270,6 +271,7 @@ const ClaimedUsers = () => {
         </div>
       </div>
 
+      <InsightsTabs />
       <RedemptionTabs />
 
       {loading ? (

@@ -9,6 +9,7 @@ import Ico from "../portal/Ico";
 import { PageHeader, PageLoading, Button, Field, DateInput, EmptyState, Pill, Table, toast } from "../portal/kit";
 import analyticsApi, { defaultRange, downloadCsv } from "../services/analyticsApi";
 import { EmployerRatingCard } from "./CareerRatings";
+import InsightsTabs from "./InsightsTabs";
 import "./styles/BrandInsights.css";
 import "./styles/HiringResults.css";
 
@@ -173,7 +174,8 @@ export function BrandInsights() {
 
   return (
     <div className="tdcp k-page bi-page" data-screen="brand-insights">
-      <PageHeader title="Insights" sub="Track your redemptions, loyalty activity and Surprise Box orders." />
+      <PageHeader title="Insights" sub="Track your redemptions, revenue, loyalty activity and Surprise Box orders." />
+      <InsightsTabs />
       <form className="bi-range" aria-label="Reporting period" onSubmit={(event) => {
         event.preventDefault();
         if (validRange && changed && !f.loading) f.setRange(dates);

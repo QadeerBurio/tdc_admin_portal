@@ -3,6 +3,7 @@ import React, { useState, useEffect, useContext } from "react";
 import { AuthContext } from "../context/AuthContext";
 import axios from "axios";
 import Ico from "../portal/Ico";
+import InsightsTabs from "./InsightsTabs";
 import { Button, Select, DateInput, SearchInput, Segmented, StatCard, EmptyState, PageLoading, Pill } from "../portal/kit";
 import "./styles/BrandPortal.css";
 import { redemptionPlace } from "../portal/storeBadge";
@@ -194,6 +195,8 @@ const SavingsHistory = () => {
           <Button icon="download" onClick={downloadCSV} disabled={filteredHistory.length === 0}>export report</Button>
         </div>
       </div>
+
+      <InsightsTabs />
 
       <div className="k-stats">
         <StatCard label="Revenue (paid by students)" value={pkr(brandStats.revenue)} sub="after discount" icon="coin" tone="green" />

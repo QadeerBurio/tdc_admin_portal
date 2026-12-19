@@ -20,7 +20,7 @@ import useFlagsMe from "../portal/useFlagsMe";
 import { offerRedeemsBy } from "../portal/redeemMethod";
 import { revenueApi } from "../portal/revenueApi";
 
-// path -> menu item (create offer sits under discounts, claimed users under redemptions)
+// path -> menu item (create offer sits under discounts; redemptions, revenue and claimed users under insights)
 const NAV_FOR_PATH = {
   "/home": "dashboard",
   "/discount": "discounts",
@@ -30,17 +30,18 @@ const NAV_FOR_PATH = {
   "/loyalty": "loyalty",
   "/surprise-boxes": "surprise",
   "/insights": "insights",
+  "/insights/redemptions": "insights",
+  "/insights/revenue": "insights",
   "/BrandVerifyScreen": "verify",
   "/verifyrward": "reward",
-  "/savinghistory": "redemptions",
-  "/claimedUsers": "redemptions",
+  "/claimedUsers": "insights",
   "/settings": "settings",
   "/store-connect": "store",
   "/promote": "promote",
 };
 // pages whose topbar name differs from their menu item
-const LABEL_FOR_PATH = { "/create-offer": "create offer" };
-const LABEL_FOR_NAV = { dashboard: "dashboard", discounts: "discounts", branches: "branches", verify: "verify discount", loyalty: "loyalty", surprise: "surprise boxes", insights: "insights", reward: "verify reward", redemptions: "redemptions", settings: "settings", store: "store connect", promote: "promote my offer" };
+const LABEL_FOR_PATH = { "/create-offer": "create offer", "/insights/redemptions": "insights · redemptions", "/insights/revenue": "insights · revenue", "/claimedUsers": "insights · redemptions" };
+const LABEL_FOR_NAV = { dashboard: "dashboard", discounts: "discounts", branches: "branches", verify: "verify discount", loyalty: "loyalty", surprise: "surprise boxes", insights: "insights", reward: "verify reward", settings: "settings", store: "store connect", promote: "promote my offer" };
 // pilot items show only for brands in the pilot: "loyalty" (FLAG_LOYALTY_V2), "surprise boxes" (FLAG_SURPLUS_BOXES),
 // "store connect" (storeConnectV1, feat/store-connect), "promote my offer" (brandPromoteV1, push targeting phase 3)
 export const menuFor = (flags) => BRAND_MENU.map((s) => ({ ...s, items: s.items.filter((i) => (i[0] !== "loyalty" || flags.loyalty) && (i[0] !== "surprise" || flags.surprise) && (i[0] !== "store" || flags.store) && (i[0] !== "promote" || flags.promote)) }));
@@ -277,7 +278,7 @@ const timeAgo = (d) => {
 
 export function BrandDashboard() {
   const { stats, leads, offers, loading, brandName } = useOutletContext();
-  const navigate = useNavigate(); // the revenue tile opens the Revenue page (feat/brand-revenue)
+  const navigate = useNavigate(); // the revenue tiles open insights → revenue (feat/brand-revenue)
 
   if (loading) return <div className="tdcp k-page"><PageLoading label="loading your dashboard…" /></div>;
 
@@ -305,8 +306,8 @@ export function BrandDashboard() {
 
       <div className="k-stats">
         <StatCard label="claims" value={stats.totalLeads.toLocaleString()} sub="students who saved your discount (not yet used)" icon="tag" tone="red" />
-        <StatCard label="Transactions" value={stats.completedRedemptions.toLocaleString()} sub="bills paid through tdc, all time · a bill paid two ways counts once" icon="check" tone="green" onClick={() => navigate("/revenue")} />
-        <StatCard label="Revenue (paid by students)" value={rs(stats.totalRevenue)} sub="all time, after discount" icon="coin" tone="orange" onClick={() => navigate("/revenue")} />
+        <StatCard label="Transactions" value={stats.completedRedemptions.toLocaleString()} sub="bills paid through tdc, all time · a bill paid two ways counts once" icon="check" tone="green" onClick={() => navigate("/insights/revenue")} />
+        <StatCard label="Revenue (paid by students)" value={rs(stats.totalRevenue)} sub="all time, after discount" icon="coin" tone="orange" onClick={() => navigate("/insights/revenue")} />
       </div>
 
       <div className="br-dash-grid">
